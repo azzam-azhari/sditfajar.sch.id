@@ -173,6 +173,18 @@ export async function toggleUserActiveStatusAction(
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
   }
 
+  // Guru nonaktif tidak boleh muncul di pilihan wali kelas/penugasan maupun hitungan dashboard,
+  // yang semuanya membaca teachers.is_active.
+  if (targetProfile.role === 'guru') {
+    const { error: teacherError } = await adminClient
+      .from('teachers')
+      .update({ is_active: isActive })
+      .eq('profile_id', targetUserId);
+    if (teacherError) {
+      return { success: false, error: teacherError.message, code: 'SERVER_ERROR' };
+    }
+  }
+
   // Catat audit log
   await adminClient.from('audit_logs').insert({
     actor_id: currentUser.id,

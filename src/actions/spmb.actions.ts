@@ -195,22 +195,20 @@ export async function submitPublicRegistrationAction(
     };
   }
 
-  // 7. Generate nomor registrasi berurutan melalui Database Function
-  let registrationNumber: string;
-  try {
-    const { data: dbNumber, error: rpcErr } = await adminClient.rpc('generate_registration_number');
-    if (rpcErr || !dbNumber) {
-      const yearStr = new Date().getFullYear().toString();
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      registrationNumber = `SPMB-${yearStr}-${randomSuffix}`;
-    } else {
-      registrationNumber = dbNumber as string;
-    }
-  } catch {
-    const yearStr = new Date().getFullYear().toString();
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    registrationNumber = `SPMB-${yearStr}-${randomSuffix}`;
+  // 7. Nomor registrasi berurutan per gelombang (SPMB-YYYY-G<n>-XXXX, migration 011).
+  // Tidak ada nomor cadangan acak: nomor acak bisa bentrok dan formatnya berbeda.
+  const { data: dbNumber, error: rpcErr } = await adminClient.rpc('generate_registration_number', {
+    p_wave_id: wave.id,
+  });
+  if (rpcErr || typeof dbNumber !== 'string' || !dbNumber) {
+    console.error('[SPMB] Gagal membuat nomor registrasi:', rpcErr?.message);
+    return {
+      success: false,
+      error: 'Nomor registrasi belum dapat dibuat. Silakan coba lagi beberapa saat lagi.',
+      code: 'SERVER_ERROR',
+    };
   }
+  const registrationNumber = dbNumber;
 
   // 8. Pemetaan data: nomor WhatsApp/HP menjadi kontak utama (cek status & akun wali)
   const d = parsed.data;
@@ -304,68 +302,91 @@ export async function submitPublicRegistrationAction(
 /**
  * 2. CEK STATUS PENDAFTARAN OLEH TAMU (GUEST - ISOLASI KETAT ANTI LEAKAGE)
  */
-export async function checkRegistrationStatusAction(
-  registrationNumber: string,
-  parentPhone: string
-): Promise<ActionResult<{
+export interface RegistrationStatusItem {
   studentName: string;
   registrationNumber: string;
   status: string;
   waveTitle: string;
   submittedAt: string;
   adminNotes: string | null;
-}>> {
-  // Batasi percobaan per IP agar pasangan nomor registrasi + HP tidak bisa ditebak massal.
+}
+
+/**
+ * Cukup nomor WhatsApp/HP orang tua (keputusan sekolah). Satu nomor bisa punya beberapa
+ * pendaftaran (kakak-adik), jadi hasilnya daftar. Rate limit per IP membatasi penebakan nomor.
+ */
+export async function checkRegistrationStatusAction(
+  parentPhone: string
+): Promise<ActionResult<RegistrationStatusItem[]>> {
   if (!(await allowRequest('spmbStatus', await getClientIp()))) {
     return rateLimitedError('Terlalu banyak pengecekan status. Silakan coba lagi dalam 15 menit.');
   }
 
-  const adminClient = createAdminClient();
-
-  const cleanReg = registrationNumber.trim();
   const cleanPhone = normalizePhone(parentPhone.trim());
+  if (!/^\d{9,15}$/.test(cleanPhone)) {
+    return { success: false, error: 'Nomor WhatsApp/HP tidak valid.', code: 'VALIDATION_ERROR' };
+  }
 
-  const { data, error } = await adminClient
-    .from('student_registration_applications')
-    .select(`
-      registration_number,
-      student_name,
-      status,
-      admin_notes,
-      created_at,
-      admission_waves (
-        title
-      )
-    `)
-    .eq('registration_number', cleanReg)
-    .eq('parent_phone', cleanPhone)
-    .maybeSingle();
+  const adminClient = createAdminClient();
+  // Formulir menyimpan satu nomor (ayah atau ibu) di parent_phone; kolom HP ayah/ibu
+  // ikut dicek agar data yang diisi admin tetap ditemukan. Tiga query terpisah, bukan
+  // .or() dengan interpolasi string.
+  const select = `
+    id,
+    registration_number,
+    student_name,
+    status,
+    admin_notes,
+    created_at,
+    admission_waves ( title )
+  `;
+  const results = await Promise.all(
+    (['parent_phone', 'father_phone', 'mother_phone'] as const).map((column) =>
+      adminClient.from('student_registration_applications').select(select).eq(column, cleanPhone)
+    )
+  );
 
-  if (error || !data) {
+  if (results.some((r) => r.error)) {
+    return { success: false, error: 'Gagal memeriksa status pendaftaran.', code: 'SERVER_ERROR' };
+  }
+
+  type Row = {
+    id: string;
+    registration_number: string;
+    student_name: string;
+    status: string;
+    admin_notes: string | null;
+    created_at: string;
+    admission_waves: { title?: string } | { title?: string }[] | null;
+  };
+  const rows = new Map<string, Row>();
+  for (const r of results) {
+    for (const row of (r.data ?? []) as Row[]) rows.set(row.id, row);
+  }
+
+  if (rows.size === 0) {
     return {
       success: false,
-      error: 'Data pendaftaran tidak ditemukan. Mohon pastikan Nomor Registrasi dan Nomor WhatsApp sesuai.',
+      error: 'Data pendaftaran tidak ditemukan. Mohon pastikan Nomor WhatsApp/HP sama dengan yang diisi saat mendaftar.',
       code: 'NOT_FOUND',
     };
   }
 
-  const waveData = data.admission_waves as unknown;
-  const waveTitle = Array.isArray(waveData)
-    ? (waveData[0] as { title?: string })?.title
-    : (waveData as { title?: string })?.title;
-  const wave = waveTitle || 'Gelombang SPMB';
+  const items = [...rows.values()]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((row) => {
+      const wave = Array.isArray(row.admission_waves) ? row.admission_waves[0] : row.admission_waves;
+      return {
+        studentName: row.student_name,
+        registrationNumber: row.registration_number,
+        status: row.status,
+        waveTitle: wave?.title || 'Gelombang SPMB',
+        submittedAt: row.created_at,
+        adminNotes: row.admin_notes,
+      };
+    });
 
-  return {
-    success: true,
-    data: {
-      studentName: data.student_name,
-      registrationNumber: data.registration_number,
-      status: data.status,
-      waveTitle: wave,
-      submittedAt: data.created_at,
-      adminNotes: data.admin_notes,
-    },
-  };
+  return { success: true, data: items };
 }
 
 /**
@@ -386,16 +407,37 @@ export async function updateRegistrationStatusAction(
   }
 
   const supabase = await createClient();
+  const { data: current, error: currentError } = await supabase
+    .from('student_registration_applications')
+    .select('promoted_at')
+    .eq('id', parsed.data.application_id)
+    .maybeSingle();
+  if (currentError || !current) {
+    return { success: false, error: 'Data pendaftaran tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+  if (current.promoted_at) {
+    return {
+      success: false,
+      error: 'Pendaftar sudah menjadi murid aktif; status pendaftaran tidak dapat diubah lagi.',
+      code: 'FORBIDDEN',
+    };
+  }
+
   const { error } = await supabase
     .from('student_registration_applications')
     .update({
       status: parsed.data.status,
       admin_notes: parsed.data.admin_notes || null,
-      observation_score: parsed.data.observation_score || null,
+      // Hanya timpa nilai observasi bila dikirim; ubah status saja tidak boleh menghapusnya.
+      ...(parsed.data.observation_score !== undefined
+        ? { observation_score: parsed.data.observation_score }
+        : {}),
       reviewed_by: user.id,
       reviewed_at: new Date().toISOString(),
     })
-    .eq('id', parsed.data.application_id);
+    .eq('id', parsed.data.application_id)
+    // Cegah balapan dengan promosi yang berjalan bersamaan.
+    .is('promoted_at', null);
 
   if (error) {
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
@@ -460,16 +502,29 @@ export async function promoteRegistrationToStudentAction(
     return { success: false, error: 'Data pendaftaran tidak ditemukan.', code: 'NOT_FOUND' };
   }
 
-  if (application.status === 'approved') {
-    return { success: false, error: 'Pendaftar ini sudah pernah disetujui dan dipromosikan.', code: 'VALIDATION_ERROR' };
+  if (application.promoted_at) {
+    return { success: false, error: 'Pendaftar ini sudah dipromosikan menjadi murid aktif.', code: 'VALIDATION_ERROR' };
   }
 
-  if (application.status !== 'under_review') {
+  if (application.status !== 'approved') {
     return {
       success: false,
-      error: 'Pendaftar harus diverifikasi terlebih dahulu sebelum dipromosikan menjadi murid aktif.',
+      error: 'Pendaftar harus berstatus Diterima sebelum dipromosikan menjadi murid aktif.',
       code: 'VALIDATION_ERROR',
     };
+  }
+
+  // Klaim promosi secara atomik: klik ganda / dua admin bersamaan tidak membuat dua akun murid.
+  const { data: claimed, error: claimError } = await adminClient
+    .from('student_registration_applications')
+    .update({ promoted_at: new Date().toISOString() })
+    .eq('id', application.id)
+    .eq('status', 'approved')
+    .is('promoted_at', null)
+    .select('id')
+    .maybeSingle();
+  if (claimError || !claimed) {
+    return { success: false, error: 'Pendaftar ini sedang atau sudah dipromosikan.', code: 'VALIDATION_ERROR' };
   }
 
   // Tentukan NIS
@@ -617,14 +672,10 @@ export async function promoteRegistrationToStudentAction(
       });
     }
 
-    // 7. Update status pendaftaran menjadi approved
+    // 7. Tautkan pendaftaran ke murid yang baru dibuat (promoted_at sudah diklaim di awal)
     await adminClient
       .from('student_registration_applications')
-      .update({
-        status: 'approved',
-        reviewed_by: currentUser.id,
-        reviewed_at: new Date().toISOString(),
-      })
+      .update({ promoted_student_id: studentRecord.id })
       .eq('id', application.id);
 
     // 8. Catat audit log
@@ -662,6 +713,11 @@ export async function promoteRegistrationToStudentAction(
     if (createdParentAuthId) {
       await adminClient.auth.admin.deleteUser(createdParentAuthId).catch(() => {});
     }
+    // Lepas klaim agar admin bisa mencoba promosi lagi.
+    await adminClient
+      .from('student_registration_applications')
+      .update({ promoted_at: null })
+      .eq('id', application.id);
     const errText = err instanceof Error ? err.message : 'Kesalahan sistem';
     return {
       success: false,

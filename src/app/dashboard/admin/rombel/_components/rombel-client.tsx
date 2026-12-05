@@ -26,11 +26,17 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { createClassroomAction, updateClassroomAction } from '@/actions/academic.actions';
-import { School, Plus, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
+import {
+  createClassroomAction,
+  updateClassroomAction,
+  deleteClassroomAction,
+} from '@/actions/academic.actions';
+import { School, Plus, CheckCircle2, XCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 
 export interface ClassroomItem {
   id: string;
@@ -67,9 +73,18 @@ export function RombelClient({
   academicYears,
   teachers,
 }: RombelClientProps) {
+  const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
   const [isPending, startTransition] = React.useTransition();
-  const [isAddOpen, setIsAddOpen] = React.useState(false);
+  const [isFormOpen, setIsFormOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<ClassroomItem | null>(null);
+
+  // Sinkronkan dengan data server terbaru setelah router.refresh()
+  const [prevInitial, setPrevInitial] = React.useState(initialClassrooms);
+  if (prevInitial !== initialClassrooms) {
+    setPrevInitial(initialClassrooms);
+    setClassrooms(initialClassrooms);
+  }
 
   // Form State
   const [name, setName] = React.useState('');
@@ -77,21 +92,56 @@ export function RombelClient({
   const [yearId, setYearId] = React.useState(academicYears[0]?.id || '');
   const [homeroomTeacherId, setHomeroomTeacherId] = React.useState('none');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const openCreate = () => {
+    setEditing(null);
+    setName('');
+    setClassId(classes[0]?.id || '');
+    setYearId(academicYears[0]?.id || '');
+    setHomeroomTeacherId('none');
+    setIsFormOpen(true);
+  };
+
+  const openEdit = (item: ClassroomItem) => {
+    setEditing(item);
+    setName(item.name);
+    setClassId(item.class_id);
+    setYearId(item.academic_year_id);
+    setHomeroomTeacherId(item.homeroom_teacher_id ?? 'none');
+    setIsFormOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const payload = {
+      name,
+      class_id: classId,
+      academic_year_id: yearId,
+      homeroom_teacher_id: homeroomTeacherId === 'none' ? null : homeroomTeacherId,
+    };
     startTransition(async () => {
-      const res = await createClassroomAction({
-        name,
-        class_id: classId,
-        academic_year_id: yearId,
-        homeroom_teacher_id: homeroomTeacherId === 'none' ? null : homeroomTeacherId,
-        is_active: true,
-      });
+      const res = editing
+        ? await updateClassroomAction(editing.id, payload)
+        : await createClassroomAction({ ...payload, is_active: true });
 
       if (res.success) {
         toast.success(res.message);
-        setIsAddOpen(false);
-        window.location.reload();
+        setIsFormOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    });
+  };
+
+  const handleDelete = (item: ClassroomItem) => {
+    if (!confirm(`Hapus rombel "${item.name}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+
+    startTransition(async () => {
+      const res = await deleteClassroomAction(item.id);
+      if (res.success) {
+        toast.success(res.message);
+        setClassrooms((prev) => prev.filter((c) => c.id !== item.id));
+        router.refresh();
       } else {
         toast.error(res.error);
       }
@@ -194,6 +244,14 @@ export function RombelClient({
             <DropdownMenuLabel>Aksi Rombel</DropdownMenuLabel>
             <DropdownMenuItem
               disabled={isPending}
+              onClick={() => openEdit(item)}
+              className="cursor-pointer"
+            >
+              <Pencil className="size-3.5 mr-2" />
+              Edit Rombel
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={isPending}
               onClick={() => handleToggleActive(item)}
               className="cursor-pointer"
             >
@@ -209,6 +267,15 @@ export function RombelClient({
                 </>
               )}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={isPending}
+              onClick={() => handleDelete(item)}
+              className="cursor-pointer text-rose-600 focus:text-rose-600"
+            >
+              <Trash2 className="size-3.5 mr-2" />
+              Hapus Rombel
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ),
@@ -221,7 +288,7 @@ export function RombelClient({
         <p className="text-xs text-muted-foreground">
           Total rombel terdaftar: <span className="font-semibold text-foreground">{classrooms.length}</span> kelas.
         </p>
-        <Button size="sm" className="text-xs h-9" onClick={() => setIsAddOpen(true)}>
+        <Button size="sm" className="text-xs h-9" onClick={openCreate}>
           <Plus className="size-3.5 mr-1.5" />
           Tambah Rombel Baru
         </Button>
@@ -229,20 +296,22 @@ export function RombelClient({
 
       <ZebraDataTable data={classrooms} columns={columns} emptyText="Belum ada data rombel." />
 
-      {/* Modal Tambah Rombel */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+      {/* Modal Tambah / Edit Rombel */}
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold flex items-center gap-2">
               <School className="size-4 text-primary" />
-              Tambah Rombongan Belajar
+              {editing ? 'Edit Rombongan Belajar' : 'Tambah Rombongan Belajar'}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Buat rombel baru dan tetapkan guru pembina wali kelas.
+              {editing
+                ? 'Perbarui data rombel dan guru pembina wali kelas.'
+                : 'Buat rombel baru dan tetapkan guru pembina wali kelas.'}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="space-y-3.5 py-2">
+          <form onSubmit={handleSubmit} className="space-y-3.5 py-2">
             <div className="space-y-1">
               <Label className="text-xs">Nama Rombel</Label>
               <Input
@@ -306,11 +375,11 @@ export function RombelClient({
             </div>
 
             <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsAddOpen(false)}>
+              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsFormOpen(false)}>
                 Batal
               </Button>
               <Button type="submit" size="sm" className="text-xs" disabled={isPending}>
-                {isPending ? 'Menyimpan...' : 'Simpan Rombel'}
+                {isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Simpan Rombel'}
               </Button>
             </DialogFooter>
           </form>

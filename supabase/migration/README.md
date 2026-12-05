@@ -27,6 +27,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 8 | `008_function_privileges.sql` | Tutup akses RPC yang tidak perlu (fungsi trigger, helper RLS untuk anon, `log_audit_event`), `search_path` tetap |
 | 9 | `009_sync_auth_users_to_profiles.sql` | Akun dari Dashboard → Authentication → Add user otomatis masuk `profiles` sebagai `super_admin` (akun buatan aplikasi dilewati) |
 | 10 | `010_spmb_form_v2.sql` | Kolom formulir SPMB v2 (nama panggilan, hobi, prestasi, riwayat penyakit, pendidikan ortu, alamat ortu) + rekening biaya formulir SPMB di `payment_settings`. Sudah termasuk di 003/004 untuk database baru; wajib dijalankan pada database yang dibuat sebelum perubahan ini |
+| 11 | `011_spmb_wave_number_and_acceptance.sql` | Nomor registrasi per gelombang `SPMB-<tahun TA>-G<n>-XXXX` (fungsi `generate_registration_number(uuid)` + tabel `admission_wave_counters`) dan kolom `promoted_at`/`promoted_student_id`: status `approved` kini berarti "Diterima", promosi ke murid aktif dicatat terpisah. **Wajib dijalankan sebelum deploy kode SPMB terbaru**; data `approved` lama otomatis ditandai sudah dipromosikan |
 
 ### Seed demo (opsional — jangan di produksi)
 
@@ -50,5 +51,5 @@ Password semua akun demo: `sditfajar.sch.id`. Hapus/ganti akun ini sebelum go-li
 - [ ] Table Editor: 41 tabel di skema `public`, semua berlabel RLS enabled.
 - [ ] `select column_name from information_schema.columns where table_name = 'teachers';` tidak berisi `nip`.
 - [ ] Storage: 5 bucket — `images` (publik), `lms-files`, `registration-files`, `marketplace-files`, `payment-files` (privat).
-- [ ] `select public.generate_registration_number();` menghasilkan `SPMB-<tahun>-1001`.
+- [ ] `select public.generate_registration_number('<id gelombang>');` menghasilkan `SPMB-<tahun TA>-G<n>-0001` (setelah 011).
 - [ ] (Bila seed dijalankan) Authentication → Users berisi 7 akun terkonfirmasi dan login demo berhasil.

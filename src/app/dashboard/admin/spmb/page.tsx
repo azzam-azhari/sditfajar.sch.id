@@ -59,6 +59,7 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
       status,
       observation_score,
       admin_notes,
+      promoted_at,
       created_at,
       admission_waves (
         id,
