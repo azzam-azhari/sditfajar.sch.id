@@ -454,9 +454,9 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
                   </Field>
 
                   <Field
-                    label="No. WhatsApp/HP yang Dapat Dihubungi"
+                    label="No. WhatsApp/HP Ayah atau Ibu"
                     htmlFor="phone"
-                    hint="Dipakai untuk konfirmasi panitia dan cek status pendaftaran"
+                    hint="Cukup salah satu. Dipakai untuk konfirmasi panitia, cek status pendaftaran, dan login akun wali murid"
                     error={errors.phone?.message}
                     className="sm:col-span-2"
                   >

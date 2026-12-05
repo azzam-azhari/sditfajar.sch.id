@@ -525,6 +525,8 @@ export interface Database {
           admin_notes: string | null;
           reviewed_by: string | null;
           reviewed_at: string | null;
+          promoted_at: string | null;
+          promoted_student_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -566,6 +568,8 @@ export interface Database {
           admin_notes?: string | null;
           reviewed_by?: string | null;
           reviewed_at?: string | null;
+          promoted_at?: string | null;
+          promoted_student_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };

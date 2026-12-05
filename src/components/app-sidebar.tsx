@@ -129,29 +129,6 @@ export function AppSidebar({ user, positions = [], ...props }: AppSidebarProps) 
     },
   ]
 
-  const superAdminNavDocs = [
-    {
-      name: "Verifikasi SPMB",
-      url: "/dashboard/admin/spmb",
-      icon: <UserCheck className="size-4" />,
-    },
-    {
-      name: "Data Murid",
-      url: "/dashboard/admin/siswa",
-      icon: <GraduationCap className="size-4" />,
-    },
-    {
-      name: "Rombel & Kelas",
-      url: "/dashboard/admin/rombel",
-      icon: <School className="size-4" />,
-    },
-    {
-      name: "Berita Sekolah",
-      url: "/dashboard/admin/berita",
-      icon: <Newspaper className="size-4" />,
-    },
-  ]
-
   // Navigasi Admin Sekolah
   const adminNavMain = [
     {
@@ -228,6 +205,17 @@ export function AppSidebar({ user, positions = [], ...props }: AppSidebarProps) 
       icon: <HeartHandshake className="size-4" />,
     },
   ]
+
+  // Super admin mewarisi semua halaman admin. Diturunkan dari menu admin agar
+  // halaman admin baru otomatis ikut muncul; entri yang sudah ada di menu utama
+  // super admin (Pengumuman, Marketplace) tidak diulang.
+  const superAdminMainUrls = new Set(superAdminNavMain.map((item) => item.url))
+  const superAdminNavDocs = [
+    ...adminNavMain
+      .filter((item) => item.url !== "/dashboard/admin")
+      .map((item) => ({ name: item.title, url: item.url, icon: item.icon })),
+    ...adminNavDocs,
+  ].filter((item) => !superAdminMainUrls.has(item.url))
 
   const teacherNavMain = [
     { title: "Dashboard", url: "/dashboard/guru", icon: <LayoutDashboard className="size-4" /> },

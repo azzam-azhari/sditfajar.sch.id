@@ -90,6 +90,7 @@ export interface ApplicationItem {
   status: string;
   observation_score: number | null;
   admin_notes: string | null;
+  promoted_at: string | null;
   created_at: string;
   admission_waves?: {
     id: string;
@@ -111,9 +112,14 @@ function InfoItem({ label, value, wide }: { label: string; value: React.ReactNod
 const statusConfig: Record<string, { label: string; color: string; icon: React.ComponentType<{ className?: string }> }> = {
   submitted: { label: 'Diajukan', color: 'border-blue-500/40 text-blue-600 bg-blue-500/5', icon: Clock },
   under_review: { label: 'Diverifikasi', color: 'border-amber-500/40 text-amber-600 bg-amber-500/5', icon: Clock },
-  approved: { label: 'Diterima / Murid Aktif', color: 'border-emerald-500/40 text-emerald-600 bg-emerald-500/5', icon: CheckCircle2 },
+  approved: { label: 'Diterima', color: 'border-emerald-500/40 text-emerald-600 bg-emerald-500/5', icon: CheckCircle2 },
   rejected: { label: 'Ditolak', color: 'border-rose-500/40 text-rose-600 bg-rose-500/5', icon: XCircle },
+  promoted: { label: 'Murid Aktif', color: 'border-emerald-600/50 text-emerald-700 bg-emerald-500/10', icon: UserCheck },
 };
+
+function displayStatus(item: { status: string; promoted_at: string | null }) {
+  return item.promoted_at ? 'promoted' : item.status;
+}
 
 function renderStatusBadge(status: string) {
   const current = statusConfig[status] || statusConfig.submitted;
@@ -229,8 +235,8 @@ export function SpmbVerificationClient({
     setPage(1);
   };
 
-  // Handler Ganti Status (misal: under_review atau rejected)
-  const handleUpdateStatus = (newStatus: 'under_review' | 'rejected') => {
+  // Handler Ganti Status: diverifikasi, diterima, atau ditolak
+  const handleUpdateStatus = (newStatus: 'under_review' | 'approved' | 'rejected') => {
     if (!selectedApp) return;
 
     startTransition(async () => {
@@ -358,7 +364,7 @@ export function SpmbVerificationClient({
     },
     {
       header: 'Status Berkas',
-      cell: (item) => renderStatusBadge(item.status),
+      cell: (item) => renderStatusBadge(displayStatus(item)),
     },
     {
       header: 'Aksi Tinjauan',
@@ -542,7 +548,7 @@ export function SpmbVerificationClient({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-border/70 bg-muted/30">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] text-muted-foreground font-medium">Status Berkas:</span>
-                  {renderStatusBadge(selectedApp.status)}
+                  {renderStatusBadge(displayStatus(selectedApp))}
                 </div>
                 {selectedApp.admission_waves && (
                   <div className="text-[11px] text-muted-foreground">
@@ -796,7 +802,12 @@ export function SpmbVerificationClient({
                 )}
               </div>
 
-              {/* Catatan Verifikator & Aksi Status */}
+              {/* Catatan Verifikator & Aksi Status (terkunci setelah menjadi murid aktif) */}
+              {selectedApp.promoted_at ? (
+                <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-[11px] text-muted-foreground leading-relaxed">
+                  Pendaftar ini sudah dipromosikan menjadi <strong className="text-foreground">murid aktif</strong>; status pendaftaran tidak dapat diubah lagi.
+                </p>
+              ) : (
               <div className="rounded-xl border border-border/80 p-3.5 space-y-3 bg-card shadow-2xs">
                 <div className="space-y-1.5">
                   <Label htmlFor="admin-notes-input" className="text-xs font-semibold text-foreground">
@@ -827,6 +838,16 @@ export function SpmbVerificationClient({
                     variant="outline"
                     size="sm"
                     disabled={isPending}
+                    onClick={() => handleUpdateStatus('approved')}
+                    className="text-xs h-8 flex-1 w-full text-emerald-700 hover:text-emerald-700 border-emerald-500/30 hover:bg-emerald-500/10"
+                  >
+                    Terima
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending}
                     onClick={() => handleUpdateStatus('rejected')}
                     className="text-xs h-8 flex-1 w-full text-rose-600 hover:text-rose-600 border-rose-500/30 hover:bg-rose-500/10"
                   >
@@ -834,20 +855,21 @@ export function SpmbVerificationClient({
                   </Button>
                 </div>
               </div>
+              )}
 
-              {/* Promosi hanya untuk pendaftar yang sudah Diverifikasi */}
-              {(selectedApp.status === 'submitted' || selectedApp.status === 'rejected') && (
+              {/* Promosi hanya untuk pendaftar yang sudah Diterima */}
+              {!selectedApp.promoted_at && selectedApp.status !== 'approved' && (
                 <p className="rounded-xl border border-dashed border-border p-3 text-[11px] text-muted-foreground leading-relaxed">
-                  Tandai pendaftar sebagai <strong className="text-foreground">Diverifikasi</strong> terlebih dahulu untuk
-                  menerima dan mempromosikan menjadi murid aktif.
+                  Tandai pendaftar sebagai <strong className="text-foreground">Diterima</strong> terlebih dahulu. Status
+                  Diterima sudah terlihat oleh orang tua di halaman Cek Status; akun murid dan wali baru dibuat saat promosi.
                 </p>
               )}
-              {selectedApp.status === 'under_review' && (
+              {!selectedApp.promoted_at && selectedApp.status === 'approved' && (
                 <div className="rounded-xl border-2 border-primary/30 p-3.5 space-y-3 bg-primary/5 shadow-2xs">
                   <div className="flex items-center gap-1.5 text-primary">
                     <UserCheck className="size-4 shrink-0" />
                     <h4 className="font-bold text-xs uppercase tracking-wider">
-                      Penerimaan & Promosi Menjadi Murid Aktif
+                      Promosi Menjadi Murid Aktif
                     </h4>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -889,7 +911,7 @@ export function SpmbVerificationClient({
                     onClick={handlePromote}
                     className="w-full text-xs font-bold bg-primary text-primary-foreground h-9 shadow-sm"
                   >
-                    {isPending ? 'Memproses Promosi...' : 'Terima & Promosikan Jadi Murid Aktif'}
+                    {isPending ? 'Memproses Promosi...' : 'Promosikan Jadi Murid Aktif'}
                   </Button>
                 </div>
               )}

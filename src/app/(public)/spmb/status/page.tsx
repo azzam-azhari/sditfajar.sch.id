@@ -7,22 +7,14 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/page-header";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { checkRegistrationStatusAction } from "@/actions/spmb.actions";
+import { checkRegistrationStatusAction, type RegistrationStatusItem } from "@/actions/spmb.actions";
 
 export default function CekStatusPage() {
-  const [regNumber, setRegNumber] = React.useState("");
   const [parentPhone, setParentPhone] = React.useState("");
   const [hasSearched, setHasSearched] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
 
-  const [result, setResult] = React.useState<{
-    regNumber: string;
-    studentName: string;
-    waveTitle: string;
-    status: string;
-    submittedAt: string;
-    adminNotes: string | null;
-  } | null>(null);
+  const [results, setResults] = React.useState<RegistrationStatusItem[]>([]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,22 +22,15 @@ export default function CekStatusPage() {
     setHasSearched(true);
 
     try {
-      const res = await checkRegistrationStatusAction(regNumber, parentPhone);
+      const res = await checkRegistrationStatusAction(parentPhone);
       if (res.success) {
-        setResult({
-          regNumber: res.data.registrationNumber,
-          studentName: res.data.studentName,
-          waveTitle: res.data.waveTitle,
-          status: res.data.status,
-          submittedAt: res.data.submittedAt,
-          adminNotes: res.data.adminNotes,
-        });
+        setResults(res.data);
       } else {
-        setResult(null);
+        setResults([]);
         toast.error(res.error);
       }
     } catch (err: unknown) {
-      setResult(null);
+      setResults([]);
       const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat memeriksa data.";
       toast.error(msg);
     } finally {
@@ -57,7 +42,7 @@ export default function CekStatusPage() {
     switch (status) {
       case "approved":
         return {
-          label: "Diterima / Lulus Observasi",
+          label: "Diterima",
           color: "border-emerald-500/40 text-emerald-600 bg-emerald-500/5",
           icon: CheckCircle2,
           desc: "Selamat! Berkas dan calon murid telah dinyatakan diterima sebagai siswa baru SDIT Fajar.",
@@ -100,39 +85,25 @@ export default function CekStatusPage() {
       <PageHeader
         title="Cek Status Pendaftaran Mandiri"
         badge="Pelacak SPMB"
-        description="Masukkan Nomor Registrasi (SPMB-YYYY-XXXX) dan Nomor WhatsApp/HP yang didaftarkan untuk memeriksa status verifikasi secara aman."
+        description="Masukkan Nomor WhatsApp/HP ayah atau ibu yang diisi saat mendaftar untuk melihat status semua pendaftaran dengan nomor tersebut."
       />
 
       {/* Formulir Pencarian */}
       <form onSubmit={handleSearch} className="rounded-2xl border border-border/80 bg-card p-6 sm:p-8 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              Nomor Registrasi SPMB *
-            </label>
-            <input
-              type="text"
-              required
-              value={regNumber}
-              onChange={(e) => setRegNumber(e.target.value)}
-              placeholder="Contoh: SPMB-2026-1042"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs font-mono uppercase shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">
-              Nomor WhatsApp/HP yang Didaftarkan *
-            </label>
-            <input
-              type="text"
-              required
-              value={parentPhone}
-              onChange={(e) => setParentPhone(e.target.value)}
-              placeholder="0812xxxxxxxx"
-              className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-          </div>
+        <div className="space-y-1.5 sm:max-w-sm">
+          <label htmlFor="parent-phone" className="text-xs font-semibold text-foreground">
+            Nomor WhatsApp/HP Ayah atau Ibu *
+          </label>
+          <input
+            id="parent-phone"
+            type="tel"
+            inputMode="tel"
+            required
+            value={parentPhone}
+            onChange={(e) => setParentPhone(e.target.value)}
+            placeholder="0812xxxxxxxx"
+            className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs font-mono shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
         </div>
 
         <div className="pt-2 flex justify-end">
@@ -148,15 +119,15 @@ export default function CekStatusPage() {
       </form>
 
       {/* Hasil Pencarian */}
-      {hasSearched && result && (
-        <div className="rounded-2xl border border-border/80 bg-card p-6 sm:p-8 space-y-6">
+      {hasSearched && results.map((result) => (
+        <div key={result.registrationNumber} className="rounded-2xl border border-border/80 bg-card p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border/80 gap-3">
             <div>
               <span className="text-xs font-mono text-muted-foreground">
                 No. Registrasi:
               </span>
               <div className="text-lg font-bold font-mono text-primary">
-                {result.regNumber}
+                {result.registrationNumber}
               </div>
             </div>
             {(() => {
@@ -200,7 +171,7 @@ export default function CekStatusPage() {
             {getStatusDisplay(result.status).desc}
           </p>
         </div>
-      )}
+      ))}
     </div>
   );
 }

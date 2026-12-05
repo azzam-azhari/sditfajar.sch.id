@@ -266,16 +266,26 @@ export async function updateClassroomAction(
   input: Partial<ClassroomInput>
 ): Promise<ActionResult<void>> {
   const { user } = await requireRole(['admin', 'super_admin']);
+  const parsed = classroomSchema.partial().safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: 'Data rombel tidak valid.',
+      fieldErrors: parsed.error.flatten().fieldErrors,
+      code: 'VALIDATION_ERROR',
+    };
+  }
+  const data = parsed.data;
   const supabase = await createClient();
 
   const { error } = await supabase
     .from('classrooms')
     .update({
-      ...(input.name ? { name: input.name } : {}),
-      ...(input.class_id ? { class_id: input.class_id } : {}),
-      ...(input.academic_year_id ? { academic_year_id: input.academic_year_id } : {}),
-      ...(input.homeroom_teacher_id !== undefined ? { homeroom_teacher_id: input.homeroom_teacher_id || null } : {}),
-      ...(input.is_active !== undefined ? { is_active: input.is_active } : {}),
+      ...(data.name ? { name: data.name } : {}),
+      ...(data.class_id ? { class_id: data.class_id } : {}),
+      ...(data.academic_year_id ? { academic_year_id: data.academic_year_id } : {}),
+      ...(input.homeroom_teacher_id !== undefined ? { homeroom_teacher_id: data.homeroom_teacher_id || null } : {}),
+      ...(input.is_active !== undefined ? { is_active: data.is_active } : {}),
     })
     .eq('id', id);
 
@@ -293,6 +303,66 @@ export async function updateClassroomAction(
 
   revalidatePath('/dashboard/admin/rombel');
   return { success: true, data: undefined, message: 'Data rombel berhasil diperbarui.' };
+}
+
+export async function deleteClassroomAction(id: string): Promise<ActionResult<void>> {
+  const { user } = await requireRole(['admin', 'super_admin']);
+  const supabase = await createClient();
+
+  // FK ke classrooms memakai ON DELETE CASCADE: tolak hapus bila masih ada data terkait
+  // agar siswa, jadwal, absensi, dan nilai tidak ikut terhapus.
+  const dependents = [
+    'class_students',
+    'teaching_assignments',
+    'schedules',
+    'student_attendances',
+    'grades',
+    'materials',
+    'assignments',
+    'announcements',
+    'teacher_positions',
+  ] as const;
+  const counts = await Promise.all(
+    dependents.map((table) =>
+      supabase.from(table).select('id', { count: 'exact', head: true }).eq('classroom_id', id)
+    )
+  );
+  const failed = counts.find((r) => r.error);
+  if (failed?.error) {
+    return { success: false, error: failed.error.message, code: 'SERVER_ERROR' };
+  }
+  if (counts.some((r) => (r.count ?? 0) > 0)) {
+    return {
+      success: false,
+      error: 'Rombel masih memiliki data terkait (siswa, penugasan, jadwal, absensi, nilai, materi, tugas, pengumuman, atau jabatan). Nonaktifkan rombel sebagai gantinya.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
+  const { data, error } = await supabase
+    .from('classrooms')
+    .delete()
+    .eq('id', id)
+    .select('name')
+    .maybeSingle();
+
+  if (error) {
+    return { success: false, error: error.message, code: 'SERVER_ERROR' };
+  }
+  if (!data) {
+    return { success: false, error: 'Rombel tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+
+  await supabase.from('audit_logs').insert({
+    actor_id: user.id,
+    action: 'delete_classroom',
+    entity_type: 'classrooms',
+    entity_id: id,
+    metadata: { name: data.name },
+  });
+
+  revalidatePath('/dashboard/admin/rombel');
+  return { success: true, data: undefined, message: 'Rombel berhasil dihapus.' };
 }
 
 /**
