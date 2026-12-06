@@ -198,11 +198,11 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         <MonthSelect month={month} max={currentMonth} />
       </PageHeader>
 
-      <section className="space-y-3">
+      <section className="flex flex-col gap-3 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
         <MonthNavigator month={month} max={currentMonth} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {stats.map((s) => (
-            <div key={s.label} className={cn('rounded-lg border border-border/80 bg-card p-3 text-center', s.className)}>
+            <div key={s.label} className={cn('rounded-lg border border-border/80 p-3 text-center', s.className)}>
               <div className={cn('font-mono text-xl font-semibold', s.tone)}>
                 {s.value}
                 {s.of !== undefined && <span className="ml-1 text-sm font-normal text-muted-foreground">dari {s.of}</span>}
