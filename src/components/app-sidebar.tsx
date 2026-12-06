@@ -281,7 +281,8 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader className="border-b border-sidebar-border/70 p-2 pb-2.5">
+      {/* Tinggi sama dengan SiteHeader (h-14) agar logo & garis bawah sejajar dengan breadcrumb */}
+      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border/70 px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

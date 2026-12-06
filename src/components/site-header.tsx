@@ -82,8 +82,8 @@ export function SiteHeader({ academicYears }: { academicYears?: AcademicYearOpti
   const crumbs = buildCrumbs(pathname)
 
   return (
-    <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b rounded-t-xl transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
-      <div className="flex w-full min-w-0 items-center px-3 py-2.5 sm:px-4 sm:py-3 lg:px-6">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b rounded-t-xl">
+      <div className="flex w-full min-w-0 items-center px-3 sm:px-4 lg:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <SidebarTrigger className="-ml-1 shrink-0" />
           <Separator
