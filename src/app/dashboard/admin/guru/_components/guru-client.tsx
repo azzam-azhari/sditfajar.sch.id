@@ -10,7 +10,6 @@ import {
   Pencil,
   Search,
   Trash2,
-  UserCog,
   UserPlus,
   XCircle,
 } from 'lucide-react';
@@ -140,13 +139,11 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>('all');
 
   const [editForm, setEditForm] = React.useState<EditForm | null>(null);
-  const [managingTeacherId, setManagingTeacherId] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<TeacherItem | null>(null);
   const [createForm, setCreateForm] = React.useState<typeof EMPTY_CREATE | null>(null);
   const [credential, setCredential] = React.useState<{ name: string; password: string } | null>(null);
 
   const editingTeacher = editForm ? teachers.find((t) => t.id === editForm.id) ?? null : null;
-  const managingTeacher = teachers.find((t) => t.id === managingTeacherId) ?? null;
 
   const filteredTeachers = React.useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -292,46 +289,39 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
       header: 'Aksi',
       align: 'right',
       cardSlot: 'footer',
-      cell: (item) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7 p-0 text-muted-foreground"
-              aria-label={`Aksi guru ${item.profiles?.name ?? ''}`}
-            >
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>Aksi Guru</DropdownMenuLabel>
-            {canManageAccounts && (
+      cell: (item) =>
+        canManageAccounts ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 p-0 text-muted-foreground"
+                aria-label={`Aksi guru ${item.profiles?.name ?? ''}`}
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuLabel>Aksi Guru</DropdownMenuLabel>
               <DropdownMenuItem className="cursor-pointer" onClick={() => openEdit(item)}>
                 <Pencil className="size-3.5 mr-2" />
                 Edit Data
               </DropdownMenuItem>
-            )}
-            <DropdownMenuItem className="cursor-pointer" onClick={() => setManagingTeacherId(item.id)}>
-              <UserCog className="size-3.5 mr-2" />
-              Atur Jabatan
-            </DropdownMenuItem>
-            {canManageAccounts && (
-              <>
-                <DropdownMenuItem className="cursor-pointer" disabled={isPending} onClick={() => resetPassword(item)}>
-                  <KeyRound className="size-3.5 mr-2" />
-                  Reset Password
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer text-rose-600" onClick={() => setDeleting(item)}>
-                  <Trash2 className="size-3.5 mr-2" />
-                  Hapus
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+              <DropdownMenuItem className="cursor-pointer" disabled={isPending} onClick={() => resetPassword(item)}>
+                <KeyRound className="size-3.5 mr-2" />
+                Reset Password
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="cursor-pointer text-rose-600" onClick={() => setDeleting(item)}>
+                <Trash2 className="size-3.5 mr-2" />
+                Hapus
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <span className="text-xs text-muted-foreground">-</span>
+        ),
     },
   ];
 
@@ -548,31 +538,6 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
         </DialogContent>
       </Dialog>
 
-      {/* Dialog atur jabatan saja */}
-      <Dialog open={managingTeacher !== null} onOpenChange={(open) => !open && setManagingTeacherId(null)}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold">Atur Jabatan — {managingTeacher?.profiles?.name ?? 'Guru'}</DialogTitle>
-            <DialogDescription className="text-xs">Tetapkan atau nonaktifkan jabatan yang diemban guru ini.</DialogDescription>
-          </DialogHeader>
-          {managingTeacher && (
-            <TeacherPositionsEditor
-              teacher={managingTeacher}
-              positions={positions}
-              classrooms={classrooms}
-              academicYears={academicYears}
-              isPending={isPending}
-              run={run}
-            />
-          )}
-          <DialogFooter className="pt-1">
-            <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setManagingTeacherId(null)}>
-              Tutup
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       {/* Dialog tambah guru */}
       <Dialog open={createForm !== null} onOpenChange={(open) => !open && setCreateForm(null)}>
         <DialogContent className="sm:max-w-md">
@@ -713,7 +678,7 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
 
 type RunFn = <T>(action: () => Promise<ActionResult<T>>, onSuccess?: (data: T) => void) => void;
 
-/** Daftar jabatan guru (aktif/nonaktif) + form tetapkan jabatan baru. Dipakai di dialog Edit dan Atur Jabatan. */
+/** Daftar jabatan guru (aktif/nonaktif) + form tetapkan jabatan baru. Dipakai di dialog Edit Data. */
 function TeacherPositionsEditor({
   teacher,
   positions,
