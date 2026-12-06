@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   'keuangan.verifikasi',
   'tahfidz.koordinator',
   'jabatan.kelola',
+  'perizinan.setujui',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -23,6 +24,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'keuangan.verifikasi': 'Verifikasi Keuangan',
   'tahfidz.koordinator': 'Koordinator Tahfidz',
   'jabatan.kelola': 'Kelola Jabatan',
+  'perizinan.setujui': 'Setujui Perizinan Guru',
 };
 
 export function isPermission(value: string): value is Permission {

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
-import { formatTime, jakartaMonth, jakartaToday, monthRange } from '@/lib/date';
+import { formatTime, jakartaIsoDow, jakartaMonth, jakartaToday, monthRange } from '@/lib/date';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
 import { SectionCard } from '@/components/lms/section-card';
@@ -44,6 +44,8 @@ function timeOf(iso: string): string {
 export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: string | null }) {
   const supabase = await createClient();
   const today = jakartaToday();
+  // Presensi akhir pekan bebas jam: tampilkan jam saja tanpa label tepat waktu/terlambat.
+  const isWeekend = jakartaIsoDow() > 5;
   const month = jakartaMonth();
   const { start, end } = monthRange(month);
 
@@ -143,11 +145,13 @@ export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: s
                 row.checkIn ? (
                   <span className="flex items-center gap-1.5">
                     <span className="font-mono text-xs">{timeOf(row.checkIn.recorded_at)}</span>
-                    <StatusBadge
-                      status={row.checkIn.status === 'late' ? 'Terlambat' : 'Tepat waktu'}
-                      variant={row.checkIn.status === 'late' ? 'warning' : 'success'}
-                      size="sm"
-                    />
+                    {!isWeekend && (
+                      <StatusBadge
+                        status={row.checkIn.status === 'late' ? 'Terlambat' : 'Tepat waktu'}
+                        variant={row.checkIn.status === 'late' ? 'warning' : 'success'}
+                        size="sm"
+                      />
+                    )}
                   </span>
                 ) : (
                   <StatusBadge status="Belum" variant="neutral" size="sm" />

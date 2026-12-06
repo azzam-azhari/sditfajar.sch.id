@@ -62,9 +62,11 @@ export async function GET(request: NextRequest) {
       { header: 'Tepat Waktu', width: 13 },
       { header: 'Terlambat', width: 12 },
       { header: 'Tanpa Check-out', width: 16 },
+      { header: 'Izin/Sakit/Cuti', width: 15 },
+      { header: 'Alpa', width: 8 },
       { header: 'Rata-rata Check-in', width: 18 },
     ],
-    recap.teachers.map((t, i) => [i + 1, t.name, t.daysPresent, t.onTime, t.late, t.missingCheckOut, t.averageCheckIn ?? '-'])
+    recap.teachers.map((t, i) => [i + 1, t.name, t.daysPresent, t.onTime, t.late, t.missingCheckOut, t.leaveDays, t.absent, t.averageCheckIn ?? '-'])
   );
 
   addSheet(

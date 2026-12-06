@@ -37,6 +37,16 @@ export function jakartaIsoDow(date: Date = new Date()): number {
   return jakartaParts(date).isoDow;
 }
 
+/** Hari ISO (1 = Senin … 7 = Minggu) untuk tanggal YYYY-MM-DD. */
+export function isoDowOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+}
+
+/** Sabtu atau Minggu untuk tanggal YYYY-MM-DD. */
+export function isWeekendDate(date: string): boolean {
+  return isoDowOf(date) > 5;
+}
+
 /** Bulan aktif (YYYY-MM) di Asia/Jakarta. */
 export function jakartaMonth(date: Date = new Date()): string {
   const p = jakartaParts(date);
@@ -55,6 +65,18 @@ export function addDays(date: string, delta: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + delta);
   return d.toISOString().slice(0, 10);
+}
+
+/** Semua tanggal dalam [start, end], format YYYY-MM-DD. Kosong bila end < start. */
+export function datesBetween(start: string, end: string): string[] {
+  const result: string[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) result.push(d);
+  return result;
+}
+
+/** Hari kerja (Senin–Jumat) dalam [start, end]. */
+export function workdaysBetween(start: string, end: string): string[] {
+  return datesBetween(start, end).filter((d) => !isWeekendDate(d));
 }
 
 /** Tujuh tanggal (Senin–Minggu) minggu berjalan di Asia/Jakarta. */

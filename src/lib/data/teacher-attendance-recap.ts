@@ -1,10 +1,42 @@
 import { createClient } from '@/lib/supabase/server';
-import { SCHOOL_TIME_ZONE, monthRange } from '@/lib/date';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { SCHOOL_TIME_ZONE, addDays, datesBetween, isWeekendDate, jakartaToday, monthRange, workdaysBetween } from '@/lib/date';
 import { ATTENDANCE_LABELS } from '@/lib/data/lms';
 
 /** Bulan YYYY-MM yang valid untuk rekap. */
 export function isRecapMonth(value: string | null | undefined): value is string {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? '');
+}
+
+/*
+ * Aturan hitung presensi guru, dipakai bersama halaman Presensi Guru, Rekap, dan ekspor Excel:
+ * - Hari yang "selesai" = sampai kemarin (bulan berjalan) atau akhir bulan (bulan lampau).
+ *   Hari ini belum dihitung alpa / tanpa check-out sebelum hari berakhir.
+ * - Alpa = hari kerja (Senin–Jumat) yang selesai, tanpa presensi dan tanpa perizinan disetujui.
+ *   Hari libur nasional belum dikecualikan (kalender libur belum tersedia).
+ */
+
+/** Tanggal terakhir bulan `month` yang sudah selesai; < awal bulan bila belum ada. */
+export function settledUntil(month: string, today: string = jakartaToday()): string {
+  const { end } = monthRange(month);
+  const yesterday = addDays(today, -1);
+  return yesterday < end ? yesterday : end;
+}
+
+/** Jumlah hari alpa dalam bulan, sesuai aturan di atas. */
+export function countAbsentWorkdays(month: string, recordedDates: Set<string>, leaveDates: Set<string>, today?: string): number {
+  const { start } = monthRange(month);
+  return workdaysBetween(start, settledUntil(month, today)).filter((d) => !recordedDates.has(d) && !leaveDates.has(d)).length;
+}
+
+/** Jumlah hari dengan check-in tanpa check-out, tidak termasuk hari yang belum selesai. */
+export function countMissingCheckOut(
+  days: { date: string; hasCheckIn: boolean; hasCheckOut: boolean }[],
+  month: string,
+  today?: string
+): number {
+  const until = settledUntil(month, today);
+  return days.filter((d) => d.hasCheckIn && !d.hasCheckOut && d.date <= until).length;
 }
 
 export interface TeacherRecapRow {
@@ -14,6 +46,9 @@ export interface TeacherRecapRow {
   onTime: number;
   late: number;
   missingCheckOut: number;
+  /** Hari kerja tanpa presensi yang tercakup perizinan disetujui (sampai hari ini). */
+  leaveDays: number;
+  absent: number;
   /** Rata-rata jam check-in "HH.MM" (WIB), null bila belum pernah check-in. */
   averageCheckIn: string | null;
 }
@@ -22,6 +57,8 @@ export interface DailyRow {
   teacherId: string;
   teacherName: string;
   date: string;
+  /** Sabtu/Ahad: bebas jam, tanpa label tepat waktu/terlambat. */
+  isWeekend: boolean;
   checkIn: string | null;
   status: string | null;
   statusLabel: string;
@@ -63,12 +100,30 @@ function minutesOf(hhmm: string): number {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * Rekap presensi seluruh guru aktif untuk satu bulan. Dibaca dengan sesi pengguna,
+ * Rekap presensi seluruh guru aktif untuk satu bulan. Presensi dibaca dengan sesi pengguna,
  * jadi RLS teacher_attendances (permission laporan.lihat_semua) tetap berlaku.
+ * Pemanggil wajib sudah memeriksa permission laporan.lihat_semua: rentang perizinan disetujui
+ * dibaca dengan admin client (hanya kolom guru & tanggal), karena RLS perizinan mensyaratkan
+ * perizinan.setujui yang belum tentu dimiliki pemegang laporan.lihat_semua.
  */
 export async function getTeacherAttendanceRecap(month: string): Promise<TeacherAttendanceRecap> {
   const supabase = await createClient();
   const { start, end } = monthRange(month);
+  const today = jakartaToday();
+
+  const { data: leaves, error: leaveError } = await createAdminClient()
+    .from('teacher_leave_requests')
+    .select('teacher_id, start_date, end_date')
+    .eq('status', 'approved')
+    .lte('start_date', end)
+    .gte('end_date', start);
+  if (leaveError) throw new Error(`Gagal memuat perizinan guru: ${leaveError.message}`);
+  const leaveDatesByTeacher = new Map<string, Set<string>>();
+  for (const l of leaves ?? []) {
+    const set = leaveDatesByTeacher.get(l.teacher_id) ?? new Set<string>();
+    for (const d of datesBetween(l.start_date > start ? l.start_date : start, l.end_date < end ? l.end_date : end)) set.add(d);
+    leaveDatesByTeacher.set(l.teacher_id, set);
+  }
 
   const { data: teachers, error: teacherError } = await supabase.from('teachers').select('id, profiles(name)').eq('is_active', true);
   if (teacherError) throw new Error(`Gagal memuat data guru: ${teacherError.message}`);
@@ -110,9 +165,10 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
       teacherId: e.teacherId,
       teacherName: names.get(e.teacherId) ?? '-',
       date: e.date,
+      isWeekend: isWeekendDate(e.date),
       checkIn: e.checkIn ? clock(e.checkIn.recorded_at) : null,
       status: e.checkIn?.status ?? null,
-      statusLabel: e.checkIn ? (ATTENDANCE_LABELS[e.checkIn.status] ?? e.checkIn.status) : 'Tanpa check-in',
+      statusLabel: isWeekendDate(e.date) ? '-' : e.checkIn ? (ATTENDANCE_LABELS[e.checkIn.status] ?? e.checkIn.status) : 'Tanpa check-in',
       checkOut: e.checkOut ? clock(e.checkOut.recorded_at) : null,
       note: e.checkIn?.notes ?? e.checkOut?.notes ?? null,
     }))
@@ -124,13 +180,22 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
     const avg = withCheckIn.length
       ? Math.round(withCheckIn.reduce((sum, d) => sum + minutesOf(d.checkIn as string), 0) / withCheckIn.length)
       : null;
+    const recordedDates = new Set(own.map((d) => d.date));
+    const leaveDates = leaveDatesByTeacher.get(t.id) ?? new Set<string>();
+    const leaveUntil = today < end ? today : end;
     return {
       id: t.id,
       name: t.name,
       daysPresent: withCheckIn.length,
-      onTime: withCheckIn.filter((d) => d.status === 'present').length,
-      late: withCheckIn.filter((d) => d.status === 'late').length,
-      missingCheckOut: withCheckIn.filter((d) => !d.checkOut).length,
+      onTime: withCheckIn.filter((d) => !d.isWeekend && d.status === 'present').length,
+      late: withCheckIn.filter((d) => !d.isWeekend && d.status === 'late').length,
+      missingCheckOut: countMissingCheckOut(
+        own.map((d) => ({ date: d.date, hasCheckIn: Boolean(d.checkIn), hasCheckOut: Boolean(d.checkOut) })),
+        month,
+        today
+      ),
+      leaveDays: workdaysBetween(start, leaveUntil).filter((d) => leaveDates.has(d) && !recordedDates.has(d)).length,
+      absent: countAbsentWorkdays(month, recordedDates, leaveDates, today),
       averageCheckIn: avg === null ? null : `${pad(Math.floor(avg / 60))}.${pad(avg % 60)}`,
     };
   });

@@ -1,7 +1,6 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { SectionCards, MetricCardItem } from '@/components/section-cards';
-import { ChartAreaInteractive } from '@/components/chart-area-interactive';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -119,12 +118,8 @@ export default async function AdminDashboardPage() {
 
       <SectionCards cards={cardsData} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <ChartAreaInteractive />
-        </div>
-
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <Card className="border-border/80">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">Manajemen Master Akademik</CardTitle>

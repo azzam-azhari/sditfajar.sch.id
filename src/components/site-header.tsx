@@ -44,7 +44,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   nilai: "Nilai",
   presensi: "Presensi",
   "presensi-siswa": "Presensi Murid",
-  tahfidz: "Tahfidz",
+  tahfidz: "Tahsin & Tahfidz",
   keuangan: "Keuangan",
   jadwal: "Jadwal",
   pengumuman: "Pengumuman",

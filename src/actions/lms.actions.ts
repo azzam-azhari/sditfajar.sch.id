@@ -5,18 +5,18 @@ import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
-import { jakartaToday } from '@/lib/date';
+import { jakartaIsoDow, jakartaToday } from '@/lib/date';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
 import type { ActionError, ActionResult } from '@/types/action.types';
 import {
   assignmentSchema, assignmentUpdateSchema, finalGradeSchema, gradeSubmissionSchema,
   lmsFileRequestSchema, materialSchema, materialStatusSchema, materialUpdateSchema,
-  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema, weekendAttendanceSchema,
+  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema, teacherAttendanceSchema, weekendAttendanceSchema,
   type AssignmentInput, type AssignmentUpdateInput, type FinalGradeInput,
   type GradeSubmissionInput, type LmsFileRequest, type MaterialInput, type MaterialStatusInput,
   type MaterialUpdateInput, type ScheduleInput, type ScheduleUpdateInput,
-  type StudentAttendanceInput, type SubmissionInput, type WeekendAttendanceInput,
+  type StudentAttendanceInput, type SubmissionInput, type TeacherAttendanceInput, type WeekendAttendanceInput,
 } from '@/validations/lms.schema';
 
 type IdResult = ActionResult<{ id: string }>;
@@ -525,17 +525,24 @@ export async function deleteScheduleAction(id: string): Promise<VoidResult> {
 // PRESENSI
 // ============================================================================
 
-export async function recordTeacherAttendanceAction(session: 'check_in' | 'check_out'): Promise<IdResult> {
+export async function recordTeacherAttendanceAction(input: TeacherAttendanceInput): Promise<IdResult> {
   const teacher = await requireTeacher();
   if ('success' in teacher) return teacher;
-  if (session !== 'check_in' && session !== 'check_out') {
-    return { success: false, error: 'Sesi presensi tidak valid.', code: 'VALIDATION_ERROR' };
-  }
+  const parsed = teacherAttendanceSchema.safeParse(input);
+  if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
+  const { session, note } = parsed.data;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('teacher_attendances')
-    // attendance_date & status ditentukan trigger memakai jam server (Asia/Jakarta).
-    .insert({ teacher_id: teacher.teacherId, attendance_date: jakartaToday(), session, recorded_by: teacher.userId })
+    // attendance_date, status & batas jam ditentukan trigger memakai jam server (Asia/Jakarta);
+    // pada akhir pekan trigger menggabungkan keterangan guru dengan keterangan kegiatan.
+    .insert({
+      teacher_id: teacher.teacherId,
+      attendance_date: jakartaToday(),
+      session,
+      recorded_by: teacher.userId,
+      notes: note || null,
+    })
     .select('id, status')
     .single();
   if (error || !data) {
@@ -553,9 +560,11 @@ export async function recordTeacherAttendanceAction(session: 'check_in' | 'check
   const message =
     session === 'check_out'
       ? 'Check-out berhasil dicatat.'
-      : data.status === 'late'
-        ? 'Check-in tercatat terlambat (setelah 07.00 WIB).'
-        : 'Check-in tepat waktu berhasil dicatat.';
+      : jakartaIsoDow() > 5
+        ? 'Check-in berhasil dicatat.'
+        : data.status === 'late'
+          ? 'Check-in tercatat terlambat (setelah 07.00 WIB).'
+          : 'Check-in tepat waktu berhasil dicatat.';
   return { success: true, data: { id: data.id }, message };
 }
 

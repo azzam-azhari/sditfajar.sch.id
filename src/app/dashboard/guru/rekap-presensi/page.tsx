@@ -38,21 +38,23 @@ export default async function RekapPresensiGuruPage(props: { searchParams: Promi
   const totalPresent = recap.teachers.reduce((sum, t) => sum + t.daysPresent, 0);
   const totalLate = recap.teachers.reduce((sum, t) => sum + t.late, 0);
   const totalMissingOut = recap.teachers.reduce((sum, t) => sum + t.missingCheckOut, 0);
+  const totalAbsent = recap.teachers.reduce((sum, t) => sum + t.absent, 0);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Rekap Presensi Guru"
-        description="Rekap bulanan check-in/check-out seluruh guru aktif. Hari tanpa catatan presensi tidak dihitung sebagai alpa karena kalender libur belum tersedia."
+        description="Rekap bulanan check-in/check-out seluruh guru aktif. Alpa = hari kerja yang sudah lewat tanpa presensi dan tanpa perizinan disetujui; hari ini belum dihitung. Hari libur nasional belum dikecualikan."
       />
 
       <RecapToolbar month={month} />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Stat label="Guru aktif" value={recap.teachers.length} />
         <Stat label="Total hari hadir" value={totalPresent} />
         <Stat label="Total terlambat" value={totalLate} />
         <Stat label="Tanpa check-out" value={totalMissingOut} />
+        <Stat label="Total alpa" value={totalAbsent} />
       </div>
 
       <SectionCard title={`Ringkasan per Guru · ${month}`} description="Klik nama guru untuk melihat detail harian.">
@@ -73,6 +75,8 @@ export default async function RekapPresensiGuruPage(props: { searchParams: Promi
             { header: 'Tepat Waktu', accessorKey: 'onTime', isMono: true, align: 'right' },
             { header: 'Terlambat', accessorKey: 'late', isMono: true, align: 'right' },
             { header: 'Tanpa Check-out', accessorKey: 'missingCheckOut', isMono: true, align: 'right' },
+            { header: 'Izin/Sakit/Cuti', accessorKey: 'leaveDays', isMono: true, align: 'right' },
+            { header: 'Alpa', accessorKey: 'absent', isMono: true, align: 'right' },
             { header: 'Rata-rata Check-in', isMono: true, align: 'right', cell: (row) => row.averageCheckIn ?? '-' },
           ]}
         />
@@ -95,7 +99,7 @@ export default async function RekapPresensiGuruPage(props: { searchParams: Promi
                   d.checkIn ? (
                     <span className="flex items-center gap-1.5">
                       <span className="font-mono text-xs">{d.checkIn}</span>
-                      <StatusBadge status={d.statusLabel} variant={d.status === 'late' ? 'warning' : 'success'} size="sm" />
+                      {!d.isWeekend && <StatusBadge status={d.statusLabel} variant={d.status === 'late' ? 'warning' : 'success'} size="sm" />}
                     </span>
                   ) : (
                     '-'
