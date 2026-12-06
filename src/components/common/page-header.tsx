@@ -8,6 +8,8 @@ export interface PageHeaderProps {
   badgeVariant?: "default" | "outline" | "secondary";
   children?: React.ReactNode;
   className?: string;
+  /** Kelas tambahan untuk wadah children, mis. "hidden lg:flex" bila aksinya khusus layar lebar. */
+  actionsClassName?: string;
 }
 
 export function PageHeader({
@@ -17,6 +19,7 @@ export function PageHeader({
   badgeVariant = "secondary",
   children,
   className,
+  actionsClassName,
 }: PageHeaderProps) {
   return (
     <div
@@ -49,7 +52,7 @@ export function PageHeader({
         )}
       </div>
       {children && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 md:pt-0">
+        <div className={cn("flex flex-wrap items-center gap-2 pt-2 md:pt-0", actionsClassName)}>
           {children}
         </div>
       )}

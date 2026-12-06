@@ -21,7 +21,7 @@ import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/common/status-badge';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
-import { MonthNavigator } from '@/components/common/month-navigator';
+import { MonthNavigator, MonthSelect } from '@/components/common/month-navigator';
 import { SectionCard } from '@/components/lms/section-card';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -192,8 +192,11 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     <div className="space-y-6">
       <PageHeader
         title="Presensi Guru"
-        description="Senin–Jumat check-in 06.30–07.00 WIB tepat waktu, setelahnya terlambat; Sabtu & Ahad bebas jam jika dibuka."
-      />
+        actionsClassName="hidden lg:flex"
+        description="Senin–Jumat check-in 06.30–07.00 WIB tepat waktu, setelahnya terlambat."
+      >
+        <MonthSelect month={month} max={currentMonth} />
+      </PageHeader>
 
       <section className="space-y-3">
         <MonthNavigator month={month} max={currentMonth} />
