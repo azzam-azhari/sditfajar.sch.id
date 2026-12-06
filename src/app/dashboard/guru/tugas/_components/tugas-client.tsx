@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Lock, MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { ChevronRight, Lock, MoreHorizontal, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
 import { LmsFileButton } from '@/components/lms/lms-file-button';
@@ -246,9 +246,11 @@ export function TugasClient({
         data={initialAssignments}
         keyExtractor={(a) => a.id}
         emptyText="Belum ada tugas aktif."
+        mobileCards
         columns={[
           {
             header: 'Tugas',
+            cardSlot: 'title',
             cell: (a) => (
               <div className="space-y-0.5">
                 <div className="font-medium text-foreground">{a.title}</div>
@@ -273,21 +275,40 @@ export function TugasClient({
               </div>
             ),
           },
-          { header: 'Status', cell: (a) => <StatusBadge status={STATUS_LABEL[a.status]} variant={STATUS_VARIANT[a.status]} size="sm" /> },
+          {
+            header: 'Status',
+            cardSlot: 'title',
+            cell: (a) => <StatusBadge status={STATUS_LABEL[a.status]} variant={STATUS_VARIANT[a.status]} size="sm" />,
+          },
           {
             header: 'Pengumpulan',
             isMono: true,
             cell: (a) => {
               const s = statsFor(a);
-              return `${s.submitted}/${s.total} · ${s.graded} dinilai`;
+              const text = `${s.submitted}/${s.total} · ${s.graded} dinilai`;
+              return (
+                <>
+                  <span className="hidden lg:inline">{text}</span>
+                  {/* Di kartu HP tombol "Pengumpulan" disembunyikan; angka ini yang membuka daftar. */}
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-0.5 text-primary hover:underline lg:hidden"
+                    onClick={() => setViewing(a)}
+                  >
+                    {text}
+                    <ChevronRight className="size-3.5" />
+                  </button>
+                </>
+              );
             },
           },
           {
             header: 'Aksi',
             align: 'right',
+            cardSlot: 'title',
             cell: (a) => (
               <div className="flex items-center justify-end gap-1">
-                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setViewing(a)}>
+                <Button variant="outline" size="sm" className="hidden h-7 text-xs lg:inline-flex" onClick={() => setViewing(a)}>
                   <Users className="size-3.5" /> Pengumpulan
                 </Button>
                 <DropdownMenu>
@@ -435,11 +456,13 @@ export function TugasClient({
               data={roster}
               keyExtractor={(r) => r.studentId}
               emptyText="Belum ada murid aktif di kelas ini."
+              mobileCards
               columns={[
                 { header: 'NIS', accessorKey: 'nis', isMono: true },
-                { header: 'Nama', accessorKey: 'name' },
+                { header: 'Nama', cardSlot: 'title', cell: (r) => <span className="font-medium">{r.name}</span> },
                 {
                   header: 'Status',
+                  cardSlot: 'title',
                   cell: (r) => {
                     const st = r.submission?.status ?? 'not_submitted';
                     return <StatusBadge status={SUB_LABEL[st]} variant={SUB_VARIANT[st]} size="sm" />;
@@ -449,9 +472,10 @@ export function TugasClient({
                 {
                   header: 'Aksi',
                   align: 'right',
+                  cardSlot: 'full',
                   cell: (r) =>
                     r.submission && r.submission.status !== 'not_submitted' ? (
-                      <div className="flex justify-end gap-1">
+                      <div className="flex flex-wrap justify-start gap-1 lg:justify-end">
                         {r.submission.file_path && <LmsFileButton kind="submission" id={r.submission.id} label="Jawaban" />}
                         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openGrade(r.submission!, Number(viewing?.max_score ?? 100))}>
                           {r.submission.status === 'graded' ? 'Ubah nilai' : 'Nilai'}
