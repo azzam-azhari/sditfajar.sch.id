@@ -3,45 +3,74 @@
 import { parseAsString, useQueryState } from 'nuqs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatMonth, shiftMonth } from '@/lib/date';
 
-/** Navigasi bulan sebelumnya/berikutnya lewat ?bulan=YYYY-MM (render ulang di server). */
+/** Jumlah bulan (termasuk bulan berjalan) yang ditawarkan di dropdown desktop. */
+const SELECT_MONTHS = 12;
+
+/**
+ * Navigasi bulan lewat ?bulan=YYYY-MM (render ulang di server).
+ * HP & tablet: panah kiri–kanan di tepi, nama bulan di tengah. Laptop (lg+): dropdown.
+ */
 export function MonthNavigator({ month, max }: { month: string; max: string }) {
   const [, setBulan] = useQueryState('bulan', parseAsString.withOptions({ shallow: false }));
   const go = (target: string) => setBulan(target >= max ? null : target);
   const atMax = month >= max;
 
+  const options = Array.from({ length: SELECT_MONTHS }, (_, i) => shiftMonth(max, -i));
+  if (!options.includes(month)) options.push(month);
+
   return (
-    <div className="flex items-center gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-8"
-        aria-label="Bulan sebelumnya"
-        onClick={() => go(shiftMonth(month, -1))}
-      >
-        <ChevronLeft className="size-4" />
-      </Button>
-      <span className="min-w-36 text-center text-sm font-semibold capitalize" aria-live="polite">
-        {formatMonth(month)}
-      </span>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-8"
-        aria-label="Bulan berikutnya"
-        disabled={atMax}
-        onClick={() => go(shiftMonth(month, 1))}
-      >
-        <ChevronRight className="size-4" />
-      </Button>
-      {!atMax && (
-        <Button type="button" variant="ghost" size="sm" className="h-8 text-xs" onClick={() => go(max)}>
-          Bulan ini
+    <>
+      <div className="flex w-full items-center justify-between gap-2 lg:hidden">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-9 shrink-0"
+          aria-label="Bulan sebelumnya"
+          onClick={() => go(shiftMonth(month, -1))}
+        >
+          <ChevronLeft className="size-4" />
         </Button>
-      )}
-    </div>
+        <div className="flex min-w-0 flex-1 flex-col items-center">
+          <span className="text-sm font-semibold capitalize" aria-live="polite">
+            {formatMonth(month)}
+          </span>
+          {!atMax && (
+            <button type="button" className="text-[11px] text-primary hover:underline" onClick={() => go(max)}>
+              Kembali ke bulan ini
+            </button>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="size-9 shrink-0"
+          aria-label="Bulan berikutnya"
+          disabled={atMax}
+          onClick={() => go(shiftMonth(month, 1))}
+        >
+          <ChevronRight className="size-4" />
+        </Button>
+      </div>
+
+      <div className="hidden lg:block">
+        <Select value={month} onValueChange={go}>
+          <SelectTrigger className="h-9 w-48 text-xs capitalize" aria-label="Pilih bulan">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((m) => (
+              <SelectItem key={m} value={m} className="capitalize">
+                {formatMonth(m)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </>
   );
 }
