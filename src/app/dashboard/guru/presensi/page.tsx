@@ -192,7 +192,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     <div className="space-y-6">
       <PageHeader
         title="Presensi Guru"
-        description="Senin–Jumat: check-in 06.30–07.00 WIB tercatat tepat waktu; setelah 07.00 tetap dapat check-in hingga 23.59 dengan status terlambat. Check-out dapat dilakukan kapan saja setelah check-in. Sabtu & Ahad (jika dibuka): tanpa batas jam, dengan konfirmasi; keterangan opsional. Semua waktu memakai jam server."
+        description="Senin–Jumat check-in 06.30–07.00 WIB tepat waktu, setelahnya terlambat; Sabtu & Ahad bebas jam jika dibuka."
       />
 
       <section className="space-y-3">
