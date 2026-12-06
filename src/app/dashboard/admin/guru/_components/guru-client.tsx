@@ -13,6 +13,7 @@ import {
   UserPlus,
   XCircle,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -744,6 +745,8 @@ function TeacherPositionsEditor({
   const [positionId, setPositionId] = React.useState('');
   const [yearId, setYearId] = React.useState(defaultYearId);
   const [classroomId, setClassroomId] = React.useState('');
+  // Rombel yang sudah diwali guru lain menunggu konfirmasi penggantian.
+  const [pendingClassroom, setPendingClassroom] = React.useState<ClassroomOption | null>(null);
 
   const selectedPosition = positions.find((p) => p.id === positionId);
   const isHomeroom = selectedPosition?.code === HOMEROOM_POSITION_CODE;
@@ -751,6 +754,18 @@ function TeacherPositionsEditor({
   const myHomeroomByYear = new Map(
     classrooms.filter((c) => c.homeroom_teacher_id === teacher.id).map((c) => [c.academic_year_id, c.name])
   );
+
+  const selectClassroom = (id: string) => {
+    const classroom = classrooms.find((c) => c.id === id);
+    if (classroom?.homeroom_teacher_id && classroom.homeroom_teacher_id !== teacher.id) {
+      setPendingClassroom(classroom);
+      return;
+    }
+    setClassroomId(id);
+  };
+
+  const pendingWaliName = pendingClassroom?.teachers?.profiles?.name ?? 'guru lain';
+  const teacherName = teacher.profiles?.name ?? 'guru ini';
 
   const selectPosition = (value: string) => {
     setPositionId(value);
@@ -841,7 +856,7 @@ function TeacherPositionsEditor({
           {isHomeroom ? (
             <div className="space-y-1">
               <Label className="text-xs">Nama Rombel</Label>
-              <Select value={classroomId} onValueChange={setClassroomId}>
+              <Select value={classroomId} onValueChange={selectClassroom}>
                 <SelectTrigger className="text-xs h-9 w-full bg-background">
                   <SelectValue placeholder="-- Pilih Rombel --" />
                 </SelectTrigger>
@@ -903,6 +918,29 @@ function TeacherPositionsEditor({
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingClassroom !== null}
+        onOpenChange={(open) => !open && setPendingClassroom(null)}
+        title={`Ganti wali kelas "${pendingWaliName}"?`}
+        description={
+          pendingClassroom && (
+            <>
+              Rombel {pendingClassroom.name}
+              {pendingClassroom.academic_years?.name ? ` (${pendingClassroom.academic_years.name})` : ''} saat ini diwali
+              oleh {pendingWaliName}. Apakah Anda yakin ingin mengganti wali kelas &quot;{pendingWaliName}&quot; dengan{' '}
+              {teacherName}? Jabatan Wali Kelas {pendingWaliName} untuk rombel ini dinonaktifkan setelah Anda menekan
+              Tetapkan Jabatan.
+            </>
+          )
+        }
+        confirmLabel="Ya, Ganti"
+        variant="default"
+        onConfirm={() => {
+          if (pendingClassroom) setClassroomId(pendingClassroom.id);
+          setPendingClassroom(null);
+        }}
+      />
     </div>
   );
 }
