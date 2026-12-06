@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import { formatTime, jakartaMonth, jakartaToday, monthRange } from '@/lib/date';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
@@ -124,6 +125,11 @@ export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: s
       <SectionCard
         title="Kepala Sekolah · Presensi Guru Hari Ini"
         description={`Tepat waktu ${onTime} · Terlambat ${late} · Belum check-in ${notYet}`}
+        action={
+          <Link href="/dashboard/guru/rekap-presensi" className="text-xs font-medium text-primary hover:underline">
+            Lihat rekap bulanan →
+          </Link>
+        }
       >
         <ZebraDataTable<TeacherRecap>
           data={teacherRecap}

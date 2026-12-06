@@ -17,8 +17,11 @@ export default function PublicLayout({
       </Suspense>
       <JsonLd data={[schoolSchema(), websiteSchema()]} />
       <main className="flex-1">{children}</main>
-      <PublicFooter />
-      <FloatingWhatsapp />
+      {/* Di aplikasi terinstall (PWA), footer & tombol WA mengambang disembunyikan agar terasa seperti aplikasi. */}
+      <div className="standalone:hidden">
+        <PublicFooter />
+        <FloatingWhatsapp />
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -133,9 +134,11 @@ export function RombelClient({
     });
   };
 
-  const handleDelete = (item: ClassroomItem) => {
-    if (!confirm(`Hapus rombel "${item.name}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+  const [toDelete, setToDelete] = React.useState<ClassroomItem | null>(null);
 
+  const confirmDelete = () => {
+    if (!toDelete) return;
+    const item = toDelete;
     startTransition(async () => {
       const res = await deleteClassroomAction(item.id);
       if (res.success) {
@@ -145,6 +148,7 @@ export function RombelClient({
       } else {
         toast.error(res.error);
       }
+      setToDelete(null);
     });
   };
 
@@ -270,7 +274,7 @@ export function RombelClient({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={isPending}
-              onClick={() => handleDelete(item)}
+              onClick={() => setToDelete(item)}
               className="cursor-pointer text-rose-600 focus:text-rose-600"
             >
               <Trash2 className="size-3.5 mr-2" />
@@ -370,8 +374,20 @@ export function RombelClient({
                       {t.profiles?.name || `Guru (${t.nuptk})`}
                     </SelectItem>
                   ))}
+                  {/* Wali kelas lama yang jabatannya sudah dicabut tetap tampil agar nilainya tidak hilang */}
+                  {editing?.homeroom_teacher_id &&
+                    !teachers.some((t) => t.id === editing.homeroom_teacher_id) && (
+                      <SelectItem value={editing.homeroom_teacher_id}>
+                        {(editing.teachers?.profiles?.name || 'Guru') + ' (bukan wali kelas)'}
+                      </SelectItem>
+                    )}
                 </SelectContent>
               </Select>
+              {teachers.length === 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  Belum ada guru berjabatan Wali Kelas. Tetapkan di menu Guru → Jabatan.
+                </p>
+              )}
             </div>
 
             <DialogFooter className="pt-2">
@@ -385,6 +401,15 @@ export function RombelClient({
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!toDelete}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title="Hapus rombel?"
+        description={`Rombel "${toDelete?.name ?? ''}" akan dihapus. Tindakan ini tidak dapat dibatalkan.`}
+        pending={isPending}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

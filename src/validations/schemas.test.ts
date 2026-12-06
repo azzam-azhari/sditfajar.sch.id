@@ -4,9 +4,10 @@ import { bankAccountSchema, invoiceCreateSchema, paymentProofSchema, rejectProof
 import { teacherCsvRowSchema } from './import.schema';
 import { createStaffUserSchema } from './super-admin.schema';
 import { checkoutSchema, tahfidzRecordSchema } from './fase6.schema';
-import { assignmentSchema } from './lms.schema';
+import { assignmentSchema, weekendAttendanceSchema } from './lms.schema';
 import { ageInYears, publicRegistrationSchema } from './spmb.schema';
 import { linkParentStudentSchema } from './parent.schema';
+import { assignTeacherPositionSchema, createPositionSchema, updatePositionSchema } from './position.schema';
 
 const ID = '3f2b8c1e-5d4a-4c3b-9a2e-1f0d7c6b5a49';
 const SEED_ID = '00000000-0000-0000-0000-000000000004'; // ID seed berpola tetap harus tetap diterima
@@ -183,5 +184,45 @@ describe('tautan wali murid ke anak', () => {
 
   it.each(['parent_id', 'student_id'])('menolak %s yang bukan UUID', (field) => {
     expect(linkParentStudentSchema.safeParse({ ...valid, [field]: '1; drop table' }).success).toBe(false);
+  });
+});
+
+describe('position schemas', () => {
+  const base = { name: 'Operator Sekolah', category: 'administrasi', description: null, is_active: true, permissions: ['jabatan.kelola'] };
+
+  it('menerima jabatan baru dengan kode snake_case dan permission dikenal', () => {
+    expect(createPositionSchema.safeParse({ code: 'operator_sekolah', ...base }).success).toBe(true);
+  });
+
+  it.each(['Operator', 'operator sekolah', '1operator', 'op-x', 'ab'])('menolak kode jabatan %s', (code) => {
+    expect(createPositionSchema.safeParse({ code, ...base }).success).toBe(false);
+  });
+
+  it('menolak permission yang tidak ada di katalog', () => {
+    expect(createPositionSchema.safeParse({ code: 'operator_sekolah', ...base, permissions: ['hapus.semua'] }).success).toBe(false);
+  });
+
+  it('update tidak menerima perubahan kode (field dibuang)', () => {
+    const parsed = updatePositionSchema.safeParse({ id: ID, code: 'ganti', ...base });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && 'code' in parsed.data).toBe(false);
+  });
+
+  it('penugasan jabatan menerima rombel/tahun ajaran kosong', () => {
+    expect(assignTeacherPositionSchema.safeParse({ teacher_id: ID, position_id: SEED_ID, classroom_id: null, academic_year_id: null }).success).toBe(true);
+    expect(assignTeacherPositionSchema.safeParse({ teacher_id: ID, position_id: 'none' }).success).toBe(false);
+  });
+});
+
+describe('weekendAttendanceSchema', () => {
+  it('membuka presensi wajib dengan keterangan', () => {
+    expect(weekendAttendanceSchema.safeParse({ enabled: true, note: 'Rapat di hari Sabtu' }).success).toBe(true);
+    expect(weekendAttendanceSchema.safeParse({ enabled: true, note: '  ' }).success).toBe(false);
+    expect(weekendAttendanceSchema.safeParse({ enabled: true }).success).toBe(false);
+    expect(weekendAttendanceSchema.safeParse({ enabled: true, note: 'x'.repeat(201) }).success).toBe(false);
+  });
+
+  it('menutup presensi tanpa keterangan', () => {
+    expect(weekendAttendanceSchema.safeParse({ enabled: false }).success).toBe(true);
   });
 });

@@ -34,16 +34,6 @@ type PendingRow = {
   students: { profiles: { name: string } | null } | null;
 };
 
-const POSITION_LABELS: Record<string, string> = {
-  kepala_sekolah: 'Kepala Sekolah',
-  wakil_kepala: 'Wakil Kepala',
-  bendahara: 'Bendahara',
-  wali_kelas: 'Wali Kelas',
-  koordinator_tahfidz: 'Koordinator Tahfidz',
-  pustakawan: 'Pustakawan',
-  operator: 'Operator',
-};
-
 export default async function GuruDashboardPage() {
   const { user, profile } = await requireRole(['guru']);
   const ctx = await getTeacherContext(user.id);
@@ -104,9 +94,9 @@ export default async function GuruDashboardPage() {
         description="Ringkasan kegiatan mengajar Anda hari ini."
       >
         <div className="flex flex-wrap gap-1.5">
-          {ctx.positions.map((code) => (
-            <Badge key={code} variant="outline" className="text-[11px]">
-              {POSITION_LABELS[code] ?? code}
+          {ctx.positionNames.map((name) => (
+            <Badge key={name} variant="outline" className="text-[11px]">
+              {name}
             </Badge>
           ))}
         </div>

@@ -1,5 +1,7 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
+import { getPermissionsForProfile } from '@/lib/supabase/auth-helpers';
+import type { Permission } from '@/constants/permissions';
 
 export interface ClassroomRef {
   id: string;
@@ -21,7 +23,12 @@ export interface TeachingAssignmentRef {
 
 export interface TeacherContext {
   teacherId: string;
+  /** Kode jabatan aktif (unik). */
   positions: string[];
+  /** Nama jabatan aktif untuk tampilan. */
+  positionNames: string[];
+  permissions: Permission[];
+  /** Pemegang permission laporan.lihat_semua (mis. Kepala Sekolah): panel & data seluruh sekolah. */
   isPrincipal: boolean;
   assignments: TeachingAssignmentRef[];
   homerooms: ClassroomRef[];
@@ -72,10 +79,10 @@ export async function getTeacherContext(profileId: string): Promise<TeacherConte
   if (!teacher) return null;
 
   const activeSemester = await getActiveSemester();
-  const [{ data: positionRows }, { data: assignmentRows }, { data: homeroomRows }] = await Promise.all([
+  const [{ data: positionRows }, { data: assignmentRows }, { data: homeroomRows }, permissions] = await Promise.all([
     supabase
       .from('teacher_positions')
-      .select('positions(code)')
+      .select('positions(code, name, is_active)')
       .eq('teacher_id', teacher.id)
       .eq('is_active', true),
     supabase
@@ -83,16 +90,16 @@ export async function getTeacherContext(profileId: string): Promise<TeacherConte
       .select('id, semester_id, classrooms(id, name), subjects(id, name, code)')
       .eq('teacher_id', teacher.id),
     supabase.from('classrooms').select('id, name').eq('homeroom_teacher_id', teacher.id).order('name'),
+    getPermissionsForProfile(profileId, 'guru'),
   ]);
 
   // Set: teacher_positions tidak punya unique constraint, baris ganda tidak boleh menggandakan jabatan.
-  const positions = Array.from(
-    new Set(
-      (positionRows ?? [])
-        .map((row) => one(row.positions as Maybe<{ code: string }>)?.code)
-        .filter((code): code is string => Boolean(code))
-    )
-  );
+  const positionMap = new Map<string, string>();
+  for (const row of positionRows ?? []) {
+    const position = one(row.positions as Maybe<{ code: string; name: string; is_active: boolean }>);
+    if (position?.is_active) positionMap.set(position.code, position.name);
+  }
+  const positions = Array.from(positionMap.keys());
 
   const assignments: TeachingAssignmentRef[] = (assignmentRows ?? [])
     .map((row) => {
@@ -107,7 +114,9 @@ export async function getTeacherContext(profileId: string): Promise<TeacherConte
   return {
     teacherId: teacher.id,
     positions,
-    isPrincipal: positions.includes('kepala_sekolah'),
+    positionNames: Array.from(positionMap.values()),
+    permissions,
+    isPrincipal: permissions.includes('laporan.lihat_semua'),
     assignments,
     homerooms: (homeroomRows ?? []) as ClassroomRef[],
     activeSemesterId: activeSemester?.id ?? null,

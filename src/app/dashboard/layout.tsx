@@ -1,13 +1,13 @@
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { connection } from 'next/server';
-import { getCurrentProfile } from '@/lib/supabase/auth-helpers';
-import { getTeacherContext } from '@/lib/data/lms';
+import { getCurrentProfile, getPermissionsForProfile } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SiteHeader } from '@/components/site-header';
 import { SidebarAutoClose } from '@/components/sidebar-auto-close';
+import { ServiceWorkerRegister } from '@/components/common/service-worker-register';
 
 export const instant = false;
 
@@ -18,8 +18,8 @@ export default async function DashboardLayout({
 }) {
   await connection();
   const profile = await getCurrentProfile();
-  // Jabatan guru menentukan menu tambahan (mis. Keuangan untuk bendahara).
-  const positions = profile?.role === 'guru' ? (await getTeacherContext(profile.id))?.positions ?? [] : [];
+  // Permission (dari role + jabatan guru) menentukan menu tambahan, mis. Keuangan untuk bendahara.
+  const permissions = profile ? await getPermissionsForProfile(profile.id, profile.role) : [];
 
   // Pemilih tahun ajaran di header hanya untuk admin & super admin.
   let academicYears: { id: string; name: string; is_active: boolean }[] | undefined;
@@ -49,7 +49,8 @@ export default async function DashboardLayout({
   return (
     <SidebarProvider>
       <SidebarAutoClose />
-      <AppSidebar variant="inset" user={user} positions={positions} />
+      <ServiceWorkerRegister />
+      <AppSidebar variant="inset" user={user} permissions={permissions} />
       {/* min-w-0: tabel lebar tidak boleh mendorong lebar halaman melebihi viewport */}
       <SidebarInset className="min-w-0">
         <SiteHeader academicYears={academicYears} />

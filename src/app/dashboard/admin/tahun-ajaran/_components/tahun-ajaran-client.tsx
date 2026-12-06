@@ -58,7 +58,6 @@ interface PeriodSettingItem {
   semester_id?: string | null;
   active_month?: number;
   active_year?: number;
-  teacher_weekend_attendance_enabled?: boolean;
 }
 
 export function TahunAjaranClient({
@@ -101,9 +100,6 @@ export function TahunAjaranClient({
   );
   const [periodYear, setPeriodYear] = React.useState(
     initialPeriod?.active_year?.toString() || '2026'
-  );
-  const [weekendAttendance, setWeekendAttendance] = React.useState(
-    initialPeriod?.teacher_weekend_attendance_enabled || false
   );
 
   const handleCreateYear = (e: React.FormEvent) => {
@@ -155,7 +151,6 @@ export function TahunAjaranClient({
         semester_id: periodSemId || null,
         active_month: parseInt(periodMonth, 10),
         active_year: parseInt(periodYear, 10),
-        teacher_weekend_attendance_enabled: weekendAttendance,
       });
 
       if (res.success) {
@@ -307,20 +302,6 @@ export function TahunAjaranClient({
                   className="text-xs h-9 font-mono"
                 />
               </div>
-            </div>
-
-            <div className="flex items-center space-x-2 pt-1">
-              <Checkbox
-                id="weekendAttendance"
-                checked={weekendAttendance}
-                onCheckedChange={(checked) => setWeekendAttendance(!!checked)}
-              />
-              <label
-                htmlFor="weekendAttendance"
-                className="text-xs text-muted-foreground font-normal leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-              >
-                Izinkan presensi guru di akhir pekan (Sabtu & Ahad untuk kegiatan ekstrakurikuler/rapat)
-              </label>
             </div>
 
             <div className="flex justify-end pt-2">

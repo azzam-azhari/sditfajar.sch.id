@@ -132,6 +132,15 @@ export const studentAttendanceSchema = z.object({
     .min(1, 'Pilih minimal satu murid.'),
 });
 
+/** Buka (wajib keterangan kegiatan) atau tutup presensi guru akhir pekan. */
+export const weekendAttendanceSchema = z.discriminatedUnion('enabled', [
+  z.object({
+    enabled: z.literal(true),
+    note: z.string().trim().min(3, 'Keterangan minimal 3 karakter.').max(200, 'Keterangan maksimal 200 karakter.'),
+  }),
+  z.object({ enabled: z.literal(false) }),
+]);
+
 export const lmsFileRequestSchema = z.object({
   kind: z.enum(['material', 'assignment', 'submission']),
   id: uuid,
@@ -148,4 +157,5 @@ export type FinalGradeInput = z.input<typeof finalGradeSchema>;
 export type ScheduleInput = z.input<typeof scheduleSchema>;
 export type ScheduleUpdateInput = z.input<typeof scheduleUpdateSchema>;
 export type StudentAttendanceInput = z.input<typeof studentAttendanceSchema>;
+export type WeekendAttendanceInput = z.input<typeof weekendAttendanceSchema>;
 export type LmsFileRequest = z.input<typeof lmsFileRequestSchema>;

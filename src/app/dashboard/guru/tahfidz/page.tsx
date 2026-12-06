@@ -24,7 +24,7 @@ export default async function GuruTahfidzPage(props: { searchParams: Promise<{ m
   const ctx = await getTeacherContext(user.id);
   if (!ctx) return <EmptyState title="Profil guru belum terhubung" description="Hubungi admin sekolah." />;
   const params = await props.searchParams;
-  const isCoordinator = ctx.positions.includes('koordinator_tahfidz');
+  const isCoordinator = ctx.permissions.includes('tahfidz.koordinator');
 
   const classIds = Array.from(
     new Set([

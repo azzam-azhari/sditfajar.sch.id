@@ -20,7 +20,6 @@ export const schoolPeriodSettingsSchema = z.object({
   semester_id: z.guid('ID Semester tidak valid').nullable().optional(),
   active_month: z.number().int().min(1).max(12, 'Bulan aktif harus antara 1 sampai 12'),
   active_year: z.number().int().min(2020).max(2050, 'Tahun aktif tidak valid'),
-  teacher_weekend_attendance_enabled: z.boolean().default(false),
 });
 
 export const classLevelSchema = z.object({

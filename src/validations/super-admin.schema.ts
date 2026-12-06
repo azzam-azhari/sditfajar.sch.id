@@ -23,13 +23,5 @@ export const createStaffUserSchema = z.object({
   }
 });
 
-export const assignTeacherPositionSchema = z.object({
-  teacher_id: z.guid('ID Guru tidak valid'),
-  position_id: z.guid('ID Jabatan tidak valid'),
-  classroom_id: z.guid('ID Rombel tidak valid').optional().nullable(),
-  academic_year_id: z.guid('ID Tahun Ajaran tidak valid').optional().nullable(),
-});
-
 export type SchoolSettingsInput = z.infer<typeof schoolSettingsSchema>;
 export type CreateStaffUserInput = z.infer<typeof createStaffUserSchema>;
-export type AssignTeacherPositionInput = z.infer<typeof assignTeacherPositionSchema>;

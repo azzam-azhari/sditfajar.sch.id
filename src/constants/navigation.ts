@@ -45,4 +45,5 @@ export const PUBLIC_NAV_LINKS: NavLinkItem[] = [
   { href: "/berita", label: "Berita" },
   { href: "/marketplace", label: "Marketplace" },
   { href: "/kontak", label: "Kontak" },
+  { href: "/aplikasi", label: "Aplikasi" },
 ];

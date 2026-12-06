@@ -166,6 +166,7 @@ export interface Database {
           active_month: number;
           active_year: number;
           teacher_weekend_attendance_enabled: boolean;
+          teacher_weekend_attendance_note: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -176,6 +177,7 @@ export interface Database {
           active_month: number;
           active_year: number;
           teacher_weekend_attendance_enabled?: boolean;
+          teacher_weekend_attendance_note?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -224,6 +226,34 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['positions']['Insert']>;
+      };
+      permissions: {
+        Row: {
+          code: string;
+          name: string;
+          description: string | null;
+          sort_order: number;
+        };
+        Insert: {
+          code: string;
+          name: string;
+          description?: string | null;
+          sort_order?: number;
+        };
+        Update: Partial<Database['public']['Tables']['permissions']['Insert']>;
+      };
+      position_permissions: {
+        Row: {
+          position_id: string;
+          permission_code: string;
+          created_at: string;
+        };
+        Insert: {
+          position_id: string;
+          permission_code: string;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['position_permissions']['Insert']>;
       };
       teachers: {
         Row: {

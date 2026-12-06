@@ -145,6 +145,14 @@ export function PublicFooter() {
                   <span>Portal Wali Murid & Pembayaran</span>
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/aplikasi"
+                  className="hover:text-primary transition-colors flex items-center gap-1"
+                >
+                  <span>Download Aplikasi</span>
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -189,6 +197,9 @@ export function PublicFooter() {
             </Link>
             <Link href="/kontak" className="hover:text-foreground transition-colors">
               Peta Lokasi
+            </Link>
+            <Link href="/aplikasi" className="hover:text-foreground transition-colors">
+              Aplikasi
             </Link>
           </div>
         </div>

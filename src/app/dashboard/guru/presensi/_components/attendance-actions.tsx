@@ -3,9 +3,18 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { LogIn, LogOut } from 'lucide-react';
+import { CalendarCheck, CalendarX, LogIn, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/common/status-badge';
 import { recordTeacherAttendanceAction, updateWeekendAttendanceAction } from '@/actions/lms.actions';
 
@@ -14,9 +23,10 @@ interface AttendanceActionsProps {
   checkOut: { time: string } | null;
   isWeekend: boolean;
   weekendEnabled: boolean;
+  weekendNote: string | null;
 }
 
-export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled }: AttendanceActionsProps) {
+export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled, weekendNote }: AttendanceActionsProps) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
 
@@ -62,56 +72,120 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
 
       {blockedWeekend ? (
         <p className="rounded-lg border border-dashed border-border/80 p-3 text-xs text-muted-foreground">
-          Hari ini akhir pekan. Presensi guru akhir pekan belum diaktifkan oleh kepala sekolah.
+          Hari ini akhir pekan. Presensi guru akhir pekan belum dibuka oleh kepala sekolah.
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" className="h-9 text-xs" disabled={isPending || Boolean(checkIn)} onClick={() => record('check_in')}>
-            <LogIn className="size-3.5" /> Check-in
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-9 text-xs"
-            disabled={isPending || !checkIn || Boolean(checkOut)}
-            onClick={() => record('check_out')}
-          >
-            <LogOut className="size-3.5" /> Check-out
-          </Button>
+        <div className="space-y-3">
+          {isWeekend && weekendNote ? (
+            <p className="rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
+              <span className="text-muted-foreground">Kegiatan akhir pekan: </span>
+              <span className="font-medium text-foreground">{weekendNote}</span>
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" className="h-9 text-xs" disabled={isPending || Boolean(checkIn)} onClick={() => record('check_in')}>
+              <LogIn className="size-3.5" /> Check-in
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9 text-xs"
+              disabled={isPending || !checkIn || Boolean(checkOut)}
+              onClick={() => record('check_out')}
+            >
+              <LogOut className="size-3.5" /> Check-out
+            </Button>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-export function WeekendToggle({ enabled }: { enabled: boolean }) {
+export function WeekendToggle({ enabled, note }: { enabled: boolean; note: string | null }) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const [open, setOpen] = React.useState(false);
+  const [draft, setDraft] = React.useState('');
 
-  const change = (value: boolean) => {
+  const submit = (input: { enabled: true; note: string } | { enabled: false }) => {
     startTransition(async () => {
-      const res = await updateWeekendAttendanceAction(value);
+      const res = await updateWeekendAttendanceAction(input);
       if (res.success) {
         toast.success(res.message);
+        setOpen(false);
+        setDraft('');
         router.refresh();
-      } else toast.error(res.error);
+      } else toast.error(res.fieldErrors?.note?.[0] ?? res.error);
     });
   };
 
+  const trimmed = draft.trim();
+
   return (
-    <label className="flex items-start gap-3 rounded-lg border border-border/80 p-3 text-xs">
-      <Checkbox
-        checked={enabled}
-        disabled={isPending}
-        onCheckedChange={(v) => change(v === true)}
-        aria-label="Aktifkan presensi guru akhir pekan"
-      />
-      <span className="space-y-0.5">
-        <span className="block font-medium text-foreground">Izinkan presensi guru pada Sabtu & Minggu</span>
-        <span className="block text-muted-foreground">
-          Saat ini: {enabled ? 'aktif' : 'nonaktif'}. Presensi murid tetap hanya Senin–Jumat.
-        </span>
-      </span>
-    </label>
+    <div className="space-y-3 text-xs">
+      <div className="rounded-lg border border-border/80 p-3 space-y-1">
+        <div className="font-medium text-foreground">Presensi guru Sabtu & Ahad: {enabled ? 'dibuka' : 'ditutup'}</div>
+        {enabled && note ? (
+          <div className="text-muted-foreground">
+            Keterangan: <span className="text-foreground">{note}</span>
+          </div>
+        ) : null}
+        <div className="text-muted-foreground">Presensi murid tetap hanya Senin–Jumat.</div>
+      </div>
+
+      {enabled ? (
+        <Button size="sm" variant="outline" className="h-9 text-xs" disabled={isPending} onClick={() => submit({ enabled: false })}>
+          <CalendarX className="size-3.5" /> Tutup Presensi Akhir Pekan
+        </Button>
+      ) : (
+        <Button size="sm" className="h-9 text-xs" disabled={isPending} onClick={() => setOpen(true)}>
+          <CalendarCheck className="size-3.5" /> Buka Presensi Akhir Pekan
+        </Button>
+      )}
+
+      <Dialog open={open} onOpenChange={(v) => !isPending && setOpen(v)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base">Buka Presensi Akhir Pekan</DialogTitle>
+            <DialogDescription className="text-xs">
+              Tuliskan kegiatan yang membuat guru hadir di akhir pekan. Keterangan ini tercatat pada presensi guru dan rekap.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (trimmed.length >= 3) submit({ enabled: true, note: trimmed });
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="weekend-note" className="text-xs">
+                Keterangan kegiatan
+              </Label>
+              <Textarea
+                id="weekend-note"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                maxLength={200}
+                rows={3}
+                required
+                placeholder="Contoh: Rapat di hari Sabtu"
+                className="text-xs"
+              />
+              <div className="text-right text-[11px] text-muted-foreground">{draft.length}/200</div>
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={isPending} onClick={() => setOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" size="sm" className="h-8 text-xs" disabled={isPending || trimmed.length < 3}>
+                {isPending ? 'Menyimpan...' : 'Buka Presensi'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

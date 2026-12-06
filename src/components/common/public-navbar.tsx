@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { PublicNavDesktop } from "@/components/common/public-nav-desktop";
 import { PublicNavMobile } from "@/components/common/public-nav-mobile";
+import { PublicNavbarShell } from "@/components/common/public-navbar-shell";
 
 function PublicNavbarSkeleton() {
   return (
@@ -34,7 +35,7 @@ function PublicNavbarSkeleton() {
 
 function PublicNavbarContent() {
   return (
-    <header className="sticky top-0 z-50 h-16 w-full border-b border-border/80 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/80 transition-colors shadow-xs">
+    <PublicNavbarShell>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand Logo & Name */}
         <Link
@@ -99,7 +100,7 @@ function PublicNavbarContent() {
           <PublicNavMobile />
         </div>
       </div>
-    </header>
+    </PublicNavbarShell>
   );
 }
 

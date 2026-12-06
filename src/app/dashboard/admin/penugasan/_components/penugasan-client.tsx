@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -109,9 +110,11 @@ export function PenugasanClient({
     });
   };
 
-  const handleDelete = (id: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus penugasan mengajar ini?')) return;
+  const [toDelete, setToDelete] = React.useState<AssignmentItem | null>(null);
 
+  const confirmDelete = () => {
+    if (!toDelete) return;
+    const id = toDelete.id;
     startTransition(async () => {
       const res = await deleteTeachingAssignmentAction(id);
       if (res.success) {
@@ -120,8 +123,15 @@ export function PenugasanClient({
       } else {
         toast.error(res.error);
       }
+      setToDelete(null);
     });
   };
+
+  const deleteDescription = toDelete
+    ? `Penugasan ${[toDelete.teachers?.profiles?.name, toDelete.subjects?.name, toDelete.classrooms?.name]
+        .filter(Boolean)
+        .join(' · ')} akan dihapus. Tindakan ini tidak dapat dibatalkan.`
+    : undefined;
 
   const columns: ZebraColumn<AssignmentItem>[] = [
     {
@@ -181,7 +191,7 @@ export function PenugasanClient({
             <DropdownMenuItem
               variant="destructive"
               disabled={isPending}
-              onClick={() => handleDelete(item.id)}
+              onClick={() => setToDelete(item)}
               className="cursor-pointer"
             >
               <Trash2 className="size-3.5 mr-2" />
@@ -298,6 +308,15 @@ export function PenugasanClient({
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!toDelete}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title="Hapus penugasan mengajar?"
+        description={deleteDescription}
+        pending={isPending}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

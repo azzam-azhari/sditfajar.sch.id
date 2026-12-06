@@ -15,6 +15,7 @@ import {
   Newspaper,
   ShoppingBag,
   Phone,
+  Smartphone,
   ChevronDown,
 } from "lucide-react";
 import {
@@ -43,6 +44,7 @@ const NAV_ICONS: Record<string, React.ElementType> = {
   "/berita": Newspaper,
   "/marketplace": ShoppingBag,
   "/kontak": Phone,
+  "/aplikasi": Smartphone,
 };
 
 export function PublicNavMobile({

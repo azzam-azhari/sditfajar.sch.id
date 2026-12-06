@@ -1,116 +1,52 @@
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { requireRole, requirePermission } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
-import { Badge } from '@/components/ui/badge';
-import { CheckCircle2, XCircle } from 'lucide-react';
-
-interface TeacherItem {
-  id: string;
-  nuptk: string;
-  bio: string | null;
-  is_active: boolean;
-  profiles?: {
-    name: string;
-    email: string | null;
-    phone: string | null;
-  };
-  teacher_positions?: {
-    positions?: {
-      name: string;
-    };
-  }[];
-}
+import {
+  GuruJabatanClient,
+  type PermissionOption,
+  type PositionItem,
+  type TeacherItem,
+} from './_components/guru-jabatan-client';
 
 export const instant = false;
 
 export default async function AdminGuruPage() {
-  await requireRole(['admin', 'super_admin']);
+  // Admin & super admin selalu boleh; guru hanya bila jabatannya punya permission jabatan.kelola.
+  await requireRole(['admin', 'super_admin', 'guru']);
+  await requirePermission('jabatan.kelola');
   const supabase = await createClient();
 
-  const { data: teachers } = await supabase
-    .from('teachers')
-    .select(`
-      id,
-      nuptk,
-      bio,
-      is_active,
-      profiles (
-        name,
-        email,
-        phone
-      ),
-      teacher_positions (
-        positions (
-          name
+  const [
+    { data: teachers },
+    { data: positions },
+    { data: permissions },
+    { data: classrooms },
+    { data: academicYears },
+  ] = await Promise.all([
+    supabase
+      .from('teachers')
+      .select(`
+        id,
+        nuptk,
+        bio,
+        is_active,
+        profiles ( name, email, phone ),
+        teacher_positions (
+          id,
+          is_active,
+          positions ( id, name, is_active ),
+          classrooms ( name ),
+          academic_years ( name )
         )
-      )
-    `)
-    .order('created_at', { ascending: false });
-
-  const columns: ZebraColumn<TeacherItem>[] = [
-    {
-      header: 'Nama Pendidik (Guru)',
-      cell: (item) => (
-        <div>
-          <span className="font-semibold text-xs text-foreground block">
-            {item.profiles?.name || 'Tanpa Nama'}
-          </span>
-          <span className="text-[11px] text-muted-foreground font-mono">
-            {item.profiles?.email || '-'}
-          </span>
-        </div>
-      ),
-    },
-    {
-      header: 'NUPTK',
-      isMono: true,
-      cell: (item) => <span className="font-mono text-xs text-foreground">{item.nuptk || '-'}</span>,
-    },
-    {
-      header: 'No. WhatsApp / HP',
-      isMono: true,
-      cell: (item) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {item.profiles?.phone || '-'}
-        </span>
-      ),
-    },
-    {
-      header: 'Jabatan Struktural',
-      cell: (item) => {
-        const positions = item.teacher_positions?.map((tp) => tp.positions?.name).filter(Boolean);
-        return positions && positions.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {positions.map((p, idx) => (
-              <Badge key={idx} variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
-                {p}
-              </Badge>
-            ))}
-          </div>
-        ) : (
-          <span className="text-xs text-muted-foreground italic">Guru Pengampu</span>
-        );
-      },
-    },
-    {
-      header: 'Status',
-      cell: (item) => (
-        <div className="flex items-center gap-1.5">
-          {item.is_active ? (
-            <>
-              <CheckCircle2 className="size-3.5 text-emerald-600" />
-              <span className="text-xs text-emerald-600 font-medium">Aktif Mengajar</span>
-            </>
-          ) : (
-            <>
-              <XCircle className="size-3.5 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground font-medium">Cuti / Nonaktif</span>
-            </>
-          )}
-        </div>
-      ),
-    },
-  ];
+      `)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('positions')
+      .select('id, code, name, category, description, is_active, position_permissions ( permission_code )')
+      .order('name'),
+    supabase.from('permissions').select('code, name, description').order('sort_order'),
+    supabase.from('classrooms').select('id, name').eq('is_active', true).order('name'),
+    supabase.from('academic_years').select('id, name, is_active').order('start_date', { ascending: false }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -119,14 +55,16 @@ export default async function AdminGuruPage() {
           Data Tenaga Pendidik & Guru
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Daftar seluruh asatidz dan pendidik kurikulum Islam terpadu SDIT Fajar.
+          Daftar seluruh asatidz dan pendidik kurikulum Islam terpadu SDIT Fajar, beserta jabatan dan hak aksesnya.
         </p>
       </div>
 
-      <ZebraDataTable
-        data={(teachers as unknown as TeacherItem[]) || []}
-        columns={columns}
-        emptyText="Belum ada data tenaga pendidik."
+      <GuruJabatanClient
+        teachers={(teachers as unknown as TeacherItem[]) ?? []}
+        positions={(positions as unknown as PositionItem[]) ?? []}
+        permissions={(permissions as PermissionOption[] | null) ?? []}
+        classrooms={classrooms ?? []}
+        academicYears={academicYears ?? []}
       />
     </div>
   );

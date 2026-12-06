@@ -12,11 +12,11 @@ import type { ActionError, ActionResult } from '@/types/action.types';
 import {
   assignmentSchema, assignmentUpdateSchema, finalGradeSchema, gradeSubmissionSchema,
   lmsFileRequestSchema, materialSchema, materialStatusSchema, materialUpdateSchema,
-  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema,
+  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema, weekendAttendanceSchema,
   type AssignmentInput, type AssignmentUpdateInput, type FinalGradeInput,
   type GradeSubmissionInput, type LmsFileRequest, type MaterialInput, type MaterialStatusInput,
   type MaterialUpdateInput, type ScheduleInput, type ScheduleUpdateInput,
-  type StudentAttendanceInput, type SubmissionInput,
+  type StudentAttendanceInput, type SubmissionInput, type WeekendAttendanceInput,
 } from '@/validations/lms.schema';
 
 type IdResult = ActionResult<{ id: string }>;
@@ -581,41 +581,46 @@ export async function recordStudentAttendanceAction(input: StudentAttendanceInpu
   return { success: true, data: undefined, message: `Presensi ${rows.length} murid berhasil disimpan.` };
 }
 
-export async function updateWeekendAttendanceAction(enabled: boolean): Promise<VoidResult> {
+export async function updateWeekendAttendanceAction(input: WeekendAttendanceInput): Promise<VoidResult> {
   const teacher = await requireTeacher();
   if ('success' in teacher) return teacher;
-  if (typeof enabled !== 'boolean') return { success: false, error: 'Nilai tidak valid.', code: 'VALIDATION_ERROR' };
+  const parsed = weekendAttendanceSchema.safeParse(input);
+  if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
+
+  // Khusus jabatan Kepala Sekolah (bukan permission yang bisa dialihkan ke jabatan lain).
   const supabase = await createClient();
-  const { data: position } = await supabase
+  const { data: principal } = await supabase
     .from('teacher_positions')
-    .select('id, positions!inner(code)')
+    .select('id, positions!inner(code, is_active)')
     .eq('teacher_id', teacher.teacherId)
     .eq('is_active', true)
     .eq('positions.code', 'kepala_sekolah')
-    .limit(1)
-    .maybeSingle();
-  if (!position) {
-    return { success: false, error: 'Hanya kepala sekolah yang dapat mengubah presensi akhir pekan.', code: 'FORBIDDEN' };
+    .eq('positions.is_active', true)
+    .limit(1);
+  if (!principal?.length) {
+    return { success: false, error: 'Hanya Kepala Sekolah yang dapat membuka atau menutup presensi akhir pekan.', code: 'FORBIDDEN' };
   }
 
+  const { enabled } = parsed.data;
+  const note = parsed.data.enabled ? parsed.data.note : null;
   const admin = createAdminClient();
   const { data: year } = await admin.from('academic_years').select('id').eq('is_active', true).maybeSingle();
   if (!year) return { success: false, error: 'Belum ada tahun ajaran aktif.', code: 'NOT_FOUND' };
   const { data, error } = await admin
     .from('school_period_settings')
-    .update({ teacher_weekend_attendance_enabled: enabled })
+    .update({ teacher_weekend_attendance_enabled: enabled, teacher_weekend_attendance_note: note })
     .eq('academic_year_id', year.id)
     .select('id');
   if (error) return dbError(error, 'Gagal memperbarui pengaturan presensi.');
   if (!data?.length) {
     return { success: false, error: 'Pengaturan periode sekolah untuk tahun ajaran aktif belum dibuat admin.', code: 'NOT_FOUND' };
   }
-  await writeAudit('update_weekend_attendance', 'school_period_settings', data[0].id, { enabled });
+  await writeAudit('update_weekend_attendance', 'school_period_settings', data[0].id, { enabled, note });
   revalidateDashboards();
   return {
     success: true,
     data: undefined,
-    message: enabled ? 'Presensi guru akhir pekan diaktifkan.' : 'Presensi guru akhir pekan dinonaktifkan.',
+    message: enabled ? 'Presensi guru akhir pekan dibuka.' : 'Presensi guru akhir pekan ditutup.',
   };
 }
 

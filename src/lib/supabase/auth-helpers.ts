@@ -2,6 +2,7 @@ import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { Profile } from '@/types/auth.types';
 import { UserRole, ROLE_DASHBOARD_PATH } from '@/constants/auth';
+import { PERMISSIONS, Permission, isPermission, roleHasAllPermissions } from '@/constants/permissions';
 import { redirect } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
 
@@ -80,4 +81,47 @@ export async function requireRole(
   }
 
   return { user, profile };
+}
+
+/**
+ * Permission efektif: admin/super admin = semua; guru = gabungan permission dari
+ * semua jabatan aktif; role lain = tidak ada. Cermin dari fungsi SQL has_permission().
+ */
+export async function getPermissionsForProfile(
+  profileId: string,
+  role: UserRole
+): Promise<Permission[]> {
+  if (roleHasAllPermissions(role)) return [...PERMISSIONS];
+  if (role !== 'guru') return [];
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('teacher_positions')
+    .select('teachers!inner(profile_id), positions!inner(is_active, position_permissions(permission_code))')
+    .eq('teachers.profile_id', profileId)
+    .eq('is_active', true)
+    .eq('positions.is_active', true);
+
+  const granted = new Set<Permission>();
+  for (const row of data ?? []) {
+    const positions = Array.isArray(row.positions) ? row.positions : [row.positions];
+    for (const position of positions) {
+      for (const pp of (position?.position_permissions ?? []) as { permission_code: string }[]) {
+        if (isPermission(pp.permission_code)) granted.add(pp.permission_code);
+      }
+    }
+  }
+  return PERMISSIONS.filter((p) => granted.has(p));
+}
+
+/** Seperti requireUser, lalu redirect ke dashboard role bila permission tidak dimiliki. */
+export async function requirePermission(
+  permission: Permission
+): Promise<{ user: User; profile: Profile; permissions: Permission[] }> {
+  const { user, profile } = await requireUser();
+  const permissions = await getPermissionsForProfile(profile.id, profile.role);
+  if (!permissions.includes(permission)) {
+    redirect(ROLE_DASHBOARD_PATH[profile.role] || '/login');
+  }
+  return { user, profile, permissions };
 }

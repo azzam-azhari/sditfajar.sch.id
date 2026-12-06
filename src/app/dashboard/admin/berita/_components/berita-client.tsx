@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -153,9 +154,11 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
     });
   };
 
-  const handleDelete = (id: string) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus artikel berita ini?')) return;
+  const [toDelete, setToDelete] = React.useState<NewsItem | null>(null);
 
+  const confirmDelete = () => {
+    if (!toDelete) return;
+    const id = toDelete.id;
     startTransition(async () => {
       const res = await deleteNewsAction(id);
       if (res.success) {
@@ -164,6 +167,7 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
       } else {
         toast.error(res.error);
       }
+      setToDelete(null);
     });
   };
 
@@ -246,7 +250,7 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
             <DropdownMenuItem
               variant="destructive"
               disabled={isPending}
-              onClick={() => handleDelete(item.id)}
+              onClick={() => setToDelete(item)}
               className="cursor-pointer"
             >
               <Trash2 className="size-3.5 mr-2" />
@@ -404,6 +408,15 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!toDelete}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title="Hapus artikel berita?"
+        description={`Artikel "${toDelete?.title ?? ''}" akan dihapus. Tindakan ini tidak dapat dibatalkan.`}
+        pending={isPending}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

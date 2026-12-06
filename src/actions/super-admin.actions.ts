@@ -12,10 +12,8 @@ import { revalidatePath } from 'next/cache';
 import {
   schoolSettingsSchema,
   createStaffUserSchema,
-  assignTeacherPositionSchema,
   SchoolSettingsInput,
   CreateStaffUserInput,
-  AssignTeacherPositionInput,
 } from '@/validations/super-admin.schema';
 
 /**
@@ -356,77 +354,4 @@ export async function createStaffUserAction(
     data: { userId: newUserId, defaultPassword },
     message: `Pengguna ${parsed.data.name} (${parsed.data.role}) berhasil ditambahkan.`,
   };
-}
-
-/**
- * 3. PENUGASAN JABATAN GURU (teacher_positions)
- */
-export async function assignTeacherPositionAction(
-  input: AssignTeacherPositionInput
-): Promise<ActionResult<{ id: string }>> {
-  const { user: currentUser } = await requireRole(['super_admin']);
-  const parsed = assignTeacherPositionSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: 'Data penugasan jabatan tidak valid.',
-      fieldErrors: parsed.error.flatten().fieldErrors,
-      code: 'VALIDATION_ERROR',
-    };
-  }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('teacher_positions')
-    .insert({
-      teacher_id: parsed.data.teacher_id,
-      position_id: parsed.data.position_id,
-      classroom_id: parsed.data.classroom_id || null,
-      academic_year_id: parsed.data.academic_year_id || null,
-      is_active: true,
-    })
-    .select('id')
-    .single();
-
-  if (error || !data) {
-    return { success: false, error: error?.message || 'Gagal menetapkan jabatan guru.', code: 'SERVER_ERROR' };
-  }
-
-  await supabase.from('audit_logs').insert({
-    actor_id: currentUser.id,
-    action: 'assign_teacher_position',
-    entity_type: 'teacher_positions',
-    entity_id: data.id,
-    metadata: parsed.data,
-  });
-
-  revalidatePath('/dashboard/super-admin/roles');
-  return { success: true, data: { id: data.id }, message: 'Jabatan guru berhasil ditetapkan.' };
-}
-
-export async function toggleTeacherPositionAction(
-  positionAssignmentId: string,
-  isActive: boolean
-): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['super_admin']);
-  const supabase = await createClient();
-
-  const { error } = await supabase
-    .from('teacher_positions')
-    .update({ is_active: isActive })
-    .eq('id', positionAssignmentId);
-
-  if (error) {
-    return { success: false, error: error.message, code: 'SERVER_ERROR' };
-  }
-
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: isActive ? 'activate_teacher_position' : 'deactivate_teacher_position',
-    entity_type: 'teacher_positions',
-    entity_id: positionAssignmentId,
-  });
-
-  revalidatePath('/dashboard/super-admin/roles');
-  return { success: true, data: undefined, message: 'Status penugasan jabatan guru berhasil diubah.' };
 }

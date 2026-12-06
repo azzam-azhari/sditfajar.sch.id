@@ -39,9 +39,11 @@ import {
   Receipt,
   GraduationCap as SchoolLogoIcon,
 } from "lucide-react"
+import type { Permission } from "@/constants/permissions"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  positions?: string[];
+  /** Permission efektif pengguna (role + jabatan guru); menyaring menu berbasis jabatan. */
+  permissions?: Permission[];
   user?: {
     name: string
     email: string
@@ -67,7 +69,7 @@ function getPortalLabel(role: string): string {
   }
 }
 
-export function AppSidebar({ user, positions = [], ...props }: AppSidebarProps) {
+export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps) {
   const pathname = usePathname()
 
   // Tentukan role berdasarkan prop atau URL path
@@ -91,11 +93,6 @@ export function AppSidebar({ user, positions = [], ...props }: AppSidebarProps) 
       title: "Manajemen Pengguna",
       url: "/dashboard/super-admin/users",
       icon: <Users className="size-4" />,
-    },
-    {
-      title: "Jabatan Guru",
-      url: "/dashboard/super-admin/roles",
-      icon: <ShieldCheck className="size-4" />,
     },
     {
       title: "Identitas Sekolah",
@@ -225,9 +222,11 @@ export function AppSidebar({ user, positions = [], ...props }: AppSidebarProps) 
     { title: "Jadwal", url: "/dashboard/jadwal", icon: <CalendarDays className="size-4" /> },
     { title: "Presensi Guru", url: "/dashboard/guru/presensi", icon: <CalendarDays className="size-4" /> },
     { title: "Presensi Murid", url: "/dashboard/guru/presensi-siswa", icon: <UserCheck className="size-4" /> },
+    ...(permissions.includes("laporan.lihat_semua") ? [{ title: "Rekap Presensi Guru", url: "/dashboard/guru/rekap-presensi", icon: <FileSpreadsheet className="size-4" /> }] : []),
     { title: "Tahfidz", url: "/dashboard/guru/tahfidz", icon: <BookMarked className="size-4" /> },
     { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
-    ...(positions.includes("bendahara") ? [{ title: "Keuangan", url: "/dashboard/guru/keuangan", icon: <Wallet className="size-4" /> }] : []),
+    ...(permissions.includes("keuangan.verifikasi") ? [{ title: "Keuangan", url: "/dashboard/guru/keuangan", icon: <Wallet className="size-4" /> }] : []),
+    ...(permissions.includes("jabatan.kelola") ? [{ title: "Data Tenaga Pendidik", url: "/dashboard/admin/guru", icon: <Users className="size-4" /> }] : []),
   ]
   const studentNavMain = [
     { title: "Dashboard", url: "/dashboard/murid", icon: <LayoutDashboard className="size-4" /> },

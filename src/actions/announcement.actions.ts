@@ -12,16 +12,16 @@ import { z } from 'zod';
 
 type Parsed = z.output<typeof announcementSchema>;
 
-/** Pembuat pengumuman: super admin, admin, atau guru berjabatan kepala sekolah. */
+/** Pembuat pengumuman: super admin, admin, atau guru yang jabatannya punya permission pengumuman.kelola. */
 async function requireAnnouncementManager(): Promise<{ userId: string } | ActionError> {
   const { user, profile } = await requireUser();
   if (profile.role === 'super_admin' || profile.role === 'admin') return { userId: user.id };
   if (profile.role === 'guru') {
     const supabase = await createClient();
-    const { data } = await supabase.rpc('has_teacher_position', { pos_code: 'kepala_sekolah' });
+    const { data } = await supabase.rpc('has_permission', { perm: 'pengumuman.kelola' });
     if (data === true) return { userId: user.id };
   }
-  return { success: false, error: 'Hanya super admin, admin, dan kepala sekolah yang dapat membuat pengumuman.', code: 'FORBIDDEN' };
+  return { success: false, error: 'Hanya super admin, admin, dan guru dengan hak akses Kelola Pengumuman yang dapat membuat pengumuman.', code: 'FORBIDDEN' };
 }
 
 /** Kosongkan kolom target yang tidak relevan dan pastikan target ada. */

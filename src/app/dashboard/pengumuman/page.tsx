@@ -17,7 +17,7 @@ export default async function PengumumanPage(props: { searchParams: Promise<{ an
   let isManager = profile.role === 'super_admin' || profile.role === 'admin';
   if (profile.role === 'guru') {
     const ctx = await getTeacherContext(user.id);
-    isManager = Boolean(ctx?.isPrincipal);
+    isManager = Boolean(ctx?.permissions.includes('pengumuman.kelola'));
   }
 
   if (isManager) {

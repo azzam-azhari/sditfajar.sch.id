@@ -1,6 +1,21 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { ROLE_DASHBOARD_PATH, UserRole } from '@/constants/auth';
+import type { Permission } from '@/constants/permissions';
+
+/**
+ * Halaman berbasis jabatan untuk role guru: path (persis atau sub-path) -> permission.
+ * Admin/super admin tidak melewati pemeriksaan ini (mereka memegang semua permission).
+ */
+const GURU_PERMISSION_ROUTES: { path: string; permission: Permission }[] = [
+  { path: '/dashboard/guru/keuangan', permission: 'keuangan.verifikasi' },
+  // Satu-satunya halaman /dashboard/admin yang boleh dibuka guru (kelola jabatan).
+  { path: '/dashboard/admin/guru', permission: 'jabatan.kelola' },
+];
+
+function matchesRoute(pathname: string, path: string) {
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
 
 export async function proxy(request: NextRequest) {
   const { supabaseResponse, user, supabase } = await updateSession(request);
@@ -111,10 +126,23 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
+    // Rute berbasis permission jabatan (khusus guru)
+    const permissionRoute =
+      role === 'guru' ? GURU_PERMISSION_ROUTES.find((r) => matchesRoute(pathname, r.path)) : undefined;
+    if (permissionRoute) {
+      const { data: allowed } = supabase
+        ? await supabase.rpc('has_permission', { perm: permissionRoute.permission })
+        : { data: false };
+      if (allowed !== true) {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+    }
+
     if (
       pathname.startsWith('/dashboard/admin') &&
       role !== 'admin' &&
-      role !== 'super_admin'
+      role !== 'super_admin' &&
+      !(role === 'guru' && permissionRoute)
     ) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
@@ -145,6 +173,6 @@ export const config = {
      * - robots.txt, sitemap.xml
      * - images, public files, etc.
      */
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

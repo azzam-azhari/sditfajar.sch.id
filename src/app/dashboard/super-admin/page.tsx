@@ -161,7 +161,7 @@ export default async function SuperAdminDashboardPage() {
               </Button>
 
               <Button asChild variant="outline" className="w-full justify-between text-xs h-9">
-                <Link href="/dashboard/super-admin/roles">
+                <Link href="/dashboard/admin/guru">
                   <span className="flex items-center gap-2">
                     <ShieldCheck className="size-3.5 text-primary" />
                     Penugasan Jabatan Guru

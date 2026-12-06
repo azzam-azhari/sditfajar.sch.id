@@ -11,7 +11,7 @@ import { AttendanceActions, WeekendToggle } from './_components/attendance-actio
 
 export const instant = false;
 
-type AttendanceRow = { id: string; attendance_date: string; session: string; status: string; recorded_at: string };
+type AttendanceRow = { id: string; attendance_date: string; session: string; status: string; recorded_at: string; notes: string | null };
 
 interface DayRow {
   date: string;
@@ -36,14 +36,14 @@ export default async function GuruPresensiPage() {
   const [{ data: records }, { data: settings }] = await Promise.all([
     supabase
       .from('teacher_attendances')
-      .select('id, attendance_date, session, status, recorded_at')
+      .select('id, attendance_date, session, status, recorded_at, notes')
       .eq('teacher_id', ctx.teacherId)
       .gte('attendance_date', start)
       .lte('attendance_date', end)
       .order('attendance_date', { ascending: false }),
     supabase
       .from('school_period_settings')
-      .select('teacher_weekend_attendance_enabled, academic_years!inner(is_active)')
+      .select('teacher_weekend_attendance_enabled, teacher_weekend_attendance_note, academic_years!inner(is_active)')
       .eq('academic_years.is_active', true)
       .limit(1)
       .maybeSingle(),
@@ -57,6 +57,8 @@ export default async function GuruPresensiPage() {
   }));
   const todayRow = days.find((d) => d.date === today);
   const weekendEnabled = Boolean(settings?.teacher_weekend_attendance_enabled);
+  const weekendNote = weekendEnabled ? (settings?.teacher_weekend_attendance_note ?? null) : null;
+  const isHeadmaster = ctx.positions.includes('kepala_sekolah');
   const dow = jakartaIsoDow();
   const lateCount = days.filter((d) => d.checkIn?.status === 'late').length;
 
@@ -74,15 +76,16 @@ export default async function GuruPresensiPage() {
             checkOut={todayRow?.checkOut ? { time: clock(todayRow.checkOut.recorded_at) } : null}
             isWeekend={dow > 5}
             weekendEnabled={weekendEnabled}
+            weekendNote={weekendNote}
           />
         </SectionCard>
 
-        {ctx.isPrincipal ? (
+        {isHeadmaster ? (
           <SectionCard
             title="Pengaturan Presensi Akhir Pekan"
             description="Khusus kepala sekolah. Berlaku untuk seluruh guru pada tahun ajaran aktif."
           >
-            <WeekendToggle enabled={weekendEnabled} />
+            <WeekendToggle enabled={weekendEnabled} note={weekendNote} />
           </SectionCard>
         ) : (
           <SectionCard title="Ringkasan Bulan Ini" description={`Periode ${month}`}>
@@ -124,6 +127,7 @@ export default async function GuruPresensiPage() {
                 ),
             },
             { header: 'Check-out', isMono: true, cell: (d) => (d.checkOut ? clock(d.checkOut.recorded_at) : '-') },
+            { header: 'Keterangan', cell: (d) => d.checkIn?.notes ?? d.checkOut?.notes ?? '-' },
           ]}
         />
       </SectionCard>

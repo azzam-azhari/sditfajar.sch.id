@@ -2,8 +2,9 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/supabase/auth-helpers';
-import { ActionResult } from '@/types/action.types';
+import { ActionError, ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
+import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
 import {
   academicYearSchema,
   semesterSchema,
@@ -183,7 +184,6 @@ export async function updateSchoolPeriodSettingsAction(
         semester_id: parsed.data.semester_id || null,
         active_month: parsed.data.active_month,
         active_year: parsed.data.active_year,
-        teacher_weekend_attendance_enabled: parsed.data.teacher_weekend_attendance_enabled,
       })
       .eq('id', existing.id);
 
@@ -196,7 +196,6 @@ export async function updateSchoolPeriodSettingsAction(
       semester_id: parsed.data.semester_id || null,
       active_month: parsed.data.active_month,
       active_year: parsed.data.active_year,
-      teacher_weekend_attendance_enabled: parsed.data.teacher_weekend_attendance_enabled,
     });
 
     if (error) {
@@ -218,6 +217,33 @@ export async function updateSchoolPeriodSettingsAction(
 /**
  * 2. CRUD ROMBEL & TINGKAT KELAS
  */
+const NOT_HOMEROOM_ERROR: ActionError = {
+  success: false,
+  error: 'Guru yang dipilih bukan Wali Kelas.',
+  fieldErrors: { homeroom_teacher_id: ['Pilih guru yang berjabatan Wali Kelas.'] },
+  code: 'VALIDATION_ERROR',
+};
+
+/** Guru aktif ber-role guru dengan jabatan Wali Kelas yang aktif. */
+async function isHomeroomEligible(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  teacherId: string
+): Promise<boolean> {
+  const { count, error } = await supabase
+    .from('teachers')
+    .select('id, profiles!inner(role), teacher_positions!inner(is_active, positions!inner(code, is_active))', {
+      count: 'exact',
+      head: true,
+    })
+    .eq('id', teacherId)
+    .eq('is_active', true)
+    .eq('profiles.role', 'guru')
+    .eq('teacher_positions.is_active', true)
+    .eq('teacher_positions.positions.code', HOMEROOM_POSITION_CODE)
+    .eq('teacher_positions.positions.is_active', true);
+  return !error && (count ?? 0) > 0;
+}
+
 export async function createClassroomAction(
   input: ClassroomInput
 ): Promise<ActionResult<{ id: string }>> {
@@ -233,6 +259,9 @@ export async function createClassroomAction(
   }
 
   const supabase = await createClient();
+  if (parsed.data.homeroom_teacher_id && !(await isHomeroomEligible(supabase, parsed.data.homeroom_teacher_id))) {
+    return NOT_HOMEROOM_ERROR;
+  }
   const { data, error } = await supabase
     .from('classrooms')
     .insert({
@@ -277,6 +306,21 @@ export async function updateClassroomAction(
   }
   const data = parsed.data;
   const supabase = await createClient();
+
+  // Validasi hanya bila wali kelas diganti, agar rombel lama tetap bisa diedit
+  if (data.homeroom_teacher_id) {
+    const { data: current } = await supabase
+      .from('classrooms')
+      .select('homeroom_teacher_id')
+      .eq('id', id)
+      .maybeSingle();
+    if (
+      current?.homeroom_teacher_id !== data.homeroom_teacher_id &&
+      !(await isHomeroomEligible(supabase, data.homeroom_teacher_id))
+    ) {
+      return NOT_HOMEROOM_ERROR;
+    }
+  }
 
   const { error } = await supabase
     .from('classrooms')

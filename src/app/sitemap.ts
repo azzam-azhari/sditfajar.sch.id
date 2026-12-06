@@ -14,6 +14,7 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: "daily" 
   { path: "/profil/manajemen", priority: 0.6, changeFrequency: "monthly" },
   { path: "/spmb/status", priority: 0.5, changeFrequency: "monthly" },
   { path: "/marketplace", priority: 0.5, changeFrequency: "weekly" },
+  { path: "/aplikasi", priority: 0.5, changeFrequency: "monthly" },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
