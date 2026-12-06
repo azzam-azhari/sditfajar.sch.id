@@ -777,40 +777,26 @@ function TeacherPositionsEditor({
     );
   };
 
-  const assignments = teacher.teacher_positions ?? [];
+  // Hanya jabatan aktif yang ditampilkan; riwayat nonaktif tetap tersimpan dan
+  // aktif kembali bila jabatan yang sama ditetapkan lagi.
+  const assignments = (teacher.teacher_positions ?? []).filter((tp) => tp.is_active && tp.positions?.is_active);
 
   return (
     <div className="space-y-4">
       <div className="space-y-2">
         {assignments.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-3 text-center text-xs text-muted-foreground italic">
-            Belum memegang jabatan.
+            Belum memegang jabatan aktif.
           </p>
         ) : (
           assignments.map((tp) => (
-            <div
-              key={tp.id}
-              className={cn(
-                'flex items-center justify-between gap-3 rounded-md border border-border p-2.5',
-                !tp.is_active && 'bg-muted/40'
-              )}
-            >
+            <div key={tp.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-2.5">
               <div className="min-w-0">
                 <span className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-foreground">
-                  {tp.positions?.name ?? 'Jabatan dihapus'}
+                  {tp.positions?.name}
                   {tp.classrooms?.name && (
                     <Badge variant="secondary" className="text-[10px]">
                       Rombel {tp.classrooms.name}
-                    </Badge>
-                  )}
-                  {!tp.is_active && (
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                      Nonaktif
-                    </Badge>
-                  )}
-                  {tp.positions && !tp.positions.is_active && (
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                      Jabatan nonaktif
                     </Badge>
                   )}
                 </span>
@@ -820,13 +806,13 @@ function TeacherPositionsEditor({
               </div>
               <Button
                 type="button"
-                variant={tp.is_active ? 'outline' : 'secondary'}
+                variant="outline"
                 size="sm"
                 className="h-7 text-xs shrink-0"
                 disabled={isPending}
-                onClick={() => run(() => toggleTeacherPositionAction(tp.id, !tp.is_active))}
+                onClick={() => run(() => toggleTeacherPositionAction(tp.id, false))}
               >
-                {tp.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                Nonaktifkan
               </Button>
             </div>
           ))
