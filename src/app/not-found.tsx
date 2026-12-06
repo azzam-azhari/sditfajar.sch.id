@@ -14,7 +14,7 @@ export default function NotFound() {
           Error 404 • Halaman Tidak Ditemukan
         </span>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-          Afwan, Halaman Tidak Ditemukan
+          Maaf, Halaman Tidak Ditemukan
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
           Tautan yang Anda tuju mungkin telah dipindahkan, diubah alamatnya, atau sedang tidak tersedia saat ini.
