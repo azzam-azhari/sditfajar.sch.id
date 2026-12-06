@@ -1,5 +1,5 @@
 import { connection } from 'next/server';
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { requirePermission, requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SpmbVerificationClient, ApplicationItem } from './_components/spmb-verification-client';
@@ -17,7 +17,9 @@ interface PageProps {
 
 export default async function AdminSpmbVerificationPage(props: PageProps) {
   await connection();
-  await requireRole(['admin', 'super_admin']);
+  // Admin & super admin selalu boleh; guru hanya bila jabatannya punya permission spmb.kelola.
+  await requireRole(['admin', 'super_admin', 'guru']);
+  await requirePermission('spmb.kelola');
   const searchParams = await props.searchParams;
   const supabase = await createClient();
 

@@ -13,6 +13,8 @@ const GURU_PERMISSION_ROUTES: { path: string; permission: Permission }[] = [
   // Halaman /dashboard/admin yang boleh dibuka guru ber-izin kelola jabatan.
   { path: '/dashboard/admin/guru', permission: 'jabatan.kelola' },
   { path: '/dashboard/admin/jabatan', permission: 'jabatan.kelola' },
+  // Panitia SPMB: verifikasi pendaftar sampai promosi menjadi murid.
+  { path: '/dashboard/admin/spmb', permission: 'spmb.kelola' },
 ];
 
 function matchesRoute(pathname: string, path: string) {

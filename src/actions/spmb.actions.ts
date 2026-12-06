@@ -6,7 +6,7 @@ import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
 import { createSignedUrl, createAdminSignedUrl } from '@/lib/supabase/storage';
@@ -395,7 +395,7 @@ export async function checkRegistrationStatusAction(
 export async function updateRegistrationStatusAction(
   input: UpdateRegistrationStatusInput
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  const { user } = await requirePermission('spmb.kelola');
   const parsed = updateRegistrationStatusSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -461,7 +461,7 @@ export async function updateRegistrationStatusAction(
 export async function getRegistrationDocumentSignedUrlAction(
   filePath: string
 ): Promise<ActionResult<{ signedUrl: string }>> {
-  await requireRole(['admin', 'super_admin']);
+  await requirePermission('spmb.kelola');
 
   try {
     const signedUrl = await createAdminSignedUrl('registration-files', filePath, 3600);
@@ -478,7 +478,7 @@ export async function getRegistrationDocumentSignedUrlAction(
 export async function promoteRegistrationToStudentAction(
   input: PromoteRegistrationInput
 ): Promise<ActionResult<{ studentId: string; nis: string; credentials: { name: string; login: string; initialPassword: string }[] }>> {
-  const { user: currentUser } = await requireRole(['admin', 'super_admin']);
+  const { user: currentUser } = await requirePermission('spmb.kelola');
   const parsed = promoteRegistrationSchema.safeParse(input);
   if (!parsed.success) {
     return {

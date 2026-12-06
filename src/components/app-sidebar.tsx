@@ -234,6 +234,7 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
     { title: "Tahsin & Tahfidz", url: "/dashboard/guru/tahfidz", icon: <BookMarked className="size-4" /> },
     { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
     ...(permissions.includes("keuangan.verifikasi") ? [{ title: "Keuangan", url: "/dashboard/guru/keuangan", icon: <Wallet className="size-4" /> }] : []),
+    ...(permissions.includes("spmb.kelola") ? [{ title: "Verifikasi SPMB", url: "/dashboard/admin/spmb", icon: <UserCheck className="size-4" /> }] : []),
     ...(permissions.includes("jabatan.kelola")
       ? [
           { title: "Data Tenaga Pendidik", url: "/dashboard/admin/guru", icon: <Users className="size-4" /> },
