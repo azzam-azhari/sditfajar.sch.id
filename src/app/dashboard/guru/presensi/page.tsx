@@ -169,8 +169,15 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     const leave = leaveByDate.get(d);
     if (leave && !recordedDates.has(d)) leaveDays[leave.category] += 1;
   }
-  const stats = [
-    { label: 'Hadir', value: days.filter((d) => d.checkIn && ['present', 'late'].includes(d.status)).length, tone: 'text-foreground' },
+  // Akhir pekan: Sabtu & Ahad bulan terpilih s.d. hari ini, terlepas dari presensi akhir pekan dibuka atau tidak.
+  const weekendDays = datesBetween(start, leaveUntil).filter(isWeekendDate).length;
+  const weekendPresent = days.filter((d) => d.checkIn && isWeekendDate(d.date)).length;
+  const stats: { label: string; value: number; of?: number; tone: string; className?: string }[] = [
+    {
+      label: 'Hadir',
+      value: days.filter((d) => d.checkIn && ['present', 'late'].includes(d.status) && !isWeekendDate(d.date)).length,
+      tone: 'text-foreground',
+    },
     { label: 'Tepat Waktu', value: countWorkday('present'), tone: 'text-emerald-600 dark:text-emerald-400' },
     { label: 'Terlambat', value: countWorkday('late'), tone: 'text-amber-600 dark:text-amber-400' },
     { label: ATTENDANCE_LABELS.excused, value: count('excused') + leaveDays.izin, tone: 'text-sky-600 dark:text-sky-400' },
@@ -178,6 +185,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     { label: 'Cuti', value: leaveDays.cuti, tone: 'text-violet-600 dark:text-violet-400' },
     { label: ATTENDANCE_LABELS.absent, value: count('absent') + workdaysWithoutRecord, tone: 'text-rose-600 dark:text-rose-400' },
     { label: 'Tanpa Check-out', value: countMissingCheckOut(days.map((d) => ({ date: d.date, hasCheckIn: Boolean(d.checkIn), hasCheckOut: Boolean(d.checkOut) })), month, today), tone: 'text-muted-foreground' },
+    { label: 'Hadir Akhir Pekan', value: weekendPresent, of: weekendDays, tone: 'text-foreground', className: 'col-span-2 sm:col-span-1' },
   ];
 
   return (
@@ -187,45 +195,58 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         description="Senin–Jumat: check-in 06.30–07.00 WIB tercatat tepat waktu; setelah 07.00 tetap dapat check-in hingga 23.59 dengan status terlambat. Check-out dapat dilakukan kapan saja setelah check-in. Sabtu & Ahad (jika dibuka): tanpa batas jam, dengan konfirmasi; keterangan opsional. Semua waktu memakai jam server."
       />
 
-      <SectionCard
-        title="Statistik Bulanan"
-        description="Alpa = hari kerja (Senin–Jumat) yang sudah lewat, tanpa presensi dan tanpa perizinan yang disetujui. Hari libur nasional belum dikecualikan."
-        action={<MonthNavigator month={month} max={currentMonth} />}
-      >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="space-y-3">
+        <MonthNavigator month={month} max={currentMonth} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-lg border border-border/80 p-3 text-center">
-              <div className={cn('font-mono text-xl font-semibold', s.tone)}>{s.value}</div>
+            <div key={s.label} className={cn('rounded-lg border border-border/80 bg-card p-3 text-center', s.className)}>
+              <div className={cn('font-mono text-xl font-semibold', s.tone)}>
+                {s.value}
+                {s.of !== undefined && <span className="ml-1 text-sm font-normal text-muted-foreground">dari {s.of}</span>}
+              </div>
               <div className="text-[11px] text-muted-foreground">{s.label}</div>
             </div>
           ))}
         </div>
-      </SectionCard>
+      </section>
 
-      <SectionCard
-        title={tableTitle}
-        description={`${formatDate(tableDates[0])} – ${formatDate(tableDates[tableDates.length - 1])}`}
-        action={
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">{tableTitle}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {formatDate(tableDates[0])} – {formatDate(tableDates[tableDates.length - 1])}
+            </p>
+          </div>
           <Button asChild variant="outline" size="sm" className="h-8 text-xs">
             <Link href={toggleHref} scroll={false}>
               {showAll ? 'Minggu ini' : 'Semua'}
             </Link>
           </Button>
-        }
-      >
+        </div>
         <ZebraDataTable<TableRow>
           data={tableRows}
           keyExtractor={(r) => r.date}
+          mobileCards
           columns={[
-            { header: 'Tanggal', isMono: true, cell: (r) => formatDate(r.date) },
-            { header: 'Hari', cell: (r) => DAY_LABELS[isoDowOf(r.date)] },
+            {
+              header: 'Tanggal',
+              cardSlot: 'title',
+              className: 'whitespace-nowrap',
+              cell: (r) => (
+                <span>
+                  <span className="font-medium">{DAY_LABELS[isoDowOf(r.date)]}</span>,{' '}
+                  <span className="font-mono text-xs tracking-tight">{formatDate(r.date)}</span>
+                </span>
+              ),
+            },
             {
               header: 'Check-in',
               cell: ({ date, day, leave }) =>
                 day && day.checkIn && isWeekendDate(date) ? (
                   <span className="font-mono text-xs">{clock(day.checkIn.recorded_at)}</span>
                 ) : day ? (
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex flex-wrap items-center gap-1.5">
                     {day.checkIn && <span className="font-mono text-xs">{clock(day.checkIn.recorded_at)}</span>}
                     <StatusBadge status={ATTENDANCE_LABELS[day.status] ?? day.status} variant={STATUS_VARIANT[day.status] ?? 'info'} size="sm" />
                   </span>
@@ -239,11 +260,12 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
             { header: 'Durasi', isMono: true, cell: ({ day }) => duration(day?.checkIn ?? null, day?.checkOut ?? null) },
             {
               header: 'Keterangan',
+              cardSlot: 'full',
               cell: ({ day, leave }) => day?.checkIn?.notes ?? day?.checkOut?.notes ?? (!day && leave ? leave.reason : '-'),
             },
           ]}
         />
-      </SectionCard>
+      </section>
 
       <div className={cn('grid gap-6', isHeadmaster && 'lg:grid-cols-2')}>
         <SectionCard title={`Hari ini · ${DAY_LABELS[dow]}, ${formatDate(today)}`}>

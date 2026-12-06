@@ -145,11 +145,15 @@ export function ZebraDataTable<T>({
             const footers = columns.filter((c) => c.cardSlot === "footer");
             return (
               <article key={rowKey} className="rounded-lg border border-border bg-card p-4 shadow-xs space-y-3">
-                {titles.map((col, i) => (
-                  <div key={i} className="text-sm text-foreground">
-                    {renderCell(col, item, rowIndex)}
+                {titles.length > 0 && (
+                  <div className="flex items-start gap-2">
+                    {titles.map((col, i) => (
+                      <div key={i} className={cn("text-sm text-foreground", i === 0 ? "min-w-0 flex-1" : "shrink-0")}>
+                        {renderCell(col, item, rowIndex)}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
                 {fields.length > 0 && (
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
                     {fields.map((col, i) => (

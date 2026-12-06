@@ -263,9 +263,9 @@ export function LeaveClient({
       : []),
     {
       header: 'Keterangan Izin',
-      cardSlot: canApprove ? undefined : ('title' as const),
+      cardSlot: canApprove ? ('full' as const) : ('title' as const),
       cell: (item) => (
-        <span className="line-clamp-2 max-w-64 text-xs" title={item.reason}>
+        <span className="line-clamp-2 text-xs lg:max-w-64" title={item.reason}>
           {item.reason}
         </span>
       ),
@@ -278,17 +278,18 @@ export function LeaveClient({
         </Badge>
       ),
     },
-    { header: 'Tanggal Izin', className: 'whitespace-nowrap', cell: (item) => <span className="text-xs">{dateRange(item)}</span> },
+    { header: 'Tanggal Izin', cardSlot: 'full', className: 'whitespace-nowrap', cell: (item) => <span className="text-xs">{dateRange(item)}</span> },
     { header: 'Zona Waktu', isMono: true, cell: (item) => item.time_zone },
     { header: 'Guru Pengganti', cell: (item) => <span className="text-xs">{item.substituteName}</span> },
     {
       header: 'Status',
+      cardSlot: 'title',
       cell: (item) => <StatusBadge status={LEAVE_STATUS_LABELS[item.status]} variant={STATUS_VARIANT[item.status]} size="sm" />,
     },
     {
       header: 'Aksi',
       align: 'right',
-      cardSlot: 'footer',
+      cardSlot: 'title',
       cell: (item) => {
         const isOwn = item.teacher_id === currentTeacherId;
         const canReview = canApprove && item.status === 'pending';
@@ -378,10 +379,10 @@ export function LeaveClient({
         ))}
       </div>
 
-      <section className="space-y-4 rounded-xl border border-border/80 bg-card p-5">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-52 flex-1">
+      <section className="space-y-4 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+        {/* Toolbar: di HP bertumpuk (cari, 2 filter berdampingan, tombol penuh) */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:w-auto sm:min-w-52 sm:flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -391,37 +392,39 @@ export function LeaveClient({
               className="h-9 pl-8 text-xs"
             />
           </div>
-          <Select value={filters.status} onValueChange={(v) => setQuery({ status: v === 'all' ? null : v, page: null })}>
-            <SelectTrigger className="h-9 w-40 text-xs" aria-label="Filter status">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Semua Status</SelectItem>
-              {LEAVE_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {LEAVE_STATUS_LABELS[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={filters.category} onValueChange={(v) => setQuery({ kategori: v === 'all' ? null : v, page: null })}>
-            <SelectTrigger className="h-9 w-40 text-xs" aria-label="Filter kategori">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Semua Kategori</SelectItem>
-              {LEAVE_CATEGORIES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {LEAVE_CATEGORY_LABELS[c]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Select value={filters.status} onValueChange={(v) => setQuery({ status: v === 'all' ? null : v, page: null })}>
+              <SelectTrigger className="h-9 w-full text-xs sm:w-40" aria-label="Filter status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Status</SelectItem>
+                {LEAVE_STATUSES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {LEAVE_STATUS_LABELS[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filters.category} onValueChange={(v) => setQuery({ kategori: v === 'all' ? null : v, page: null })}>
+              <SelectTrigger className="h-9 w-full text-xs sm:w-40" aria-label="Filter kategori">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Semua Kategori</SelectItem>
+                {LEAVE_CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {LEAVE_CATEGORY_LABELS[c]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           {hasFilter && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-9 text-xs"
+              className="h-9 self-start text-xs sm:self-auto"
               onClick={() => {
                 setSearch('');
                 setQuery({ q: null, status: null, kategori: null, page: null });
@@ -430,7 +433,7 @@ export function LeaveClient({
               Reset
             </Button>
           )}
-          <Button size="sm" className="ml-auto h-9 gap-1.5 text-xs" onClick={openForm}>
+          <Button size="sm" className="h-9 w-full gap-1.5 text-xs sm:ml-auto sm:w-auto" onClick={openForm}>
             <Plus className="size-4" />
             Pengajuan Perizinan
           </Button>
