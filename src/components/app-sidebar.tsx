@@ -20,6 +20,7 @@ import {
 import {
   LayoutDashboard,
   Users,
+  BriefcaseBusiness,
   ShieldCheck,
   Settings2,
   FileSpreadsheet,
@@ -198,6 +199,11 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
       icon: <Users className="size-4" />,
     },
     {
+      name: "Jabatan",
+      url: "/dashboard/admin/jabatan",
+      icon: <BriefcaseBusiness className="size-4" />,
+    },
+    {
       name: "Data Wali Murid",
       url: "/dashboard/admin/wali-murid",
       icon: <HeartHandshake className="size-4" />,
@@ -228,7 +234,12 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
     { title: "Tahsin & Tahfidz", url: "/dashboard/guru/tahfidz", icon: <BookMarked className="size-4" /> },
     { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
     ...(permissions.includes("keuangan.verifikasi") ? [{ title: "Keuangan", url: "/dashboard/guru/keuangan", icon: <Wallet className="size-4" /> }] : []),
-    ...(permissions.includes("jabatan.kelola") ? [{ title: "Data Tenaga Pendidik", url: "/dashboard/admin/guru", icon: <Users className="size-4" /> }] : []),
+    ...(permissions.includes("jabatan.kelola")
+      ? [
+          { title: "Data Tenaga Pendidik", url: "/dashboard/admin/guru", icon: <Users className="size-4" /> },
+          { title: "Jabatan", url: "/dashboard/admin/jabatan", icon: <BriefcaseBusiness className="size-4" /> },
+        ]
+      : []),
   ]
   const studentNavMain = [
     { title: "Dashboard", url: "/dashboard/murid", icon: <LayoutDashboard className="size-4" /> },

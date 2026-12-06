@@ -1,35 +1,26 @@
 import { requireRole, requirePermission } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import {
-  GuruJabatanClient,
-  type PermissionOption,
-  type PositionItem,
-  type TeacherItem,
-} from './_components/guru-jabatan-client';
+import { GuruClient, type PositionOption, type TeacherItem } from './_components/guru-client';
 
 export const instant = false;
 
 export default async function AdminGuruPage() {
   // Admin & super admin selalu boleh; guru hanya bila jabatannya punya permission jabatan.kelola.
-  await requireRole(['admin', 'super_admin', 'guru']);
+  const { profile } = await requireRole(['admin', 'super_admin', 'guru']);
   await requirePermission('jabatan.kelola');
+  const canManageAccounts = profile.role === 'admin' || profile.role === 'super_admin';
   const supabase = await createClient();
 
-  const [
-    { data: teachers },
-    { data: positions },
-    { data: permissions },
-    { data: classrooms },
-    { data: academicYears },
-  ] = await Promise.all([
+  const [{ data: teachers }, { data: positions }, { data: classrooms }, { data: academicYears }] = await Promise.all([
     supabase
       .from('teachers')
       .select(`
         id,
+        profile_id,
         nuptk,
         bio,
         is_active,
-        profiles ( name, email, phone ),
+        profiles ( name, email, phone, avatar_url, must_change_password ),
         teacher_positions (
           id,
           is_active,
@@ -39,11 +30,7 @@ export default async function AdminGuruPage() {
         )
       `)
       .order('created_at', { ascending: false }),
-    supabase
-      .from('positions')
-      .select('id, code, name, category, description, is_active, position_permissions ( permission_code )')
-      .order('name'),
-    supabase.from('permissions').select('code, name, description').order('sort_order'),
+    supabase.from('positions').select('id, name').eq('is_active', true).order('name'),
     supabase.from('classrooms').select('id, name').eq('is_active', true).order('name'),
     supabase.from('academic_years').select('id, name, is_active').order('start_date', { ascending: false }),
   ]);
@@ -51,20 +38,18 @@ export default async function AdminGuruPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">
-          Data Tenaga Pendidik & Guru
-        </h1>
+        <h1 className="text-xl font-bold tracking-tight text-foreground">Data Tenaga Pendidik & Guru</h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Daftar seluruh asatidz dan pendidik kurikulum Islam terpadu SDIT Fajar, beserta jabatan dan hak aksesnya.
+          Pusat data seluruh asatidz dan pendidik SDIT Fajar: akun, biodata, status, dan jabatan.
         </p>
       </div>
 
-      <GuruJabatanClient
+      <GuruClient
         teachers={(teachers as unknown as TeacherItem[]) ?? []}
-        positions={(positions as unknown as PositionItem[]) ?? []}
-        permissions={(permissions as PermissionOption[] | null) ?? []}
+        positions={(positions as PositionOption[] | null) ?? []}
         classrooms={classrooms ?? []}
         academicYears={academicYears ?? []}
+        canManageAccounts={canManageAccounts}
       />
     </div>
   );

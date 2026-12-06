@@ -10,8 +10,9 @@ import { createNonce, dashboardCsp } from '@/lib/security/csp';
  */
 const GURU_PERMISSION_ROUTES: { path: string; permission: Permission }[] = [
   { path: '/dashboard/guru/keuangan', permission: 'keuangan.verifikasi' },
-  // Satu-satunya halaman /dashboard/admin yang boleh dibuka guru (kelola jabatan).
+  // Halaman /dashboard/admin yang boleh dibuka guru ber-izin kelola jabatan.
   { path: '/dashboard/admin/guru', permission: 'jabatan.kelola' },
+  { path: '/dashboard/admin/jabatan', permission: 'jabatan.kelola' },
 ];
 
 function matchesRoute(pathname: string, path: string) {

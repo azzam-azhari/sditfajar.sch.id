@@ -1,6 +1,6 @@
 'use server';
 
-import { normalizePhone } from '@/lib/phone';
+import { createStaffUser, generateTemporaryPassword } from '@/lib/actions/staff-user';
 import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
 import { writeAudit } from '@/lib/actions/helpers';
 
@@ -11,7 +11,6 @@ import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
 import {
   schoolSettingsSchema,
-  createStaffUserSchema,
   SchoolSettingsInput,
   CreateStaffUserInput,
 } from '@/validations/super-admin.schema';
@@ -217,7 +216,7 @@ export async function resetUserPasswordAction(
   }
 
   // Tentukan password reset bawaan yang aman
-  const temporaryPassword = `SDITFajar${Math.floor(100000 + Math.random() * 900000)}!`;
+  const temporaryPassword = generateTemporaryPassword();
 
   // Update password auth Supabase
   const { error: authError } = await adminClient.auth.admin.updateUserById(targetUserId, {
@@ -254,104 +253,17 @@ export async function resetUserPasswordAction(
 export async function createStaffUserAction(
   input: CreateStaffUserInput
 ): Promise<ActionResult<{ userId: string; defaultPassword: string }>> {
-  const { user: currentUser } = await requireRole(['super_admin']);
-  const parsed = createStaffUserSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0]?.message ?? 'Data staf tidak valid.',
-      fieldErrors: parsed.error.flatten().fieldErrors,
-      code: 'VALIDATION_ERROR',
-    };
-  }
+  await requireRole(['super_admin']);
+  const res = await createStaffUser(input);
+  if (!res.success) return res;
 
-  const adminClient = createAdminClient();
-
-  if (parsed.data.role === 'guru') {
-    const { data: takenNuptk } = await adminClient
-      .from('teachers')
-      .select('id')
-      .eq('nuptk', parsed.data.nuptk as string)
-      .maybeSingle();
-    if (takenNuptk) {
-      return { success: false, error: 'NUPTK sudah terdaftar untuk guru lain.', code: 'DUPLICATE_ENTRY' };
-    }
-  }
-
-  const defaultPassword = `FajarStaf${Math.floor(1000 + Math.random() * 9000)}!`;
-
-  // 1. Buat akun Supabase Auth
-  const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-    email: parsed.data.email,
-    password: defaultPassword,
-    email_confirm: true,
-    user_metadata: {
-      name: parsed.data.name,
-      role: parsed.data.role,
-      login_identifier: parsed.data.email,
-    },
-  });
-
-  if (authError || !authData.user) {
-    return {
-      success: false,
-      error: authError?.message || 'Gagal membuat akun autentikasi pengguna.',
-      code: 'SERVER_ERROR',
-    };
-  }
-
-  const newUserId = authData.user.id;
-
-  // 2. Buat profil
-  const { error: profileError } = await adminClient.from('profiles').insert({
-    id: newUserId,
-    name: parsed.data.name,
-    email: parsed.data.email,
-    login_identifier: parsed.data.email,
-    role: parsed.data.role,
-    phone: parsed.data.phone ? normalizePhone(parsed.data.phone) : null,
-    is_active: true,
-    must_change_password: true,
-  });
-
-  if (profileError) {
-    // Rollback user auth jika profile gagal
-    await adminClient.auth.admin.deleteUser(newUserId);
-    return { success: false, error: profileError.message, code: 'SERVER_ERROR' };
-  }
-
-  // 3. Jika rolenya guru, buat entitas teachers
-  if (parsed.data.role === 'guru') {
-    const { error: teacherError } = await adminClient.from('teachers').insert({
-      profile_id: newUserId,
-      nuptk: parsed.data.nuptk as string,
-      bio: parsed.data.bio || null,
-      is_active: true,
-    });
-
-    if (teacherError) {
-      await adminClient.from('profiles').delete().eq('id', newUserId);
-      await adminClient.auth.admin.deleteUser(newUserId);
-      return teacherError.code === '23505'
-        ? { success: false, error: 'NUPTK sudah terdaftar untuk guru lain.', code: 'DUPLICATE_ENTRY' }
-        : { success: false, error: teacherError.message, code: 'SERVER_ERROR' };
-    }
-  }
-
-  // Catat audit log
-  await adminClient.from('audit_logs').insert({
-    actor_id: currentUser.id,
-    action: 'create_staff_user',
-    entity_type: 'profiles',
-    entity_id: newUserId,
-    metadata: { name: parsed.data.name, role: parsed.data.role, email: parsed.data.email },
+  await writeAudit('create_staff_user', 'profiles', res.data.userId, {
+    name: input.name,
+    role: input.role,
+    email: input.email,
   });
 
   revalidatePath('/dashboard/super-admin/users');
   revalidatePath('/dashboard/admin/guru');
-  return {
-    success: true,
-    data: { userId: newUserId, defaultPassword },
-    message: `Pengguna ${parsed.data.name} (${parsed.data.role}) berhasil ditambahkan.`,
-  };
+  return res;
 }

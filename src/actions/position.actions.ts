@@ -21,7 +21,7 @@ import {
  * RLS (has_permission('jabatan.kelola')) menegakkan aturan yang sama di database.
  */
 
-const PAGE_PATH = '/dashboard/admin/guru';
+const PAGE_PATHS = ['/dashboard/admin/guru', '/dashboard/admin/jabatan'];
 
 async function requirePositionManager(): Promise<{ ok: true } | ActionError> {
   const { profile } = await requireUser();
@@ -33,7 +33,7 @@ async function requirePositionManager(): Promise<{ ok: true } | ActionError> {
 }
 
 function revalidatePositions() {
-  revalidatePath(PAGE_PATH);
+  for (const path of PAGE_PATHS) revalidatePath(path);
   // Menu & halaman berbasis permission ikut berubah.
   revalidateDashboards();
 }
