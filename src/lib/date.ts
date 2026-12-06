@@ -50,6 +50,34 @@ export function monthRange(month: string): { start: string; end: string } {
   return { start: `${year}-${pad(mon)}-01`, end: `${year}-${pad(mon)}-${pad(lastDay)}` };
 }
 
+/** Geser tanggal YYYY-MM-DD sebanyak `delta` hari. */
+export function addDays(date: string, delta: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Tujuh tanggal (Senin–Minggu) minggu berjalan di Asia/Jakarta. */
+export function jakartaWeekDates(date: Date = new Date()): string[] {
+  const monday = addDays(jakartaToday(date), 1 - jakartaIsoDow(date));
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/** Geser bulan YYYY-MM sebanyak `delta` bulan. */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, mon] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(year, mon - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`;
+}
+
+/** Nama bulan YYYY-MM, mis. "Desember 2026". */
+export function formatMonth(month: string): string {
+  const [year, mon] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, mon - 1, 1))
+  );
+}
+
 export const DAY_LABELS: Record<number, string> = {
   1: 'Senin',
   2: 'Selasa',
