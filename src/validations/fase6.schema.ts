@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TAHFIDZ_PREDICATES } from '@/constants/quran';
+import { getSurah, TAHFIDZ_PREDICATES, TAHSIN_LEVELS } from '@/constants/quran';
 import { USER_ROLES } from '@/constants/auth';
 
 const uuid = z.guid('Referensi data tidak valid.');
@@ -41,11 +41,30 @@ export const announcementSchema = z
 export const announcementUpdateSchema = z.object({ id: uuid }).and(announcementSchema);
 
 // ============================================================================
-// TAHFIDZ
+// TAHFIDZ & TAHSIN
 // ============================================================================
+
+const score = z
+  .number()
+  .int('Nilai harus bilangan bulat.')
+  .min(0, 'Nilai minimal 0.')
+  .max(100, 'Nilai maksimal 100.')
+  .nullable()
+  .optional()
+  .transform((v) => (v === undefined ? null : v));
+
+/** Nilai per aspek setoran (tajwid, makhraj, kelancaran), opsional. */
+const scoreFields = {
+  score_tajwid: score,
+  score_makhraj: score,
+  score_kelancaran: score,
+};
+
+const recordDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.');
 
 export const tahfidzRecordSchema = z
   .object({
+    ...scoreFields,
     student_id: uuid,
     surah_number: z.number().int().min(1, 'Surah tidak valid.').max(114, 'Surah tidak valid.'),
     ayat_start: z.number().int().min(1, 'Ayat mulai minimal 1.'),
@@ -58,12 +77,69 @@ export const tahfidzRecordSchema = z
       .optional()
       .transform((v) => (v === undefined ? null : v)),
     predicate: z.enum(TAHFIDZ_PREDICATES),
-    record_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.'),
+    record_date: recordDate,
     notes: optionalText(1000),
   })
   .refine((v) => v.ayat_end >= v.ayat_start, { message: 'Ayat selesai harus ≥ ayat mulai.', path: ['ayat_end'] });
 
 export const tahfidzUpdateSchema = z.object({ id: uuid }).and(tahfidzRecordSchema);
+
+export const tahsinRecordSchema = z
+  .object({
+    ...scoreFields,
+    student_id: uuid,
+    level: z.enum(TAHSIN_LEVELS, 'Jilid tidak valid.'),
+    page_start: z.number().int().min(1, 'Halaman mulai minimal 1.').max(700, 'Halaman tidak valid.'),
+    page_end: z.number().int().min(1, 'Halaman selesai minimal 1.').max(700, 'Halaman tidak valid.'),
+    predicate: z.enum(TAHFIDZ_PREDICATES),
+    record_date: recordDate,
+    notes: optionalText(1000),
+  })
+  .refine((v) => v.page_end >= v.page_start, { message: 'Halaman selesai harus ≥ halaman mulai.', path: ['page_end'] });
+
+export const tahsinUpdateSchema = z.object({ id: uuid }).and(tahsinRecordSchema);
+
+export type TahsinRecordInput = z.input<typeof tahsinRecordSchema>;
+export type TahsinUpdateInput = z.input<typeof tahsinUpdateSchema>;
+
+const surahNumber = z.number().int().min(1, 'Surah tidak valid.').max(114, 'Surah tidak valid.');
+const ayatNumber = z.number().int().min(1, 'Ayat minimal 1.');
+
+/** Bacaan Al-Qur'an (tilawah): rentang surah+ayat, boleh lintas surah. */
+export const tilawahRecordSchema = z
+  .object({
+    ...scoreFields,
+    student_id: uuid,
+    surah_start: surahNumber,
+    ayat_start: ayatNumber,
+    surah_end: surahNumber,
+    ayat_end: ayatNumber,
+    predicate: z.enum(TAHFIDZ_PREDICATES),
+    record_date: recordDate,
+    notes: optionalText(1000),
+  })
+  .refine((v) => v.ayat_start <= (getSurah(v.surah_start)?.ayat ?? 0), {
+    message: 'Ayat mulai melebihi jumlah ayat surah.',
+    path: ['ayat_start'],
+  })
+  .refine((v) => v.ayat_end <= (getSurah(v.surah_end)?.ayat ?? 0), {
+    message: 'Ayat selesai melebihi jumlah ayat surah.',
+    path: ['ayat_end'],
+  })
+  .refine((v) => v.surah_end > v.surah_start || (v.surah_end === v.surah_start && v.ayat_end >= v.ayat_start), {
+    message: 'Akhir bacaan tidak boleh sebelum awal bacaan.',
+    path: ['ayat_end'],
+  });
+
+export const tilawahUpdateSchema = z.object({ id: uuid }).and(tilawahRecordSchema);
+
+export type TilawahRecordInput = z.input<typeof tilawahRecordSchema>;
+export type TilawahUpdateInput = z.input<typeof tilawahUpdateSchema>;
+
+export const tahsinStudentSchema = z.object({
+  student_id: uuid,
+  replace: z.boolean().default(false),
+});
 
 // ============================================================================
 // MARKETPLACE

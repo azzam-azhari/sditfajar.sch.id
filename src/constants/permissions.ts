@@ -2,7 +2,7 @@ import type { UserRole } from '@/constants/auth';
 
 /**
  * Katalog permission jabatan. Harus sama dengan tabel public.permissions
- * (supabase/migration/012_position_permissions.sql). Jabatan bersifat dinamis,
+ * (supabase/migration/012_position_permissions.sql, 014, 021, 022). Jabatan bersifat dinamis,
  * permission tidak: tiap kode di sini dicek oleh kode aplikasi dan/atau RLS.
  */
 export const PERMISSIONS = [
@@ -14,6 +14,7 @@ export const PERMISSIONS = [
   'jabatan.kelola',
   'perizinan.setujui',
   'spmb.kelola',
+  'tahsin.pengajar',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -27,6 +28,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'jabatan.kelola': 'Kelola Jabatan',
   'perizinan.setujui': 'Setujui Perizinan Guru',
   'spmb.kelola': 'Kelola SPMB',
+  'tahsin.pengajar': 'Pengajar Tahsin',
 };
 
 export function isPermission(value: string): value is Permission {

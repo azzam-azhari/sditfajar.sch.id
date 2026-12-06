@@ -31,6 +31,7 @@ export type DocumentVerificationStatus = 'pending' | 'valid' | 'invalid';
 export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused' | 'sick';
 export type OrderStatus = 'draft' | 'pending_payment' | 'paid' | 'cancelled' | 'fulfilled';
 export type TahfidzPredicate = 'mumtaz' | 'jayyid_jiddan' | 'jayyid' | 'maqbul';
+export type TahsinLevel = 'jilid_1' | 'jilid_2' | 'jilid_3' | 'jilid_4' | 'jilid_5' | 'jilid_6' | 'alquran';
 
 export interface Database {
   public: {
@@ -938,6 +939,10 @@ export interface Database {
           surah_number: number;
           ayat_start: number;
           ayat_end: number;
+          pages: number | null;
+          score_tajwid: number | null;
+          score_makhraj: number | null;
+          score_kelancaran: number | null;
           predicate: TahfidzPredicate;
           record_date: string;
           notes: string | null;
@@ -951,6 +956,10 @@ export interface Database {
           surah_number: number;
           ayat_start: number;
           ayat_end: number;
+          pages?: number | null;
+          score_tajwid?: number | null;
+          score_makhraj?: number | null;
+          score_kelancaran?: number | null;
           predicate?: TahfidzPredicate;
           record_date?: string;
           notes?: string | null;
@@ -958,6 +967,99 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['tahfidz_records']['Insert']>;
+      };
+      tahsin_students: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          student_id: string;
+          is_active: boolean;
+          assigned_at: string;
+          ended_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          student_id: string;
+          is_active?: boolean;
+          assigned_at?: string;
+          ended_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['tahsin_students']['Insert']>;
+      };
+      tahsin_records: {
+        Row: {
+          id: string;
+          student_id: string;
+          teacher_id: string;
+          level: TahsinLevel;
+          page_start: number;
+          page_end: number;
+          score_tajwid: number | null;
+          score_makhraj: number | null;
+          score_kelancaran: number | null;
+          predicate: TahfidzPredicate;
+          record_date: string;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          teacher_id: string;
+          level: TahsinLevel;
+          page_start: number;
+          page_end: number;
+          score_tajwid?: number | null;
+          score_makhraj?: number | null;
+          score_kelancaran?: number | null;
+          predicate?: TahfidzPredicate;
+          record_date?: string;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['tahsin_records']['Insert']>;
+      };
+      tilawah_records: {
+        Row: {
+          id: string;
+          student_id: string;
+          teacher_id: string;
+          surah_start: number;
+          ayat_start: number;
+          surah_end: number;
+          ayat_end: number;
+          score_tajwid: number | null;
+          score_makhraj: number | null;
+          score_kelancaran: number | null;
+          predicate: TahfidzPredicate;
+          record_date: string;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          teacher_id: string;
+          surah_start: number;
+          ayat_start: number;
+          surah_end: number;
+          ayat_end: number;
+          score_tajwid?: number | null;
+          score_makhraj?: number | null;
+          score_kelancaran?: number | null;
+          predicate?: TahfidzPredicate;
+          record_date?: string;
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['tilawah_records']['Insert']>;
       };
       import_batches: {
         Row: {

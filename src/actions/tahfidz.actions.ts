@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
-import { jakartaToday } from '@/lib/date';
+import { checkQuranRecord } from '@/lib/actions/quran-records';
 import { getSurah } from '@/constants/quran';
 import type { ActionError, ActionResult } from '@/types/action.types';
 import {
@@ -21,19 +21,7 @@ async function checkRecord(data: Parsed): Promise<ActionError | null> {
   if (data.ayat_end > surah.ayat) {
     return { success: false, error: `Surah ${surah.name} hanya memiliki ${surah.ayat} ayat.`, code: 'VALIDATION_ERROR' };
   }
-  if (data.record_date > jakartaToday()) {
-    return { success: false, error: 'Tanggal setoran tidak boleh di masa depan.', code: 'VALIDATION_ERROR' };
-  }
-  const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc('can_record_tahfidz', { p_student_id: data.student_id });
-  if (allowed !== true) {
-    return {
-      success: false,
-      error: 'Anda hanya dapat mencatat setoran murid kelas binaan, kelas Tahfidz yang Anda ampu, atau sebagai koordinator tahfidz.',
-      code: 'FORBIDDEN',
-    };
-  }
-  return null;
+  return checkQuranRecord(data);
 }
 
 export async function createTahfidzRecordAction(input: TahfidzRecordInput): Promise<ActionResult<{ id: string }>> {

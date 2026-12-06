@@ -3,7 +3,8 @@ import { loginSchema } from './auth.schema';
 import { bankAccountSchema, invoiceCreateSchema, paymentProofSchema, rejectProofSchema } from './payment.schema';
 import { teacherCsvRowSchema } from './import.schema';
 import { createStaffUserSchema } from './super-admin.schema';
-import { checkoutSchema, tahfidzRecordSchema } from './fase6.schema';
+import { checkoutSchema, tahfidzRecordSchema, tahsinRecordSchema, tahsinStudentSchema, tilawahRecordSchema } from './fase6.schema';
+import { countAyatInRange, nextReadingStart } from '@/constants/quran';
 import { assignmentSchema, teacherAttendanceSchema, weekendAttendanceSchema } from './lms.schema';
 import { ageInYears, publicRegistrationSchema } from './spmb.schema';
 import { linkParentStudentSchema } from './parent.schema';
@@ -95,6 +96,56 @@ describe('tahfidz & marketplace', () => {
     expect(checkoutSchema.safeParse({ student_id: ID, items: [] }).success).toBe(false);
     expect(checkoutSchema.safeParse({ student_id: ID, items: [{ product_id: ID, quantity: 0 }] }).success).toBe(false);
     expect(checkoutSchema.safeParse({ student_id: ID, items: [{ product_id: ID, quantity: 2 }] }).success).toBe(true);
+  });
+});
+
+describe('nilai & tahsin', () => {
+  const tfz = { student_id: ID, surah_number: 78, ayat_start: 1, ayat_end: 10, predicate: 'mumtaz', record_date: '2026-11-22' };
+  const tsn = { student_id: ID, level: 'jilid_3', page_start: 10, page_end: 12, predicate: 'jayyid', record_date: '2026-11-22' };
+
+  it('nilai aspek opsional, bilangan bulat 0–100', () => {
+    const ok = tahfidzRecordSchema.safeParse(tfz);
+    expect(ok.success && ok.data.score_tajwid).toBe(null);
+    expect(tahfidzRecordSchema.safeParse({ ...tfz, score_tajwid: 85, score_makhraj: 0, score_kelancaran: 100 }).success).toBe(true);
+    expect(tahfidzRecordSchema.safeParse({ ...tfz, score_tajwid: 101 }).success).toBe(false);
+    expect(tahfidzRecordSchema.safeParse({ ...tfz, score_makhraj: -1 }).success).toBe(false);
+    expect(tahsinRecordSchema.safeParse({ ...tsn, score_kelancaran: 80.5 }).success).toBe(false);
+  });
+
+  it('tahsin: jilid valid dan halaman selesai ≥ halaman mulai', () => {
+    expect(tahsinRecordSchema.safeParse(tsn).success).toBe(true);
+    expect(tahsinRecordSchema.safeParse({ ...tsn, level: 'alquran' }).success).toBe(true);
+    expect(tahsinRecordSchema.safeParse({ ...tsn, level: 'jilid_7' }).success).toBe(false);
+    expect(tahsinRecordSchema.safeParse({ ...tsn, page_end: 9 }).success).toBe(false);
+    expect(tahsinRecordSchema.safeParse({ ...tsn, page_start: 0 }).success).toBe(false);
+  });
+
+  it('bacaan (tilawah): rentang surah+ayat valid, boleh lintas surah', () => {
+    const tlw = { student_id: ID, surah_start: 78, ayat_start: 1, surah_end: 78, ayat_end: 40, predicate: 'jayyid', record_date: '2026-11-22' };
+    expect(tilawahRecordSchema.safeParse(tlw).success).toBe(true);
+    expect(tilawahRecordSchema.safeParse({ ...tlw, ayat_start: 30, surah_end: 79, ayat_end: 15 }).success).toBe(true);
+    // An-Naba hanya 40 ayat
+    expect(tilawahRecordSchema.safeParse({ ...tlw, ayat_end: 41 }).success).toBe(false);
+    expect(tilawahRecordSchema.safeParse({ ...tlw, ayat_start: 41 }).success).toBe(false);
+    // Rentang mundur ditolak
+    expect(tilawahRecordSchema.safeParse({ ...tlw, ayat_start: 10, ayat_end: 9 }).success).toBe(false);
+    expect(tilawahRecordSchema.safeParse({ ...tlw, surah_start: 79, ayat_start: 1, surah_end: 78 }).success).toBe(false);
+    expect(tilawahRecordSchema.safeParse({ ...tlw, surah_end: 115 }).success).toBe(false);
+  });
+
+  it('helper bacaan: hitung ayat lintas surah dan titik mulai berikutnya', () => {
+    expect(countAyatInRange(78, 1, 78, 40)).toBe(40);
+    expect(countAyatInRange(78, 31, 79, 5)).toBe(15); // 10 ayat An-Naba + 5 An-Nazi'at
+    expect(countAyatInRange(78, 10, 78, 9)).toBe(0);
+    expect(nextReadingStart(78, 12)).toEqual({ surah: 78, ayat: 13 });
+    expect(nextReadingStart(78, 40)).toEqual({ surah: 79, ayat: 1 });
+    expect(nextReadingStart(114, 6)).toEqual({ surah: 1, ayat: 1 });
+  });
+
+  it('tambah murid binaan: replace default false', () => {
+    const r = tahsinStudentSchema.safeParse({ student_id: ID });
+    expect(r.success && r.data.replace).toBe(false);
+    expect(tahsinStudentSchema.safeParse({ student_id: 'bukan-uuid' }).success).toBe(false);
   });
 });
 

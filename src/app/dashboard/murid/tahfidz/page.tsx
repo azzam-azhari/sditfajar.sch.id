@@ -1,10 +1,9 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { getStudentContext } from '@/lib/data/lms';
-import { getTahfidzRecords, summarizeTahfidz } from '@/lib/data/tahfidz';
+import { getTahfidzRecords, getTahsinRecords, getTilawahRecords } from '@/lib/data/tahfidz';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
-import { SectionCard } from '@/components/lms/section-card';
-import { TahfidzHistoryTable, TahfidzSummaryCards } from '@/components/lms/tahfidz-views';
+import { QuranProgressView } from '@/components/lms/quran-progress';
 
 export const instant = false;
 
@@ -12,12 +11,12 @@ export default async function MuridTahfidzPage() {
   const { user } = await requireRole(['murid']);
   const student = await getStudentContext(user.id);
   if (!student) return <EmptyState title="Data murid belum terhubung" description="Hubungi admin sekolah." />;
-  const records = await getTahfidzRecords([student.studentId]);
+  const ids = [student.studentId];
+  const [tahfidz, tahsin, tilawah] = await Promise.all([getTahfidzRecords(ids), getTahsinRecords(ids), getTilawahRecords(ids)]);
   return (
     <div className="space-y-6">
-      <PageHeader title="Hafalan Qur'an Saya" description="Progres dan riwayat setoran hafalan yang dicatat ustadz/ustadzah." />
-      <SectionCard title="Progres Hafalan"><TahfidzSummaryCards summary={summarizeTahfidz(records)} /></SectionCard>
-      <SectionCard title="Riwayat Setoran"><TahfidzHistoryTable records={records} /></SectionCard>
+      <PageHeader title="Hafalan Qur'an Saya" description="Progres dan riwayat bacaan, tahsin, dan hafalan yang dicatat ustadz/ustadzah." />
+      <QuranProgressView tilawah={tilawah} tahsin={tahsin} tahfidz={tahfidz} />
     </div>
   );
 }

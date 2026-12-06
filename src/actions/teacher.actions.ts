@@ -192,6 +192,9 @@ export async function deleteTeacherAction(teacherId: string): Promise<ActionResu
     { label: 'perizinan', table: 'teacher_leave_requests', column: 'teacher_id', value: teacher.id },
     { label: 'guru pengganti', table: 'teacher_leave_requests', column: 'substitute_teacher_id', value: teacher.id },
     { label: 'catatan tahfidz', table: 'tahfidz_records', column: 'teacher_id', value: teacher.profile_id },
+    { label: 'catatan tahsin', table: 'tahsin_records', column: 'teacher_id', value: teacher.profile_id },
+    { label: 'catatan bacaan', table: 'tilawah_records', column: 'teacher_id', value: teacher.profile_id },
+    { label: 'murid binaan tahsin', table: 'tahsin_students', column: 'teacher_id', value: teacher.id },
   ];
 
   const results = await Promise.all(

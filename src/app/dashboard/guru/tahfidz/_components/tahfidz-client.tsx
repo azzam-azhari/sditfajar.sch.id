@@ -18,9 +18,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   createTahfidzRecordAction, deleteTahfidzRecordAction, updateTahfidzRecordAction,
 } from '@/actions/tahfidz.actions';
-import { PREDICATE_LABELS, SURAHS, TAHFIDZ_PREDICATES, getSurah, type TahfidzPredicate } from '@/constants/quran';
+import { PREDICATE_LABELS, SURAHS, getSurah, type ScoreKey, type TahfidzPredicate } from '@/constants/quran';
 import { formatDate } from '@/lib/date';
 import { DatePicker } from "@/components/common/date-picker";
+import { ScoreCell } from '@/components/lms/tahfidz-views';
+import type { TahsinRecordView, TilawahRecordView } from '@/lib/data/tahfidz';
+import type { TimelineItem } from '@/components/lms/tahfidz-views';
+import { QuranTimeline } from '@/components/lms/quran-timeline';
+import { TilawahSetoran } from './tilawah-setoran';
+import { PredicateSegment } from './predicate-segment';
+import { BLANK_SCORES, ScoreInputs, scoresToForm, scoresToPayload, type ScoreForm } from './score-inputs';
+import { TahsinSetoran } from './tahsin-setoran';
+import { MuridBinaan, type BinaanRow, type CandidateOption } from './murid-binaan';
 
 export interface StudentOption {
   id: string;
@@ -37,11 +46,16 @@ export interface RecordItem {
   ayat_start: number;
   ayat_end: number;
   pages: number | null;
+  score_tajwid: number | null;
+  score_makhraj: number | null;
+  score_kelancaran: number | null;
   predicate: TahfidzPredicate;
   record_date: string;
   notes: string | null;
   profiles: { name: string } | null;
 }
+
+export type TahfidzTab = 'bacaan' | 'tahsin' | 'tahfidz' | 'riwayat' | 'binaan' | 'rekap';
 
 export interface RecapRow {
   studentId: string;
@@ -65,6 +79,7 @@ interface FormState {
   ayatStart: string;
   ayatEnd: string;
   pages: string;
+  scores: ScoreForm;
   predicate: TahfidzPredicate;
   date: string;
   notes: string;
@@ -75,19 +90,33 @@ export function TahfidzClient({
   students,
   selectedStudentId,
   records,
+  tahsinRecords,
+  tilawahRecords,
+  timeline,
   today,
   isCoordinator,
+  isTahsinTeacher,
   recap,
+  binaanRows,
+  candidates,
   initialTab,
 }: {
   currentUserId: string;
+  /** Murid yang boleh dinilai guru ini (diampu atau binaan tahsin). */
   students: StudentOption[];
-  selectedStudentId: string;
+  selectedStudentId: string | null;
   records: RecordItem[];
+  tahsinRecords: TahsinRecordView[];
+  tilawahRecords: TilawahRecordView[];
+  /** Riwayat gabungan bacaan, tahsin, dan hafalan murid terpilih. */
+  timeline: TimelineItem[];
   today: string;
   isCoordinator: boolean;
+  isTahsinTeacher: boolean;
   recap: RecapRow[];
-  initialTab: 'setoran' | 'rekap';
+  binaanRows: BinaanRow[];
+  candidates: CandidateOption[];
+  initialTab: TahfidzTab;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -95,12 +124,14 @@ export function TahfidzClient({
   const [isPending, startTransition] = React.useTransition();
   const [open, setOpen] = React.useState(false);
   const [toDelete, setToDelete] = React.useState<RecordItem | null>(null);
-  const blank: FormState = { id: null, surah: '78', ayatStart: '1', ayatEnd: '', pages: '', predicate: 'jayyid', date: today, notes: '' };
+  const blank: FormState = { id: null, surah: '78', ayatStart: '1', ayatEnd: '', pages: '', scores: BLANK_SCORES, predicate: 'jayyid', date: today, notes: '' };
   const [form, setForm] = React.useState<FormState>(blank);
   const update = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const updateScore = (k: ScoreKey, v: string) => setForm((f) => ({ ...f, scores: { ...f.scores, [k]: v } }));
+  const selected = students.find((s) => s.id === selectedStudentId) ?? null;
   const surahInfo = getSurah(Number(form.surah));
 
-  const goStudent = (id: string, tab = 'setoran') => {
+  const goStudent = (id: string, tab: TahfidzTab = 'tahfidz') => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('murid', id);
     params.set('tab', tab);
@@ -110,19 +141,21 @@ export function TahfidzClient({
   const openEdit = (r: RecordItem) => {
     setForm({
       id: r.id, surah: String(r.surah_number), ayatStart: String(r.ayat_start), ayatEnd: String(r.ayat_end),
-      pages: r.pages?.toString() ?? '', predicate: r.predicate, date: r.record_date, notes: r.notes ?? '',
+      pages: r.pages?.toString() ?? '', scores: scoresToForm(r), predicate: r.predicate, date: r.record_date, notes: r.notes ?? '',
     });
     setOpen(true);
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedStudentId) return;
     const payload = {
       student_id: selectedStudentId,
       surah_number: Number(form.surah),
       ayat_start: Number(form.ayatStart),
       ayat_end: Number(form.ayatEnd),
       pages: form.pages === '' ? null : Number(form.pages),
+      ...scoresToPayload(form.scores),
       predicate: form.predicate,
       record_date: form.date,
       notes: form.notes,
@@ -149,17 +182,22 @@ export function TahfidzClient({
     });
   };
 
+  const [tab, setTab] = React.useState<TahfidzTab>(initialTab);
+
+  const studentPicker = selected ? (
+    <Select value={selected.id} onValueChange={(v) => goStudent(v, tab === 'tahsin' ? 'tahsin' : 'tahfidz')}>
+      <SelectTrigger className="h-9 w-full sm:w-80 text-xs" aria-label="Pilih murid"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {students.map((s) => (
+          <SelectItem key={s.id} value={s.id} className="text-xs">{s.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  ) : null;
+
   const setoran = (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <Select value={selectedStudentId} onValueChange={(v) => goStudent(v)}>
-          <SelectTrigger className="h-9 w-full sm:w-80 text-xs" aria-label="Pilih murid"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {students.map((s) => (
-              <SelectItem key={s.id} value={s.id} className="text-xs">{s.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex justify-end">
         <Button size="sm" className="h-9 text-xs" onClick={() => { setForm(blank); setOpen(true); }}>
           <Plus className="size-3.5" /> Catat Setoran
         </Button>
@@ -168,16 +206,19 @@ export function TahfidzClient({
         data={records}
         keyExtractor={(r) => r.id}
         emptyText="Belum ada setoran hafalan."
+        mobileCards
         columns={[
           { header: 'Tanggal', isMono: true, cell: (r) => formatDate(r.record_date) },
-          { header: 'Surah', cell: (r) => `${r.surah_number}. ${getSurah(r.surah_number)?.name ?? '-'}` },
+          { header: 'Surah', cardSlot: 'title', cell: (r) => <span className="font-medium">{r.surah_number}. {getSurah(r.surah_number)?.name ?? '-'}</span> },
           { header: 'Ayat', isMono: true, cell: (r) => `${r.ayat_start}–${r.ayat_end}` },
           { header: 'Halaman', isMono: true, align: 'right', cell: (r) => r.pages ?? '-' },
-          { header: 'Predikat', cell: (r) => <StatusBadge status={PREDICATE_LABELS[r.predicate]} variant={PREDICATE_VARIANT[r.predicate]} size="sm" /> },
+          { header: 'Nilai', cell: (r) => <ScoreCell record={r} /> },
+          { header: 'Predikat', cardSlot: 'title', cell: (r) => <StatusBadge status={PREDICATE_LABELS[r.predicate]} variant={PREDICATE_VARIANT[r.predicate]} size="sm" /> },
           { header: 'Penyimak', cell: (r) => <span className="text-xs">{r.profiles?.name ?? '-'}</span> },
           {
             header: 'Aksi',
             align: 'right',
+            cardSlot: 'footer',
             cell: (r) =>
               r.teacher_id === currentUserId ? (
                 <div className="flex justify-end gap-1">
@@ -197,54 +238,99 @@ export function TahfidzClient({
     </div>
   );
 
+  const rekap = (
+    <ZebraDataTable<RecapRow>
+      data={recap}
+      keyExtractor={(r) => r.studentId}
+      emptyText="Belum ada data murid."
+      columns={[
+        { header: 'NIS', accessorKey: 'nis', isMono: true },
+        {
+          header: 'Nama',
+          cell: (r) => (
+            <button type="button" className="text-left hover:underline" onClick={() => goStudent(r.studentId)}>
+              {r.name}
+            </button>
+          ),
+        },
+        { header: 'Kelas', accessorKey: 'classroom' },
+        { header: 'Setoran', accessorKey: 'records', isMono: true, align: 'right' },
+        { header: 'Ayat', accessorKey: 'ayat', isMono: true, align: 'right' },
+        { header: 'Halaman', accessorKey: 'pages', isMono: true, align: 'right' },
+        { header: 'Juz Tertinggi', isMono: true, align: 'right', cell: (r) => r.highestJuz ?? '-' },
+        { header: 'Terakhir', cell: (r) => <span className="text-xs">{r.lastDate ? `${formatDate(r.lastDate)} · ${r.lastSurah}` : '-'}</span> },
+        {
+          header: 'Predikat',
+          cell: (r) => (r.lastPredicate ? <StatusBadge status={PREDICATE_LABELS[r.lastPredicate]} variant={PREDICATE_VARIANT[r.lastPredicate]} size="sm" /> : '-'),
+        },
+      ]}
+    />
+  );
+
+  const tabs: { value: TahfidzTab; label: string; content: React.ReactNode }[] = [
+    ...(selected
+      ? [
+          {
+            value: 'bacaan' as const,
+            label: 'Bacaan',
+            content: (
+              <TilawahSetoran
+                currentUserId={currentUserId}
+                studentId={selected.id}
+                studentLabel={selected.label}
+                records={tilawahRecords}
+                today={today}
+              />
+            ),
+          },
+          {
+            value: 'tahsin' as const,
+            label: 'Tahsin',
+            content: (
+              <TahsinSetoran
+                currentUserId={currentUserId}
+                studentId={selected.id}
+                studentLabel={selected.label}
+                records={tahsinRecords}
+                today={today}
+              />
+            ),
+          },
+          { value: 'tahfidz' as const, label: 'Hafalan', content: setoran },
+          { value: 'riwayat' as const, label: 'Riwayat', content: <QuranTimeline items={timeline} emptyText="Belum ada catatan untuk murid ini." /> },
+        ]
+      : []),
+    ...(isTahsinTeacher
+      ? [{ value: 'binaan' as const, label: 'Murid Binaan', content: <MuridBinaan rows={binaanRows} candidates={candidates} onOpenStudent={(id) => goStudent(id, 'bacaan')} /> }]
+      : []),
+    ...(isCoordinator ? [{ value: 'rekap' as const, label: 'Rekap Koordinator', content: rekap }] : []),
+  ];
+  const activeTab = tabs.some((t) => t.value === tab) ? tab : tabs[0]?.value;
+
   return (
     <>
-      {isCoordinator ? (
-        <Tabs defaultValue={initialTab} className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="setoran" className="text-xs">Setoran Murid</TabsTrigger>
-            <TabsTrigger value="rekap" className="text-xs">Rekap Koordinator</TabsTrigger>
-          </TabsList>
-          <TabsContent value="setoran">{setoran}</TabsContent>
-          <TabsContent value="rekap">
-            <ZebraDataTable<RecapRow>
-              data={recap}
-              keyExtractor={(r) => r.studentId}
-              emptyText="Belum ada data murid."
-              columns={[
-                { header: 'NIS', accessorKey: 'nis', isMono: true },
-                {
-                  header: 'Nama',
-                  cell: (r) => (
-                    <button type="button" className="text-left hover:underline" onClick={() => goStudent(r.studentId)}>
-                      {r.name}
-                    </button>
-                  ),
-                },
-                { header: 'Kelas', accessorKey: 'classroom' },
-                { header: 'Setoran', accessorKey: 'records', isMono: true, align: 'right' },
-                { header: 'Ayat', accessorKey: 'ayat', isMono: true, align: 'right' },
-                { header: 'Halaman', accessorKey: 'pages', isMono: true, align: 'right' },
-                { header: 'Juz Tertinggi', isMono: true, align: 'right', cell: (r) => r.highestJuz ?? '-' },
-                { header: 'Terakhir', cell: (r) => <span className="text-xs">{r.lastDate ? `${formatDate(r.lastDate)} · ${r.lastSurah}` : '-'}</span> },
-                {
-                  header: 'Predikat',
-                  cell: (r) => (r.lastPredicate ? <StatusBadge status={PREDICATE_LABELS[r.lastPredicate]} variant={PREDICATE_VARIANT[r.lastPredicate]} size="sm" /> : '-'),
-                },
-              ]}
-            />
-          </TabsContent>
-        </Tabs>
-      ) : (
-        setoran
-      )}
+      <Tabs value={activeTab} onValueChange={(v) => setTab(v as TahfidzTab)} className="space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="-mx-1 overflow-x-auto px-1 pb-1">
+            <TabsList className="w-max">
+              {tabs.map((t) => (
+                <TabsTrigger key={t.value} value={t.value} className="text-xs">{t.label}</TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          {(activeTab === 'bacaan' || activeTab === 'tahsin' || activeTab === 'tahfidz' || activeTab === 'riwayat') && studentPicker}
+        </div>
+        {tabs.map((t) => (
+          <TabsContent key={t.value} value={t.value}>{t.content}</TabsContent>
+        ))}
+      </Tabs>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
           <form onSubmit={submit} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-sm">{form.id ? 'Ubah Setoran' : 'Catat Setoran Hafalan'}</DialogTitle>
-              <DialogDescription className="text-xs">{students.find((s) => s.id === selectedStudentId)?.label}</DialogDescription>
+              <DialogDescription className="text-xs">{selected?.label}</DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
               <Label className="text-xs">Surah</Label>
@@ -273,23 +359,12 @@ export function TahfidzClient({
                 <Input id="tf-pages" type="number" min={0} step="0.5" value={form.pages} onChange={(e) => update('pages', e.target.value)} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Predikat kelancaran</Label>
-                <Select value={form.predicate} onValueChange={(v) => update('predicate', v as TahfidzPredicate)}>
-                  <SelectTrigger className="h-9 w-full text-xs" aria-label="Predikat"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {TAHFIDZ_PREDICATES.map((p) => (
-                      <SelectItem key={p} value={p} className="text-xs">{PREDICATE_LABELS[p]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="tf-date" className="text-xs">Tanggal setoran</Label>
-                <DatePicker id="tf-date" max={today} value={form.date} onChange={(v) => update('date', v)} required />
-              </div>
-            </div>
+            <ScoreInputs idPrefix="tf" value={form.scores} onChange={updateScore} />
+            <PredicateSegment value={form.predicate} onChange={(v) => update('predicate', v)} />
+            <div className="space-y-1.5">
+              <Label htmlFor="tf-date" className="text-xs">Tanggal setoran</Label>
+              <DatePicker id="tf-date" max={today} value={form.date} onChange={(v) => update('date', v)} required />
+          </div>
             <div className="space-y-1.5">
               <Label htmlFor="tf-notes" className="text-xs">Catatan (opsional)</Label>
               <Textarea id="tf-notes" rows={3} value={form.notes} onChange={(e) => update('notes', e.target.value)} maxLength={1000} />

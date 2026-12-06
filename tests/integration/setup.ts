@@ -57,7 +57,7 @@ export async function signIn(key: AccountKey): Promise<SupabaseClient> {
  */
 export interface TempUser { id: string; client: SupabaseClient }
 
-export async function createTempUser(role: 'murid' | 'wali_murid'): Promise<TempUser> {
+export async function createTempUser(role: 'murid' | 'wali_murid' | 'guru'): Promise<TempUser> {
   const tag = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const email = `qa-attacker-${role}-${tag}@test.sdit-fajar.invalid`;
   const password = `Qa!${tag}xY`;
@@ -70,7 +70,9 @@ export async function createTempUser(role: 'murid' | 'wali_murid'): Promise<Temp
   if (pErr) throw new Error(`Gagal membuat profil uji: ${pErr.message}`);
   const domain = role === 'murid'
     ? await service.from('students').insert({ profile_id: id, nis: `QAX${tag}` })
-    : await service.from('parents').insert({ profile_id: id });
+    : role === 'guru'
+      ? await service.from('teachers').insert({ profile_id: id, nuptk: tag.padEnd(16, '0').slice(0, 16) })
+      : await service.from('parents').insert({ profile_id: id });
   if (domain.error) throw new Error(`Gagal membuat data domain uji: ${domain.error.message}`);
   const client = createClient(url, anonKey, noSession);
   const signedIn = await client.auth.signInWithPassword({ email, password });
@@ -82,6 +84,7 @@ export async function removeTempUsers(users: TempUser[]): Promise<void> {
   for (const u of users) {
     await service.from('students').delete().eq('profile_id', u.id);
     await service.from('parents').delete().eq('profile_id', u.id);
+    await service.from('teachers').delete().eq('profile_id', u.id);
     await service.from('profiles').delete().eq('id', u.id);
     await service.auth.admin.deleteUser(u.id);
   }

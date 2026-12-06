@@ -130,6 +130,22 @@ export function getSurah(number: number): Surah | undefined {
   return SURAHS[number - 1];
 }
 
+/** Jumlah ayat dalam rentang bacaan lintas surah (inklusif); 0 bila rentang tidak valid. */
+export function countAyatInRange(surahStart: number, ayatStart: number, surahEnd: number, ayatEnd: number): number {
+  if (surahEnd < surahStart || (surahEnd === surahStart && ayatEnd < ayatStart)) return 0;
+  if (surahStart === surahEnd) return ayatEnd - ayatStart + 1;
+  let total = (getSurah(surahStart)?.ayat ?? 0) - ayatStart + 1;
+  for (let n = surahStart + 1; n < surahEnd; n++) total += getSurah(n)?.ayat ?? 0;
+  return total + ayatEnd;
+}
+
+/** Titik mulai bacaan berikutnya: ayat sesudah batas terakhir, pindah surah bila surah selesai. */
+export function nextReadingStart(surah: number, ayat: number): { surah: number; ayat: number } {
+  const s = getSurah(surah);
+  if (s && ayat < s.ayat) return { surah, ayat: ayat + 1 };
+  return surah < 114 ? { surah: surah + 1, ayat: 1 } : { surah: 1, ayat: 1 };
+}
+
 export const TAHFIDZ_PREDICATES = ['mumtaz', 'jayyid_jiddan', 'jayyid', 'maqbul'] as const;
 export type TahfidzPredicate = (typeof TAHFIDZ_PREDICATES)[number];
 
@@ -139,3 +155,25 @@ export const PREDICATE_LABELS: Record<TahfidzPredicate, string> = {
   jayyid: 'Jayyid',
   maqbul: 'Maqbul',
 };
+
+/** Tingkat tahsin: buku jilid 1–6, lalu Al-Qur'an (tahsin_records.level). */
+export const TAHSIN_LEVELS = ['jilid_1', 'jilid_2', 'jilid_3', 'jilid_4', 'jilid_5', 'jilid_6', 'alquran'] as const;
+export type TahsinLevel = (typeof TAHSIN_LEVELS)[number];
+
+export const TAHSIN_LEVEL_LABELS: Record<TahsinLevel, string> = {
+  jilid_1: 'Jilid 1',
+  jilid_2: 'Jilid 2',
+  jilid_3: 'Jilid 3',
+  jilid_4: 'Jilid 4',
+  jilid_5: 'Jilid 5',
+  jilid_6: 'Jilid 6',
+  alquran: "Al-Qur'an",
+};
+
+/** Aspek nilai setoran tahsin & tahfidz (0–100). */
+export const SCORE_ASPECTS = [
+  { key: 'score_tajwid', label: 'Tajwid' },
+  { key: 'score_makhraj', label: 'Makhraj' },
+  { key: 'score_kelancaran', label: 'Kelancaran' },
+] as const;
+export type ScoreKey = (typeof SCORE_ASPECTS)[number]['key'];
