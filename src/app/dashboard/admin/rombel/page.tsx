@@ -1,6 +1,5 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
 import { RombelClient, ClassroomItem } from './_components/rombel-client';
 
 export const instant = false;
@@ -13,7 +12,6 @@ export default async function AdminRombelPage() {
     { data: classrooms },
     { data: classes },
     { data: academicYears },
-    { data: teachers },
   ] = await Promise.all([
     supabase
       .from('classrooms')
@@ -46,35 +44,7 @@ export default async function AdminRombelPage() {
 
     supabase.from('classes').select('id, name, grade_level').order('grade_level'),
     supabase.from('academic_years').select('id, name').order('name', { ascending: false }),
-    // Hanya guru (role guru) dengan jabatan aktif Wali Kelas
-    supabase
-      .from('teachers')
-      .select(`
-        id,
-        nuptk,
-        profiles!inner (
-          name,
-          role
-        ),
-        teacher_positions!inner (
-          is_active,
-          positions!inner (
-            code,
-            is_active
-          )
-        )
-      `)
-      .eq('is_active', true)
-      .eq('profiles.role', 'guru')
-      .eq('teacher_positions.is_active', true)
-      .eq('teacher_positions.positions.code', HOMEROOM_POSITION_CODE)
-      .eq('teacher_positions.positions.is_active', true),
   ]);
-
-  const homeroomTeachers = (teachers ?? []).map((t) => {
-    const profile = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
-    return { id: t.id, nuptk: t.nuptk, profiles: profile ? { name: profile.name } : undefined };
-  });
 
   return (
     <div className="space-y-6">
@@ -91,7 +61,6 @@ export default async function AdminRombelPage() {
         initialClassrooms={(classrooms as unknown as ClassroomItem[]) || []}
         classes={classes || []}
         academicYears={academicYears || []}
-        teachers={homeroomTeachers}
       />
     </div>
   );

@@ -22,6 +22,33 @@ async function getHomeroomPositionId(): Promise<string | ActionError> {
   return data.id;
 }
 
+/**
+ * Error bila guru sudah menjadi wali rombel lain pada tahun ajaran yang sama
+ * (aturan 1 rombel per tahun ajaran; juga dijaga index uq_classrooms_homeroom_per_year).
+ */
+export async function findHomeroomConflict(
+  teacherId: string,
+  academicYearId: string,
+  exceptClassroomId: string
+): Promise<ActionError | null> {
+  const { data, error } = await createAdminClient()
+    .from('classrooms')
+    .select('name, academic_years ( name )')
+    .eq('homeroom_teacher_id', teacherId)
+    .eq('academic_year_id', academicYearId)
+    .neq('id', exceptClassroomId)
+    .limit(1)
+    .maybeSingle();
+  if (error) return dbError(error, 'Gagal memeriksa rombel wali kelas.');
+  if (!data) return null;
+  const year = Array.isArray(data.academic_years) ? data.academic_years[0] : data.academic_years;
+  return {
+    success: false,
+    error: `Guru ini sudah menjadi wali kelas ${data.name}${year?.name ? ` (${year.name})` : ''}. Satu guru hanya boleh menjadi wali 1 rombel per tahun ajaran; nonaktifkan dulu jabatan Wali Kelas rombel tersebut.`,
+    code: 'VALIDATION_ERROR',
+  };
+}
+
 /** Tetapkan (atau kosongkan) wali kelas rombel, lalu samakan jabatan wali_kelas para guru. */
 export async function setClassroomHomeroom(
   classroomId: string,
@@ -38,6 +65,12 @@ export async function setClassroomHomeroom(
     .maybeSingle();
   if (classroomError) return dbError(classroomError, 'Gagal memuat rombel.');
   if (!classroom) return { success: false, error: 'Rombel tidak ditemukan.', code: 'NOT_FOUND' };
+
+  // Satu guru maksimal wali 1 rombel per tahun ajaran.
+  if (teacherId) {
+    const conflict = await findHomeroomConflict(teacherId, classroom.academic_year_id, classroomId);
+    if (conflict) return conflict;
+  }
 
   const { error: updateError } = await admin
     .from('classrooms')

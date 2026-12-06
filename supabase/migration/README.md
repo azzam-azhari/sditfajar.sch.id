@@ -34,6 +34,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 15 | `015_teacher_attendance_flexible.sql` | Trigger presensi guru: batas check-out 14.30 dihapus (semua hari); Sabtu/Ahad check-in tanpa batas jam & selalu tepat/hadir; keterangan opsional dari guru digabung dengan keterangan kegiatan akhir pekan. **Wajib dijalankan sebelum deploy kode presensi terbaru** |
 | 16 | `016_teacher_leave_overlap_guard.sql` | Perizinan guru: trigger menolak pengajuan baru yang tanggalnya beririsan dengan pengajuan `pending`/`approved` milik guru yang sama (dikunci per guru), constraint `chk_leave_max_range` (maks. 90 hari, `NOT VALID` untuk data lama). **Jalankan setelah 014** |
 | 17 | `017_homeroom_sync_backfill.sql` | Sinkron data wali kelas lama: tiap rombel ber-wali kelas mendapat jabatan `wali_kelas` aktif untuk rombel itu, jabatan wali kelas ber-rombel yang tidak cocok dinonaktifkan. Tanpa perubahan skema, aman dijalankan ulang. **Jalankan setelah deploy kode sinkron wali kelas** |
+| 18 | `018_homeroom_one_per_year.sql` | Index unik `uq_classrooms_homeroom_per_year`: satu guru maksimal wali 1 rombel per tahun ajaran. Berhenti dengan daftar bentrok bila data lama melanggar (tanpa mengubah data). **Jalankan setelah 017** |
 
 ### Seed demo (opsional — jangan di produksi)
 

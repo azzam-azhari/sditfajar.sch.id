@@ -65,14 +65,12 @@ interface RombelClientProps {
   initialClassrooms: ClassroomItem[];
   classes: { id: string; name: string; grade_level: number }[];
   academicYears: { id: string; name: string }[];
-  teachers: { id: string; nuptk: string; profiles?: { name: string } }[];
 }
 
 export function RombelClient({
   initialClassrooms,
   classes,
   academicYears,
-  teachers,
 }: RombelClientProps) {
   const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
@@ -91,14 +89,12 @@ export function RombelClient({
   const [name, setName] = React.useState('');
   const [classId, setClassId] = React.useState(classes[0]?.id || '');
   const [yearId, setYearId] = React.useState(academicYears[0]?.id || '');
-  const [homeroomTeacherId, setHomeroomTeacherId] = React.useState('none');
 
   const openCreate = () => {
     setEditing(null);
     setName('');
     setClassId(classes[0]?.id || '');
     setYearId(academicYears[0]?.id || '');
-    setHomeroomTeacherId('none');
     setIsFormOpen(true);
   };
 
@@ -107,7 +103,6 @@ export function RombelClient({
     setName(item.name);
     setClassId(item.class_id);
     setYearId(item.academic_year_id);
-    setHomeroomTeacherId(item.homeroom_teacher_id ?? 'none');
     setIsFormOpen(true);
   };
 
@@ -117,7 +112,6 @@ export function RombelClient({
       name,
       class_id: classId,
       academic_year_id: yearId,
-      homeroom_teacher_id: homeroomTeacherId === 'none' ? null : homeroomTeacherId,
     };
     startTransition(async () => {
       const res = editing
@@ -363,31 +357,19 @@ export function RombelClient({
 
             <div className="space-y-1">
               <Label className="text-xs">Wali Kelas (Guru Pembina)</Label>
-              <Select value={homeroomTeacherId} onValueChange={setHomeroomTeacherId}>
-                <SelectTrigger className="text-xs h-8">
-                  <SelectValue placeholder="-- Pilih Guru Wali Kelas --" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">-- Belum Ditetapkan --</SelectItem>
-                  {teachers.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.profiles?.name || `Guru (${t.nuptk})`}
-                    </SelectItem>
-                  ))}
-                  {/* Wali kelas lama yang jabatannya sudah dicabut tetap tampil agar nilainya tidak hilang */}
-                  {editing?.homeroom_teacher_id &&
-                    !teachers.some((t) => t.id === editing.homeroom_teacher_id) && (
-                      <SelectItem value={editing.homeroom_teacher_id}>
-                        {(editing.teachers?.profiles?.name || 'Guru') + ' (bukan wali kelas)'}
-                      </SelectItem>
-                    )}
-                </SelectContent>
-              </Select>
-              {teachers.length === 0 && (
-                <p className="text-[11px] text-muted-foreground">
-                  Belum ada guru berjabatan Wali Kelas. Tetapkan di Data Tenaga Pendidik → Edit Data → Jabatan.
-                </p>
-              )}
+              <div className="flex min-h-8 items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-1.5">
+                {editing?.teachers?.profiles?.name ? (
+                  <span className="text-xs font-medium text-foreground">{editing.teachers.profiles.name}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground italic">Belum ditetapkan</span>
+                )}
+                {editing?.teachers?.nuptk && (
+                  <span className="text-[10px] text-muted-foreground font-mono">NUPTK: {editing.teachers.nuptk}</span>
+                )}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Wali kelas diatur di Data Tenaga Pendidik → Edit Data → Jabatan (Wali Kelas).
+              </p>
             </div>
 
             <DialogFooter className="pt-2">

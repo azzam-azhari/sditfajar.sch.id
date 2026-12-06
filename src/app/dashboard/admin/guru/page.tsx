@@ -33,7 +33,7 @@ export default async function AdminGuruPage() {
     supabase.from('positions').select('id, code, name').eq('is_active', true).order('name'),
     supabase
       .from('classrooms')
-      .select('id, name, homeroom_teacher_id, academic_years ( name ), teachers ( profiles ( name ) )')
+      .select('id, name, academic_year_id, homeroom_teacher_id, academic_years ( name ), teachers ( profiles ( name ) )')
       .eq('is_active', true)
       .order('name'),
     supabase.from('academic_years').select('id, name, is_active').order('start_date', { ascending: false }),

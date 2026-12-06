@@ -2,10 +2,9 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/supabase/auth-helpers';
-import { ActionError, ActionResult } from '@/types/action.types';
+import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
-import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
-import { setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
+import { findHomeroomConflict, setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
 import {
   academicYearSchema,
   semesterSchema,
@@ -218,32 +217,8 @@ export async function updateSchoolPeriodSettingsAction(
 /**
  * 2. CRUD ROMBEL & TINGKAT KELAS
  */
-const NOT_HOMEROOM_ERROR: ActionError = {
-  success: false,
-  error: 'Guru yang dipilih bukan Wali Kelas.',
-  fieldErrors: { homeroom_teacher_id: ['Pilih guru yang berjabatan Wali Kelas.'] },
-  code: 'VALIDATION_ERROR',
-};
-
-/** Guru aktif ber-role guru dengan jabatan Wali Kelas yang aktif. */
-async function isHomeroomEligible(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  teacherId: string
-): Promise<boolean> {
-  const { count, error } = await supabase
-    .from('teachers')
-    .select('id, profiles!inner(role), teacher_positions!inner(is_active, positions!inner(code, is_active))', {
-      count: 'exact',
-      head: true,
-    })
-    .eq('id', teacherId)
-    .eq('is_active', true)
-    .eq('profiles.role', 'guru')
-    .eq('teacher_positions.is_active', true)
-    .eq('teacher_positions.positions.code', HOMEROOM_POSITION_CODE)
-    .eq('teacher_positions.positions.is_active', true);
-  return !error && (count ?? 0) > 0;
-}
+// Wali kelas rombel tidak diatur di sini: ditetapkan lewat jabatan Wali Kelas guru
+// (Data Tenaga Pendidik → Edit Data → Jabatan) dan disinkronkan oleh lib/actions/homeroom-sync.
 
 export async function createClassroomAction(
   input: ClassroomInput
@@ -260,16 +235,12 @@ export async function createClassroomAction(
   }
 
   const supabase = await createClient();
-  if (parsed.data.homeroom_teacher_id && !(await isHomeroomEligible(supabase, parsed.data.homeroom_teacher_id))) {
-    return NOT_HOMEROOM_ERROR;
-  }
   const { data, error } = await supabase
     .from('classrooms')
     .insert({
       class_id: parsed.data.class_id,
       academic_year_id: parsed.data.academic_year_id,
       name: parsed.data.name,
-      homeroom_teacher_id: parsed.data.homeroom_teacher_id || null,
       is_active: parsed.data.is_active,
     })
     .select('id')
@@ -277,12 +248,6 @@ export async function createClassroomAction(
 
   if (error || !data) {
     return { success: false, error: error?.message || 'Gagal membuat rombel.', code: 'SERVER_ERROR' };
-  }
-
-  // Samakan jabatan Wali Kelas guru dengan rombel baru ini.
-  if (parsed.data.homeroom_teacher_id) {
-    const syncError = await setClassroomHomeroom(data.id, parsed.data.homeroom_teacher_id);
-    if (syncError) return syncError;
   }
 
   await supabase.from('audit_logs').insert({
@@ -315,19 +280,16 @@ export async function updateClassroomAction(
   const data = parsed.data;
   const supabase = await createClient();
 
-  // Validasi hanya bila wali kelas diganti, agar rombel lama tetap bisa diedit
-  if (data.homeroom_teacher_id) {
-    const { data: current } = await supabase
-      .from('classrooms')
-      .select('homeroom_teacher_id')
-      .eq('id', id)
-      .maybeSingle();
-    if (
-      current?.homeroom_teacher_id !== data.homeroom_teacher_id &&
-      !(await isHomeroomEligible(supabase, data.homeroom_teacher_id))
-    ) {
-      return NOT_HOMEROOM_ERROR;
-    }
+  // Tahun ajaran rombel berubah: wali kelasnya tidak boleh jadi wali 2 rombel di tahun baru.
+  const { data: current } = await supabase
+    .from('classrooms')
+    .select('academic_year_id, homeroom_teacher_id')
+    .eq('id', id)
+    .maybeSingle();
+  const yearChanged = Boolean(data.academic_year_id && current && data.academic_year_id !== current.academic_year_id);
+  if (yearChanged && current?.homeroom_teacher_id) {
+    const conflict = await findHomeroomConflict(current.homeroom_teacher_id, data.academic_year_id as string, id);
+    if (conflict) return conflict;
   }
 
   const { error } = await supabase
@@ -344,9 +306,9 @@ export async function updateClassroomAction(
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
   }
 
-  // Wali kelas disimpan lewat sinkron agar jabatan Wali Kelas guru ikut menyesuaikan.
-  if (input.homeroom_teacher_id !== undefined) {
-    const syncError = await setClassroomHomeroom(id, data.homeroom_teacher_id || null);
+  // Samakan tahun ajaran jabatan Wali Kelas dengan tahun ajaran rombel yang baru.
+  if (yearChanged && current?.homeroom_teacher_id) {
+    const syncError = await setClassroomHomeroom(id, current.homeroom_teacher_id);
     if (syncError) return syncError;
   }
 

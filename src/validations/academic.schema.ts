@@ -32,7 +32,6 @@ export const classroomSchema = z.object({
   class_id: z.guid('Tingkat kelas wajib dipilih'),
   academic_year_id: z.guid('Tahun ajaran wajib dipilih'),
   name: z.string().min(2, 'Nama rombel minimal 2 karakter (misal: 1-A Abu Bakar)'),
-  homeroom_teacher_id: z.guid('ID Wali Kelas tidak valid').optional().nullable(),
   is_active: z.boolean().default(true),
 });
 

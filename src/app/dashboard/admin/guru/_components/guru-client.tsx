@@ -84,6 +84,7 @@ export interface PositionOption {
 export interface ClassroomOption {
   id: string;
   name: string;
+  academic_year_id: string;
   homeroom_teacher_id: string | null;
   academic_years: { name: string } | null;
   teachers: { profiles: { name: string } | null } | null;
@@ -747,6 +748,9 @@ function TeacherPositionsEditor({
   const selectedPosition = positions.find((p) => p.id === positionId);
   const isHomeroom = selectedPosition?.code === HOMEROOM_POSITION_CODE;
   const canAssign = Boolean(positionId) && (!isHomeroom || Boolean(classroomId));
+  const myHomeroomByYear = new Map(
+    classrooms.filter((c) => c.homeroom_teacher_id === teacher.id).map((c) => [c.academic_year_id, c.name])
+  );
 
   const selectPosition = (value: string) => {
     setPositionId(value);
@@ -859,15 +863,20 @@ function TeacherPositionsEditor({
                   {classrooms.map((c) => {
                     const currentName = c.teachers?.profiles?.name;
                     const isMine = c.homeroom_teacher_id === teacher.id;
+                    // Maksimal 1 rombel per tahun ajaran untuk satu wali kelas.
+                    const heldThisYear = myHomeroomByYear.get(c.academic_year_id);
+                    const blocked = !isMine && Boolean(heldThisYear);
                     return (
-                      <SelectItem key={c.id} value={c.id} disabled={isMine}>
+                      <SelectItem key={c.id} value={c.id} disabled={isMine || blocked}>
                         {c.name}
                         {c.academic_years?.name ? ` · ${c.academic_years.name}` : ''}
                         {isMine
                           ? ' (wali kelas ini)'
-                          : c.homeroom_teacher_id
-                            ? ` — wali: ${currentName ?? 'guru lain'}`
-                            : ' — belum ada wali'}
+                          : blocked
+                            ? ` (sudah wali ${heldThisYear} tahun ini)`
+                            : c.homeroom_teacher_id
+                              ? ` — wali: ${currentName ?? 'guru lain'}`
+                              : ' — belum ada wali'}
                       </SelectItem>
                     );
                   })}
@@ -898,7 +907,7 @@ function TeacherPositionsEditor({
           <p className="text-[11px] text-muted-foreground">
             {classrooms.length === 0
               ? 'Belum ada rombel aktif. Buat rombel di halaman Rombongan Belajar.'
-              : 'Tahun ajaran mengikuti rombel. Bila rombel sudah punya wali kelas, wali lama akan digantikan.'}
+              : 'Satu guru hanya boleh menjadi wali 1 rombel per tahun ajaran. Tahun ajaran mengikuti rombel; bila rombel sudah punya wali kelas, wali lama digantikan.'}
           </p>
         )}
 
