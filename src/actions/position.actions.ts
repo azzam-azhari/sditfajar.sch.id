@@ -5,7 +5,8 @@ import { getPermissionsForProfile, requireUser } from '@/lib/supabase/auth-helpe
 import { createClient } from '@/lib/supabase/server';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
 import type { ActionError, ActionResult } from '@/types/action.types';
-import type { Permission } from '@/constants/permissions';
+import { HOMEROOM_POSITION_CODE, type Permission } from '@/constants/permissions';
+import { releaseClassroomHomeroom, setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
 import {
   assignTeacherPositionSchema,
   createPositionSchema,
@@ -21,7 +22,7 @@ import {
  * RLS (has_permission('jabatan.kelola')) menegakkan aturan yang sama di database.
  */
 
-const PAGE_PATHS = ['/dashboard/admin/guru', '/dashboard/admin/jabatan'];
+const PAGE_PATHS = ['/dashboard/admin/guru', '/dashboard/admin/jabatan', '/dashboard/admin/rombel'];
 
 async function requirePositionManager(): Promise<{ ok: true } | ActionError> {
   const { profile } = await requireUser();
@@ -176,22 +177,65 @@ export async function assignTeacherPositionAction(
   if ('success' in guard) return guard;
   const parsed = assignTeacherPositionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
+  const supabase = await createClient();
+  const { data: position, error: positionError } = await supabase
+    .from('positions')
+    .select('code, is_active')
+    .eq('id', parsed.data.position_id)
+    .maybeSingle();
+  if (positionError) return dbError(positionError, 'Gagal memuat jabatan.');
+  if (!position?.is_active) return { success: false, error: 'Jabatan tidak ditemukan atau nonaktif.', code: 'NOT_FOUND' };
+
+  // Wali Kelas selalu terikat rombel dan disinkronkan dengan wali kelas di halaman Rombel.
+  if (position.code === HOMEROOM_POSITION_CODE) {
+    const classroomId = parsed.data.classroom_id;
+    if (!classroomId) {
+      return {
+        success: false,
+        error: 'Pilih rombel untuk jabatan Wali Kelas.',
+        fieldErrors: { classroom_id: ['Pilih rombel untuk jabatan Wali Kelas.'] },
+        code: 'VALIDATION_ERROR',
+      };
+    }
+    const { data: classroom, error: classroomError } = await supabase
+      .from('classrooms')
+      .select('name, homeroom_teacher_id')
+      .eq('id', classroomId)
+      .maybeSingle();
+    if (classroomError) return dbError(classroomError, 'Gagal memuat rombel.');
+    if (!classroom) return { success: false, error: 'Rombel tidak ditemukan.', code: 'NOT_FOUND' };
+    if (classroom.homeroom_teacher_id === parsed.data.teacher_id) {
+      return { success: false, error: `Guru ini sudah menjadi wali kelas ${classroom.name}.`, code: 'DUPLICATE_ENTRY' };
+    }
+
+    const syncError = await setClassroomHomeroom(classroomId, parsed.data.teacher_id);
+    if (syncError) return syncError;
+    await writeAudit('assign_homeroom_teacher', 'classrooms', classroomId, {
+      teacher_id: parsed.data.teacher_id,
+      previous_teacher_id: classroom.homeroom_teacher_id,
+    });
+    revalidatePositions();
+    return {
+      success: true,
+      data: { id: classroomId },
+      message: `Ditetapkan sebagai wali kelas ${classroom.name}.`,
+    };
+  }
+
+  // Jabatan selain Wali Kelas tidak terikat rombel.
   const values = {
     teacher_id: parsed.data.teacher_id,
     position_id: parsed.data.position_id,
-    classroom_id: parsed.data.classroom_id ?? null,
+    classroom_id: null,
     academic_year_id: parsed.data.academic_year_id ?? null,
   };
 
-  const supabase = await createClient();
   let existingQuery = supabase
     .from('teacher_positions')
     .select('id, is_active')
     .eq('teacher_id', values.teacher_id)
     .eq('position_id', values.position_id);
-  existingQuery = values.classroom_id
-    ? existingQuery.eq('classroom_id', values.classroom_id)
-    : existingQuery.is('classroom_id', null);
+  existingQuery = existingQuery.is('classroom_id', null);
   existingQuery = values.academic_year_id
     ? existingQuery.eq('academic_year_id', values.academic_year_id)
     : existingQuery.is('academic_year_id', null);
@@ -237,9 +281,19 @@ export async function toggleTeacherPositionAction(
     .from('teacher_positions')
     .update({ is_active: isActive })
     .eq('id', assignmentId)
-    .select('id');
+    .select('teacher_id, classroom_id, positions ( code )');
   if (error) return dbError(error, 'Gagal mengubah status jabatan guru.');
   if (!data?.length) return { success: false, error: 'Penugasan jabatan tidak ditemukan.', code: 'NOT_FOUND' };
+
+  // Wali kelas ber-rombel: samakan wali kelas di halaman Rombel.
+  const row = data[0];
+  const rowPosition = Array.isArray(row.positions) ? row.positions[0] : row.positions;
+  if (rowPosition?.code === HOMEROOM_POSITION_CODE && row.classroom_id) {
+    const syncError = isActive
+      ? await setClassroomHomeroom(row.classroom_id, row.teacher_id)
+      : await releaseClassroomHomeroom(row.classroom_id, row.teacher_id);
+    if (syncError) return syncError;
+  }
 
   await writeAudit(isActive ? 'activate_teacher_position' : 'deactivate_teacher_position', 'teacher_positions', assignmentId, {});
   revalidatePositions();

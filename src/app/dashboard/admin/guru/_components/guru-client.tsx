@@ -40,6 +40,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { assignTeacherPositionAction, toggleTeacherPositionAction } from '@/actions/position.actions';
 import {
   createTeacherAction,
@@ -75,13 +77,22 @@ export interface TeacherItem {
 
 export interface PositionOption {
   id: string;
+  code: string;
   name: string;
+}
+
+export interface ClassroomOption {
+  id: string;
+  name: string;
+  homeroom_teacher_id: string | null;
+  academic_years: { name: string } | null;
+  teachers: { profiles: { name: string } | null } | null;
 }
 
 interface Props {
   teachers: TeacherItem[];
   positions: PositionOption[];
-  classrooms: { id: string; name: string }[];
+  classrooms: ClassroomOption[];
   academicYears: { id: string; name: string; is_active: boolean }[];
   /** Admin & super admin: boleh tambah, edit akun, reset password, dan hapus guru. */
   canManageAccounts: boolean;
@@ -379,96 +390,123 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
 
       {/* Dialog edit data guru */}
       <Dialog open={editForm !== null} onOpenChange={(open) => !open && setEditForm(null)}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold">Edit Data Guru</DialogTitle>
-            <DialogDescription className="text-xs">Perbarui akun, biodata, status, dan jabatan guru.</DialogDescription>
-          </DialogHeader>
-          {editForm && editingTeacher && (
-            <>
-              <form id="edit-teacher-form" onSubmit={submitEdit} className="space-y-3.5 py-1">
-                <div className="flex items-center gap-3">
-                  <Avatar className="size-16">
-                    {editingTeacher.profiles?.avatar_url && (
-                      <AvatarImage src={editingTeacher.profiles.avatar_url} alt={`Foto ${editForm.name}`} />
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
+          <DialogHeader className="border-b border-border px-5 py-4">
+            <DialogTitle className="sr-only">Edit Data Guru</DialogTitle>
+            <DialogDescription className="sr-only">Perbarui data diri, akun, dan jabatan guru.</DialogDescription>
+            {editForm && editingTeacher && (
+              <div className="flex items-center gap-3 pr-6">
+                <Avatar className="size-14">
+                  {editingTeacher.profiles?.avatar_url && (
+                    <AvatarImage src={editingTeacher.profiles.avatar_url} alt={`Foto ${editForm.name}`} />
+                  )}
+                  <AvatarFallback className="text-base">{initials(editForm.name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 text-left">
+                  <p className="text-base font-semibold text-foreground truncate">{editForm.name || 'Tanpa Nama'}</p>
+                  <p className="text-xs text-muted-foreground font-mono truncate">{editForm.email || '-'}</p>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'mt-1 text-[10px]',
+                      editingTeacher.is_active
+                        ? 'border-emerald-500/40 text-emerald-600'
+                        : 'border-border text-muted-foreground'
                     )}
-                    <AvatarFallback className="text-lg">{initials(editForm.name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">{editForm.name || 'Tanpa Nama'}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {editingTeacher.profiles?.avatar_url ? 'Foto profil guru' : 'Guru belum mengunggah foto profil'}
-                    </p>
-                  </div>
+                  >
+                    {editingTeacher.is_active ? 'Aktif Mengajar' : 'Cuti / Nonaktif'}
+                  </Badge>
                 </div>
+              </div>
+            )}
+          </DialogHeader>
 
-                <div className="grid gap-3.5 sm:grid-cols-2">
-                  <div className="space-y-1 sm:col-span-2">
-                    <Label htmlFor="teacher-name" className="text-xs">Nama Lengkap & Gelar</Label>
-                    <Input
-                      id="teacher-name"
-                      required
-                      className="h-8 text-xs"
-                      value={editForm.name}
-                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="teacher-email" className="text-xs">Email (untuk login)</Label>
-                    <Input
-                      id="teacher-email"
-                      type="email"
-                      required
-                      className="h-8 text-xs"
-                      value={editForm.email}
-                      onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="teacher-phone" className="text-xs">No. WhatsApp / HP</Label>
-                    <Input
-                      id="teacher-phone"
-                      className="h-8 text-xs font-mono"
-                      placeholder="0812xxxxxxxx"
-                      value={editForm.phone}
-                      onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="teacher-nuptk" className="text-xs">NUPTK (16 digit)</Label>
-                    <Input
-                      id="teacher-nuptk"
-                      required
-                      inputMode="numeric"
-                      pattern="\d{16}"
-                      maxLength={16}
-                      title="NUPTK terdiri dari 16 digit angka"
-                      className="h-8 text-xs font-mono"
-                      value={editForm.nuptk}
-                      onChange={(e) => setEditForm({ ...editForm, nuptk: e.target.value.replace(/\D/g, '') })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Status</Label>
-                    <Select
-                      value={editForm.is_active ? 'active' : 'inactive'}
-                      onValueChange={(v) => setEditForm({ ...editForm, is_active: v === 'active' })}
-                    >
-                      <SelectTrigger className="text-xs h-8">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="active">Aktif Mengajar</SelectItem>
-                        <SelectItem value="inactive">Cuti / Nonaktif</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+          {editForm && editingTeacher && (
+            <Tabs defaultValue="data" className="flex-1 min-h-0 gap-0">
+              <div className="px-5 pt-3">
+                <TabsList className="w-full">
+                  <TabsTrigger value="data" className="text-xs">Data Diri</TabsTrigger>
+                  <TabsTrigger value="akun" className="text-xs">Akun & Password</TabsTrigger>
+                  <TabsTrigger value="jabatan" className="text-xs">Jabatan</TabsTrigger>
+                </TabsList>
+              </div>
 
-                <fieldset className="space-y-2.5 rounded-md border border-border p-3">
-                  <legend className="px-1 text-xs font-medium">Password</legend>
-                  <div className="flex flex-col sm:flex-row sm:items-end gap-2">
-                    <div className="space-y-1 flex-1">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+                <form id="edit-teacher-form" onSubmit={submitEdit}>
+                  <TabsContent value="data" className="grid gap-3.5 sm:grid-cols-2">
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label htmlFor="teacher-name" className="text-xs">Nama Lengkap & Gelar</Label>
+                      <Input
+                        id="teacher-name"
+                        required
+                        className="h-9 text-xs"
+                        value={editForm.name}
+                        onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="teacher-nuptk" className="text-xs">NUPTK (16 digit)</Label>
+                      <Input
+                        id="teacher-nuptk"
+                        required
+                        inputMode="numeric"
+                        pattern="\d{16}"
+                        maxLength={16}
+                        title="NUPTK terdiri dari 16 digit angka"
+                        className="h-9 text-xs font-mono"
+                        value={editForm.nuptk}
+                        onChange={(e) => setEditForm({ ...editForm, nuptk: e.target.value.replace(/\D/g, '') })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="teacher-phone" className="text-xs">No. WhatsApp / HP</Label>
+                      <Input
+                        id="teacher-phone"
+                        className="h-9 text-xs font-mono"
+                        placeholder="0812xxxxxxxx"
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Status</Label>
+                      <Select
+                        value={editForm.is_active ? 'active' : 'inactive'}
+                        onValueChange={(v) => setEditForm({ ...editForm, is_active: v === 'active' })}
+                      >
+                        <SelectTrigger className="text-xs h-9 w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="active">Aktif Mengajar</SelectItem>
+                          <SelectItem value="inactive">Cuti / Nonaktif</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <Label htmlFor="teacher-bio" className="text-xs">Bio / Keterangan (opsional)</Label>
+                      <Textarea
+                        id="teacher-bio"
+                        className="text-xs min-h-20"
+                        value={editForm.bio}
+                        onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                      />
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="akun" className="space-y-4">
+                    <div className="space-y-1">
+                      <Label htmlFor="teacher-email" className="text-xs">Email (untuk login)</Label>
+                      <Input
+                        id="teacher-email"
+                        type="email"
+                        required
+                        className="h-9 text-xs"
+                        value={editForm.email}
+                        onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-1">
                       <Label htmlFor="teacher-password" className="text-xs">Password baru (opsional)</Label>
                       <Input
                         id="teacher-password"
@@ -476,65 +514,72 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
                         autoComplete="new-password"
                         minLength={8}
                         placeholder="Kosongkan bila tidak diubah"
-                        className="h-8 text-xs"
+                        className="h-9 text-xs"
                         value={editForm.password}
                         onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                       />
+                      <p className="text-[11px] text-muted-foreground">Minimal 8 karakter. Tersimpan saat menekan Simpan Perubahan.</p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs"
-                      disabled={isPending}
-                      onClick={() => resetPassword(editingTeacher)}
-                    >
-                      <KeyRound className="size-3.5 mr-1.5" />
-                      Reset (lupa password)
-                    </Button>
-                  </div>
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <Checkbox
-                      checked={editForm.must_change_password}
-                      onCheckedChange={(checked) => setEditForm({ ...editForm, must_change_password: checked === true })}
-                    />
-                    Wajib ganti password saat login berikutnya
-                  </label>
-                </fieldset>
+                    <label className="flex items-start gap-2.5 rounded-md border border-border p-3 text-xs cursor-pointer">
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={editForm.must_change_password}
+                        onCheckedChange={(checked) => setEditForm({ ...editForm, must_change_password: checked === true })}
+                      />
+                      <span>
+                        <span className="block font-medium text-foreground">Wajib ganti password</span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          Guru diminta membuat password baru saat login berikutnya.
+                        </span>
+                      </span>
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md bg-muted/40 p-3">
+                      <div>
+                        <p className="text-xs font-medium text-foreground">Lupa password?</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Buat password sementara sekarang; guru wajib menggantinya saat login.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs shrink-0"
+                        disabled={isPending}
+                        onClick={() => resetPassword(editingTeacher)}
+                      >
+                        <KeyRound className="size-3.5 mr-1.5" />
+                        Reset Password
+                      </Button>
+                    </div>
+                  </TabsContent>
+                </form>
 
-                <div className="space-y-1">
-                  <Label htmlFor="teacher-bio" className="text-xs">Bio / Keterangan (opsional)</Label>
-                  <Textarea
-                    id="teacher-bio"
-                    className="text-xs min-h-16"
-                    value={editForm.bio}
-                    onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                <TabsContent value="jabatan" className="space-y-3">
+                  <p className="text-[11px] text-muted-foreground">
+                    Perubahan jabatan langsung tersimpan. Jabatan Wali Kelas disinkronkan dengan wali kelas di halaman Rombel.
+                  </p>
+                  <TeacherPositionsEditor
+                    teacher={editingTeacher}
+                    positions={positions}
+                    classrooms={classrooms}
+                    academicYears={academicYears}
+                    isPending={isPending}
+                    run={run}
                   />
-                </div>
-              </form>
-
-              <div className="space-y-2 border-t border-border pt-3">
-                <p className="text-xs font-medium">Jabatan</p>
-                <TeacherPositionsEditor
-                  teacher={editingTeacher}
-                  positions={positions}
-                  classrooms={classrooms}
-                  academicYears={academicYears}
-                  isPending={isPending}
-                  run={run}
-                />
+                </TabsContent>
               </div>
-
-              <DialogFooter className="pt-2">
-                <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setEditForm(null)}>
-                  Batal
-                </Button>
-                <Button type="submit" form="edit-teacher-form" size="sm" className="text-xs" disabled={isPending}>
-                  {isPending ? 'Menyimpan...' : 'Simpan Perubahan'}
-                </Button>
-              </DialogFooter>
-            </>
+            </Tabs>
           )}
+
+          <DialogFooter className="border-t border-border px-5 py-3">
+            <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setEditForm(null)}>
+              Batal
+            </Button>
+            <Button type="submit" form="edit-teacher-form" size="sm" className="text-xs" disabled={isPending}>
+              {isPending ? 'Menyimpan...' : 'Simpan Perubahan'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -689,7 +734,7 @@ function TeacherPositionsEditor({
 }: {
   teacher: TeacherItem;
   positions: PositionOption[];
-  classrooms: { id: string; name: string }[];
+  classrooms: ClassroomOption[];
   academicYears: { id: string; name: string; is_active: boolean }[];
   isPending: boolean;
   run: RunFn;
@@ -697,11 +742,20 @@ function TeacherPositionsEditor({
   const defaultYearId = academicYears.find((y) => y.is_active)?.id ?? academicYears[0]?.id ?? NONE;
   const [positionId, setPositionId] = React.useState('');
   const [yearId, setYearId] = React.useState(defaultYearId);
-  const [classroomId, setClassroomId] = React.useState(NONE);
+  const [classroomId, setClassroomId] = React.useState('');
+
+  const selectedPosition = positions.find((p) => p.id === positionId);
+  const isHomeroom = selectedPosition?.code === HOMEROOM_POSITION_CODE;
+  const canAssign = Boolean(positionId) && (!isHomeroom || Boolean(classroomId));
+
+  const selectPosition = (value: string) => {
+    setPositionId(value);
+    setClassroomId('');
+  };
 
   const assign = () => {
-    if (!positionId) {
-      toast.error('Pilih jabatan yang akan ditetapkan.');
+    if (!canAssign) {
+      toast.error(isHomeroom ? 'Pilih rombel untuk jabatan Wali Kelas.' : 'Pilih jabatan yang akan ditetapkan.');
       return;
     }
     run(
@@ -709,32 +763,55 @@ function TeacherPositionsEditor({
         assignTeacherPositionAction({
           teacher_id: teacher.id,
           position_id: positionId,
-          academic_year_id: yearId === NONE ? null : yearId,
-          classroom_id: classroomId === NONE ? null : classroomId,
+          academic_year_id: isHomeroom || yearId === NONE ? null : yearId,
+          classroom_id: isHomeroom ? classroomId : null,
         }),
-      () => setPositionId('')
+      () => {
+        setPositionId('');
+        setClassroomId('');
+      }
     );
   };
 
   const assignments = teacher.teacher_positions ?? [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="space-y-2">
         {assignments.length === 0 ? (
-          <p className="text-xs text-muted-foreground italic">Belum memegang jabatan.</p>
+          <p className="rounded-md border border-dashed border-border p-3 text-center text-xs text-muted-foreground italic">
+            Belum memegang jabatan.
+          </p>
         ) : (
           assignments.map((tp) => (
-            <div key={tp.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-2.5">
-              <div>
-                <span className="block text-xs font-medium text-foreground">
+            <div
+              key={tp.id}
+              className={cn(
+                'flex items-center justify-between gap-3 rounded-md border border-border p-2.5',
+                !tp.is_active && 'bg-muted/40'
+              )}
+            >
+              <div className="min-w-0">
+                <span className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-foreground">
                   {tp.positions?.name ?? 'Jabatan dihapus'}
-                  {!tp.positions?.is_active && tp.positions ? ' (jabatan nonaktif)' : ''}
-                  {!tp.is_active ? ' — nonaktif' : ''}
+                  {tp.classrooms?.name && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Rombel {tp.classrooms.name}
+                    </Badge>
+                  )}
+                  {!tp.is_active && (
+                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                      Nonaktif
+                    </Badge>
+                  )}
+                  {tp.positions && !tp.positions.is_active && (
+                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                      Jabatan nonaktif
+                    </Badge>
+                  )}
                 </span>
                 <span className="block text-[11px] text-muted-foreground">
-                  {[tp.academic_years?.name, tp.classrooms?.name && `Rombel ${tp.classrooms.name}`].filter(Boolean).join(' • ') ||
-                    'Tanpa tahun ajaran / rombel'}
+                  {tp.academic_years?.name ? `Tahun ajaran ${tp.academic_years.name}` : 'Tanpa tahun ajaran'}
                 </span>
               </div>
               <Button
@@ -752,59 +829,81 @@ function TeacherPositionsEditor({
         )}
       </div>
 
-      <div className="space-y-3 rounded-md bg-muted/40 p-3">
+      <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
         <p className="text-xs font-medium">Tetapkan jabatan baru</p>
-        <div className="space-y-1">
-          <Label className="text-xs">Jabatan</Label>
-          <Select value={positionId} onValueChange={setPositionId}>
-            <SelectTrigger className="text-xs h-8 bg-background">
-              <SelectValue placeholder="-- Pilih Jabatan --" />
-            </SelectTrigger>
-            <SelectContent>
-              {positions.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <Label className="text-xs">Tahun Ajaran</Label>
-            <Select value={yearId} onValueChange={setYearId}>
-              <SelectTrigger className="text-xs h-8 bg-background">
-                <SelectValue />
+            <Label className="text-xs">Jabatan</Label>
+            <Select value={positionId} onValueChange={selectPosition}>
+              <SelectTrigger className="text-xs h-9 w-full bg-background">
+                <SelectValue placeholder="-- Pilih Jabatan --" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NONE}>-- Tanpa Tahun Ajaran --</SelectItem>
-                {academicYears.map((y) => (
-                  <SelectItem key={y.id} value={y.id}>
-                    {y.name}
+                {positions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Rombel (khusus Wali Kelas)</Label>
-            <Select value={classroomId} onValueChange={setClassroomId}>
-              <SelectTrigger className="text-xs h-8 bg-background">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>-- Tanpa Rombel --</SelectItem>
-                {classrooms.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+
+          {isHomeroom ? (
+            <div className="space-y-1">
+              <Label className="text-xs">Nama Rombel</Label>
+              <Select value={classroomId} onValueChange={setClassroomId}>
+                <SelectTrigger className="text-xs h-9 w-full bg-background">
+                  <SelectValue placeholder="-- Pilih Rombel --" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classrooms.map((c) => {
+                    const currentName = c.teachers?.profiles?.name;
+                    const isMine = c.homeroom_teacher_id === teacher.id;
+                    return (
+                      <SelectItem key={c.id} value={c.id} disabled={isMine}>
+                        {c.name}
+                        {c.academic_years?.name ? ` · ${c.academic_years.name}` : ''}
+                        {isMine
+                          ? ' (wali kelas ini)'
+                          : c.homeroom_teacher_id
+                            ? ` — wali: ${currentName ?? 'guru lain'}`
+                            : ' — belum ada wali'}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <Label className="text-xs">Tahun Ajaran</Label>
+              <Select value={yearId} onValueChange={setYearId}>
+                <SelectTrigger className="text-xs h-9 w-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>-- Tanpa Tahun Ajaran --</SelectItem>
+                  {academicYears.map((y) => (
+                    <SelectItem key={y.id} value={y.id}>
+                      {y.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
         </div>
+
+        {isHomeroom && (
+          <p className="text-[11px] text-muted-foreground">
+            {classrooms.length === 0
+              ? 'Belum ada rombel aktif. Buat rombel di halaman Rombongan Belajar.'
+              : 'Tahun ajaran mengikuti rombel. Bila rombel sudah punya wali kelas, wali lama akan digantikan.'}
+          </p>
+        )}
+
         <div className="flex justify-end">
-          <Button type="button" size="sm" className="text-xs" disabled={isPending || !positionId} onClick={assign}>
+          <Button type="button" size="sm" className="text-xs" disabled={isPending || !canAssign} onClick={assign}>
             {isPending ? 'Menyimpan...' : 'Tetapkan Jabatan'}
           </Button>
         </div>

@@ -1,6 +1,6 @@
 import { requireRole, requirePermission } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import { GuruClient, type PositionOption, type TeacherItem } from './_components/guru-client';
+import { GuruClient, type ClassroomOption, type PositionOption, type TeacherItem } from './_components/guru-client';
 
 export const instant = false;
 
@@ -30,8 +30,12 @@ export default async function AdminGuruPage() {
         )
       `)
       .order('created_at', { ascending: false }),
-    supabase.from('positions').select('id, name').eq('is_active', true).order('name'),
-    supabase.from('classrooms').select('id, name').eq('is_active', true).order('name'),
+    supabase.from('positions').select('id, code, name').eq('is_active', true).order('name'),
+    supabase
+      .from('classrooms')
+      .select('id, name, homeroom_teacher_id, academic_years ( name ), teachers ( profiles ( name ) )')
+      .eq('is_active', true)
+      .order('name'),
     supabase.from('academic_years').select('id, name, is_active').order('start_date', { ascending: false }),
   ]);
 
@@ -47,7 +51,7 @@ export default async function AdminGuruPage() {
       <GuruClient
         teachers={(teachers as unknown as TeacherItem[]) ?? []}
         positions={(positions as PositionOption[] | null) ?? []}
-        classrooms={classrooms ?? []}
+        classrooms={(classrooms as unknown as ClassroomOption[]) ?? []}
         academicYears={academicYears ?? []}
         canManageAccounts={canManageAccounts}
       />

@@ -385,7 +385,7 @@ export function RombelClient({
               </Select>
               {teachers.length === 0 && (
                 <p className="text-[11px] text-muted-foreground">
-                  Belum ada guru berjabatan Wali Kelas. Tetapkan di menu Guru → Jabatan.
+                  Belum ada guru berjabatan Wali Kelas. Tetapkan di Data Tenaga Pendidik → Edit Data → Jabatan.
                 </p>
               )}
             </div>

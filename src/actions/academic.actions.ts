@@ -5,6 +5,7 @@ import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionError, ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
 import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
+import { setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
 import {
   academicYearSchema,
   semesterSchema,
@@ -278,6 +279,12 @@ export async function createClassroomAction(
     return { success: false, error: error?.message || 'Gagal membuat rombel.', code: 'SERVER_ERROR' };
   }
 
+  // Samakan jabatan Wali Kelas guru dengan rombel baru ini.
+  if (parsed.data.homeroom_teacher_id) {
+    const syncError = await setClassroomHomeroom(data.id, parsed.data.homeroom_teacher_id);
+    if (syncError) return syncError;
+  }
+
   await supabase.from('audit_logs').insert({
     actor_id: user.id,
     action: 'create_classroom',
@@ -287,6 +294,7 @@ export async function createClassroomAction(
   });
 
   revalidatePath('/dashboard/admin/rombel');
+  revalidatePath('/dashboard/admin/guru');
   return { success: true, data: { id: data.id }, message: 'Rombongan belajar berhasil dibuat.' };
 }
 
@@ -328,13 +336,18 @@ export async function updateClassroomAction(
       ...(data.name ? { name: data.name } : {}),
       ...(data.class_id ? { class_id: data.class_id } : {}),
       ...(data.academic_year_id ? { academic_year_id: data.academic_year_id } : {}),
-      ...(input.homeroom_teacher_id !== undefined ? { homeroom_teacher_id: data.homeroom_teacher_id || null } : {}),
       ...(input.is_active !== undefined ? { is_active: data.is_active } : {}),
     })
     .eq('id', id);
 
   if (error) {
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
+  }
+
+  // Wali kelas disimpan lewat sinkron agar jabatan Wali Kelas guru ikut menyesuaikan.
+  if (input.homeroom_teacher_id !== undefined) {
+    const syncError = await setClassroomHomeroom(id, data.homeroom_teacher_id || null);
+    if (syncError) return syncError;
   }
 
   await supabase.from('audit_logs').insert({
@@ -346,6 +359,7 @@ export async function updateClassroomAction(
   });
 
   revalidatePath('/dashboard/admin/rombel');
+  revalidatePath('/dashboard/admin/guru');
   return { success: true, data: undefined, message: 'Data rombel berhasil diperbarui.' };
 }
 
