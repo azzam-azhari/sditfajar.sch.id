@@ -121,7 +121,8 @@ export default async function SuperAdminDashboardPage() {
             Selamat bertugas, <span className="font-medium text-foreground">{profile.name}</span>. Akses penuh terhadap integritas data, akun pengguna, dan konfigurasi master.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* Disembunyikan di PWA terinstall pada HP/tablet; browser biasa tetap tampil. */}
+        <div className="flex items-center gap-2 standalone:max-lg:hidden">
           <Button asChild size="sm" variant="default" className="text-xs">
             <Link href="/dashboard/super-admin/import" className="flex items-center gap-1.5">
               <FileSpreadsheet className="size-3.5" />
