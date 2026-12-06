@@ -282,7 +282,7 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       {/* Tinggi sama dengan SiteHeader (h-14) agar logo & garis bawah sejajar dengan breadcrumb */}
-      <SidebarHeader className="relative h-14 justify-center border-b border-sidebar-border/70 px-2 py-0">
+      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border/70 px-2 py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -304,11 +304,6 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        {/* Gradasi tipis: menu yang di-scroll memudar saat lewat di bawah header */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-full z-10 h-4 bg-linear-to-b from-sidebar to-transparent"
-        />
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={mainNavigation} />
