@@ -1,17 +1,21 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { getTeacherContext, ATTENDANCE_LABELS } from '@/lib/data/lms';
-import { isRecapMonth } from '@/lib/data/teacher-attendance-recap';
+import { countAbsentWorkdays, countMissingCheckOut, isRecapMonth } from '@/lib/data/teacher-attendance-recap';
+import { LEAVE_CATEGORY_LABELS, type LeaveCategory } from '@/validations/leave.schema';
 import {
   DAY_LABELS,
-  addDays,
+  datesBetween,
   formatDate,
   formatMonth,
+  isWeekendDate,
+  isoDowOf,
   jakartaIsoDow,
   jakartaMonth,
   jakartaToday,
   jakartaWeekDates,
   monthRange,
+  workdaysBetween,
 } from '@/lib/date';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
@@ -57,26 +61,13 @@ function groupByDate(rows: AttendanceRow[]): DayRow[] {
   });
 }
 
-/** Semua tanggal dalam [start, end], format YYYY-MM-DD. */
-function datesBetween(start: string, end: string): string[] {
-  const result: string[] = [];
-  for (let d = start; d <= end; d = addDays(d, 1)) result.push(d);
-  return result;
-}
-
-/** Hari ISO (1 = Senin … 7 = Minggu) untuk tanggal YYYY-MM-DD. */
-function isoDow(date: string): number {
-  return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
-}
-
-/** Hari kerja (Senin–Jumat) dalam [start, end]. */
-function workdays(start: string, end: string): string[] {
-  return datesBetween(start, end).filter((d) => isoDow(d) <= 5);
-}
+/** Perizinan disetujui yang mencakup suatu tanggal. */
+type Leave = { category: LeaveCategory; reason: string };
 
 interface TableRow {
   date: string;
   day: DayRow | null;
+  leave: Leave | null;
 }
 
 /** Durasi check-in → check-out, mis. "7j 45m". */
@@ -104,7 +95,11 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   // Minggu berjalan, dipotong ke bulan berjalan (dimulai paling awal tanggal 1). Selalu memuat hari ini.
   const weekDates = jakartaWeekDates().filter((d) => d.startsWith(currentMonth));
 
-  const [{ data: records }, { data: weekRecords }, { data: settings }] = await Promise.all([
+  // Rentang yang dibutuhkan untuk izin: bulan terpilih + minggu berjalan.
+  const leaveFrom = start < weekDates[0] ? start : weekDates[0];
+  const leaveTo = end > weekDates[weekDates.length - 1] ? end : weekDates[weekDates.length - 1];
+
+  const [{ data: records }, { data: weekRecords }, { data: settings }, { data: leaves }] = await Promise.all([
     supabase
       .from('teacher_attendances')
       .select('id, attendance_date, session, status, recorded_at, notes')
@@ -125,7 +120,22 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       .eq('academic_years.is_active', true)
       .limit(1)
       .maybeSingle(),
+    // Perizinan yang disetujui (migrasi 014) yang beririsan dengan rentang di atas.
+    supabase
+      .from('teacher_leave_requests')
+      .select('category, reason, start_date, end_date')
+      .eq('teacher_id', ctx.teacherId)
+      .eq('status', 'approved')
+      .lte('start_date', leaveTo)
+      .gte('end_date', leaveFrom),
   ]);
+
+  const leaveByDate = new Map<string, Leave>();
+  for (const l of (leaves ?? []) as (Leave & { start_date: string; end_date: string })[]) {
+    const from = l.start_date > leaveFrom ? l.start_date : leaveFrom;
+    const to = l.end_date < leaveTo ? l.end_date : leaveTo;
+    for (const d of datesBetween(from, to)) leaveByDate.set(d, { category: l.category, reason: l.reason });
+  }
 
   const days = groupByDate((records ?? []) as AttendanceRow[]);
   const weekByDate = new Map(groupByDate((weekRecords ?? []) as AttendanceRow[]).map((d) => [d.date, d]));
@@ -134,6 +144,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   const tableRows: TableRow[] = tableDates.map((date) => ({
     date,
     day: (showAll ? monthByDate : weekByDate).get(date) ?? null,
+    leave: leaveByDate.get(date) ?? null,
   }));
   const tableTitle = showAll ? `Kehadiran ${formatMonth(month)}` : 'Kehadiran Minggu Ini';
   // "Minggu ini" selalu kembali ke bulan berjalan; "Semua" mempertahankan bulan terpilih.
@@ -146,32 +157,42 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
 
   // Statistik bulan terpilih. Hari ini belum dihitung alpa / tanpa check-out sebelum hari berakhir.
   const count = (status: string) => days.filter((d) => d.status === status).length;
+  // Tepat waktu / terlambat hanya berlaku hari kerja; akhir pekan bebas jam.
+  const countWorkday = (status: string) => days.filter((d) => d.status === status && !isWeekendDate(d.date)).length;
   const recordedDates = new Set(days.map((d) => d.date));
-  const countedUntil = isCurrentMonth ? addDays(today, -1) : end;
-  const workdaysWithoutRecord = countedUntil >= start ? workdays(start, countedUntil).filter((d) => !recordedDates.has(d)).length : 0;
+  // Aturan alpa & tanpa check-out sama dengan rekap kepala sekolah (lib/data/teacher-attendance-recap).
+  const workdaysWithoutRecord = countAbsentWorkdays(month, recordedDates, new Set(leaveByDate.keys()), today);
+  // Hari izin dihitung sampai hari ini (izin yang belum berjalan tidak ikut).
+  const leaveUntil = isCurrentMonth ? today : end;
+  const leaveDays = { cuti: 0, izin: 0, sakit: 0 };
+  for (const d of workdaysBetween(start, leaveUntil)) {
+    const leave = leaveByDate.get(d);
+    if (leave && !recordedDates.has(d)) leaveDays[leave.category] += 1;
+  }
   const stats = [
     { label: 'Hadir', value: days.filter((d) => d.checkIn && ['present', 'late'].includes(d.status)).length, tone: 'text-foreground' },
-    { label: 'Tepat Waktu', value: count('present'), tone: 'text-emerald-600 dark:text-emerald-400' },
-    { label: 'Terlambat', value: count('late'), tone: 'text-amber-600 dark:text-amber-400' },
-    { label: ATTENDANCE_LABELS.excused, value: count('excused'), tone: 'text-sky-600 dark:text-sky-400' },
-    { label: ATTENDANCE_LABELS.sick, value: count('sick'), tone: 'text-sky-600 dark:text-sky-400' },
+    { label: 'Tepat Waktu', value: countWorkday('present'), tone: 'text-emerald-600 dark:text-emerald-400' },
+    { label: 'Terlambat', value: countWorkday('late'), tone: 'text-amber-600 dark:text-amber-400' },
+    { label: ATTENDANCE_LABELS.excused, value: count('excused') + leaveDays.izin, tone: 'text-sky-600 dark:text-sky-400' },
+    { label: ATTENDANCE_LABELS.sick, value: count('sick') + leaveDays.sakit, tone: 'text-sky-600 dark:text-sky-400' },
+    { label: 'Cuti', value: leaveDays.cuti, tone: 'text-violet-600 dark:text-violet-400' },
     { label: ATTENDANCE_LABELS.absent, value: count('absent') + workdaysWithoutRecord, tone: 'text-rose-600 dark:text-rose-400' },
-    { label: 'Tanpa Check-out', value: days.filter((d) => d.checkIn && !d.checkOut && d.date !== today).length, tone: 'text-muted-foreground' },
+    { label: 'Tanpa Check-out', value: countMissingCheckOut(days.map((d) => ({ date: d.date, hasCheckIn: Boolean(d.checkIn), hasCheckOut: Boolean(d.checkOut) })), month, today), tone: 'text-muted-foreground' },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Presensi Guru"
-        description="Check-in 06.30–07.00 WIB tercatat tepat waktu; setelah 07.00 tetap dapat check-in hingga 23.59 dengan status terlambat. Check-out mulai 14.30 WIB. Semua waktu memakai jam server."
+        description="Senin–Jumat: check-in 06.30–07.00 WIB tercatat tepat waktu; setelah 07.00 tetap dapat check-in hingga 23.59 dengan status terlambat. Check-out dapat dilakukan kapan saja setelah check-in. Sabtu & Ahad (jika dibuka): tanpa batas jam, dengan konfirmasi; keterangan opsional. Semua waktu memakai jam server."
       />
 
       <SectionCard
         title="Statistik Bulanan"
-        description="Alpa = hari kerja (Senin–Jumat) tanpa presensi."
+        description="Alpa = hari kerja (Senin–Jumat) yang sudah lewat, tanpa presensi dan tanpa perizinan yang disetujui. Hari libur nasional belum dikecualikan."
         action={<MonthNavigator month={month} max={currentMonth} />}
       >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {stats.map((s) => (
             <div key={s.label} className="rounded-lg border border-border/80 p-3 text-center">
               <div className={cn('font-mono text-xl font-semibold', s.tone)}>{s.value}</div>
@@ -197,22 +218,29 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
           keyExtractor={(r) => r.date}
           columns={[
             { header: 'Tanggal', isMono: true, cell: (r) => formatDate(r.date) },
-            { header: 'Hari', cell: (r) => DAY_LABELS[isoDow(r.date)] },
+            { header: 'Hari', cell: (r) => DAY_LABELS[isoDowOf(r.date)] },
             {
               header: 'Check-in',
-              cell: ({ day }) =>
-                day ? (
+              cell: ({ date, day, leave }) =>
+                day && day.checkIn && isWeekendDate(date) ? (
+                  <span className="font-mono text-xs">{clock(day.checkIn.recorded_at)}</span>
+                ) : day ? (
                   <span className="flex items-center gap-1.5">
                     {day.checkIn && <span className="font-mono text-xs">{clock(day.checkIn.recorded_at)}</span>}
                     <StatusBadge status={ATTENDANCE_LABELS[day.status] ?? day.status} variant={STATUS_VARIANT[day.status] ?? 'info'} size="sm" />
                   </span>
+                ) : leave ? (
+                  <StatusBadge status={LEAVE_CATEGORY_LABELS[leave.category]} variant="info" size="sm" />
                 ) : (
                   '-'
                 ),
             },
             { header: 'Check-out', isMono: true, cell: ({ day }) => (day?.checkOut ? clock(day.checkOut.recorded_at) : '-') },
             { header: 'Durasi', isMono: true, cell: ({ day }) => duration(day?.checkIn ?? null, day?.checkOut ?? null) },
-            { header: 'Keterangan', cell: ({ day }) => day?.checkIn?.notes ?? day?.checkOut?.notes ?? '-' },
+            {
+              header: 'Keterangan',
+              cell: ({ day, leave }) => day?.checkIn?.notes ?? day?.checkOut?.notes ?? (!day && leave ? leave.reason : '-'),
+            },
           ]}
         />
       </SectionCard>

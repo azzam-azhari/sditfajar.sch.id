@@ -75,9 +75,10 @@ export function ShareButton({ title, url }: ShareButtonProps) {
   const [targetUrl, setTargetUrl] = React.useState(url ?? "");
   const text = title ?? "Berita SDIT Fajar";
 
-  React.useEffect(() => {
-    if (!url) setTargetUrl(window.location.href);
-  }, [url]);
+  // URL halaman baru dibaca saat dialog dibuka (event), bukan di effect.
+  const handleOpenChange = (open: boolean) => {
+    if (open && !url) setTargetUrl(window.location.href);
+  };
 
   const handleCopy = async () => {
     try {
@@ -91,7 +92,7 @@ export function ShareButton({ title, url }: ShareButtonProps) {
   };
 
   return (
-    <Dialog>
+    <Dialog onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           type="button"

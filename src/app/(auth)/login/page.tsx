@@ -150,11 +150,10 @@ function LoginForm() {
       </Button>
 
       <div className="rounded-lg border bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
-        <p className="font-medium text-foreground">Password awal</p>
+        <p className="font-medium text-foreground">Login pertama kali?</p>
         <p>
-          Murid: <code className="font-mono text-primary">tempatddmmyyyy</code> (mis.{' '}
-          <code className="font-mono">jakartaselatan30122015</code>). Wali murid: nomor WhatsApp yang
-          didaftarkan saat SPMB.
+          Kata sandi awal diberikan langsung oleh sekolah. Setelah masuk, Anda akan diminta menggantinya.
+          Belum menerima kata sandi? Hubungi Tata Usaha.
         </p>
       </div>
 

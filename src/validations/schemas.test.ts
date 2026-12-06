@@ -4,10 +4,11 @@ import { bankAccountSchema, invoiceCreateSchema, paymentProofSchema, rejectProof
 import { teacherCsvRowSchema } from './import.schema';
 import { createStaffUserSchema } from './super-admin.schema';
 import { checkoutSchema, tahfidzRecordSchema } from './fase6.schema';
-import { assignmentSchema, weekendAttendanceSchema } from './lms.schema';
+import { assignmentSchema, teacherAttendanceSchema, weekendAttendanceSchema } from './lms.schema';
 import { ageInYears, publicRegistrationSchema } from './spmb.schema';
 import { linkParentStudentSchema } from './parent.schema';
 import { assignTeacherPositionSchema, createPositionSchema, updatePositionSchema } from './position.schema';
+import { leaveRequestSchema, reviewLeaveSchema } from './leave.schema';
 
 const ID = '3f2b8c1e-5d4a-4c3b-9a2e-1f0d7c6b5a49';
 const SEED_ID = '00000000-0000-0000-0000-000000000004'; // ID seed berpola tetap harus tetap diterima
@@ -224,5 +225,60 @@ describe('weekendAttendanceSchema', () => {
 
   it('menutup presensi tanpa keterangan', () => {
     expect(weekendAttendanceSchema.safeParse({ enabled: false }).success).toBe(true);
+  });
+});
+
+describe('teacherAttendanceSchema', () => {
+  it('keterangan opsional, maksimal 200 karakter', () => {
+    expect(teacherAttendanceSchema.safeParse({ session: 'check_in' }).success).toBe(true);
+    expect(teacherAttendanceSchema.safeParse({ session: 'check_out', note: 'Rapat selesai lebih awal' }).success).toBe(true);
+    expect(teacherAttendanceSchema.safeParse({ session: 'check_in', note: 'x'.repeat(201) }).success).toBe(false);
+  });
+
+  it('menolak sesi tidak dikenal', () => {
+    expect(teacherAttendanceSchema.safeParse({ session: 'lunch' }).success).toBe(false);
+  });
+});
+
+describe('perizinan guru', () => {
+  const valid = {
+    category: 'sakit',
+    reason: 'Demam tinggi, istirahat sesuai saran dokter',
+    start_date: '2026-12-07',
+    end_date: '2026-12-08',
+    time_zone: 'WIB',
+    substitute_teacher_id: ID,
+  };
+
+  it('menerima pengajuan lengkap, termasuk satu hari', () => {
+    expect(leaveRequestSchema.safeParse(valid).success).toBe(true);
+    expect(leaveRequestSchema.safeParse({ ...valid, end_date: valid.start_date }).success).toBe(true);
+  });
+
+  it('menolak tanggal selesai sebelum tanggal mulai', () => {
+    const res = leaveRequestSchema.safeParse({ ...valid, end_date: '2026-12-06' });
+    expect(res.success).toBe(false);
+    expect(res.error?.flatten().fieldErrors.end_date).toBeDefined();
+  });
+
+  it('membatasi satu pengajuan maksimal 90 hari', () => {
+    // 2026-12-07 s.d. 2027-03-06 = 90 hari (inklusif), 2027-03-07 = 91 hari.
+    expect(leaveRequestSchema.safeParse({ ...valid, end_date: '2027-03-06' }).success).toBe(true);
+    const res = leaveRequestSchema.safeParse({ ...valid, end_date: '2027-03-07' });
+    expect(res.success).toBe(false);
+    expect(res.error?.flatten().fieldErrors.end_date).toBeDefined();
+  });
+
+  it('menolak kategori, zona waktu, keterangan, dan guru pengganti yang tidak valid', () => {
+    expect(leaveRequestSchema.safeParse({ ...valid, category: 'libur' }).success).toBe(false);
+    expect(leaveRequestSchema.safeParse({ ...valid, time_zone: 'UTC' }).success).toBe(false);
+    expect(leaveRequestSchema.safeParse({ ...valid, reason: 'ok' }).success).toBe(false);
+    expect(leaveRequestSchema.safeParse({ ...valid, substitute_teacher_id: '' }).success).toBe(false);
+  });
+
+  it('keputusan hanya approved/rejected', () => {
+    expect(reviewLeaveSchema.safeParse({ id: ID, decision: 'approved' }).success).toBe(true);
+    expect(reviewLeaveSchema.safeParse({ id: ID, decision: 'rejected', note: 'Mohon lampirkan surat dokter' }).success).toBe(true);
+    expect(reviewLeaveSchema.safeParse({ id: ID, decision: 'cancelled' }).success).toBe(false);
   });
 });

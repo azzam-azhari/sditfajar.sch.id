@@ -18,6 +18,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/common/status-badge';
 import { recordTeacherAttendanceAction, updateWeekendAttendanceAction } from '@/actions/lms.actions';
 
+type Session = 'check_in' | 'check_out';
+
 interface AttendanceActionsProps {
   checkIn: { time: string; status: string } | null;
   checkOut: { time: string } | null;
@@ -30,17 +32,26 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
 
-  const record = (session: 'check_in' | 'check_out') => {
+  // Akhir pekan: konfirmasi dulu lewat popup + keterangan opsional. Hari kerja: langsung dicatat.
+  const [confirming, setConfirming] = React.useState<Session | null>(null);
+  const [note, setNote] = React.useState('');
+
+  const record = (session: Session, keterangan?: string) => {
     startTransition(async () => {
-      const res = await recordTeacherAttendanceAction(session);
+      const res = await recordTeacherAttendanceAction({ session, note: keterangan });
       if (res.success) {
         toast.success(res.message);
+        setConfirming(null);
+        setNote('');
         router.refresh();
-      } else toast.error(res.error);
+      } else toast.error(res.fieldErrors?.note?.[0] ?? res.error);
     });
   };
 
+  const start = (session: Session) => (isWeekend ? setConfirming(session) : record(session));
+
   const blockedWeekend = isWeekend && !weekendEnabled;
+  const confirmLabel = confirming === 'check_out' ? 'Absen Pulang' : 'Absen Masuk';
 
   return (
     <div className="space-y-4">
@@ -50,11 +61,13 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
           {checkIn ? (
             <div className="flex items-center gap-2">
               <span className="font-mono text-lg font-semibold">{checkIn.time}</span>
-              <StatusBadge
-                status={checkIn.status === 'late' ? 'Terlambat' : 'Tepat waktu'}
-                variant={checkIn.status === 'late' ? 'warning' : 'success'}
-                size="sm"
-              />
+              {!isWeekend && (
+                <StatusBadge
+                  status={checkIn.status === 'late' ? 'Terlambat' : 'Tepat waktu'}
+                  variant={checkIn.status === 'late' ? 'warning' : 'success'}
+                  size="sm"
+                />
+              )}
             </div>
           ) : (
             <span className="text-sm text-muted-foreground">Belum</span>
@@ -83,7 +96,7 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" className="h-9 text-xs" disabled={isPending || Boolean(checkIn)} onClick={() => record('check_in')}>
+            <Button size="sm" className="h-9 text-xs" disabled={isPending || Boolean(checkIn)} onClick={() => start('check_in')}>
               <LogIn className="size-3.5" /> Check-in
             </Button>
             <Button
@@ -91,13 +104,56 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
               variant="outline"
               className="h-9 text-xs"
               disabled={isPending || !checkIn || Boolean(checkOut)}
-              onClick={() => record('check_out')}
+              onClick={() => start('check_out')}
             >
               <LogOut className="size-3.5" /> Check-out
             </Button>
           </div>
         </div>
       )}
+
+      <Dialog open={confirming !== null} onOpenChange={(v) => !isPending && !v && setConfirming(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base">Konfirmasi {confirmLabel}</DialogTitle>
+            <DialogDescription className="text-xs">
+              Apakah Anda yakin ingin {confirmLabel.toLowerCase()} sekarang?
+              {weekendNote ? ` Kegiatan akhir pekan: ${weekendNote}.` : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (confirming) record(confirming, note.trim() || undefined);
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="attendance-note" className="text-xs">
+                Keterangan (opsional)
+              </Label>
+              <Textarea
+                id="attendance-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={200}
+                rows={3}
+                placeholder="Contoh: Hadir rapat persiapan ujian"
+                className="text-xs"
+              />
+              <div className="text-right text-[11px] text-muted-foreground">{note.length}/200</div>
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={isPending} onClick={() => setConfirming(null)}>
+                Batal
+              </Button>
+              <Button type="submit" size="sm" className="h-8 text-xs" disabled={isPending}>
+                {isPending ? 'Menyimpan...' : `Ya, ${confirmLabel}`}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

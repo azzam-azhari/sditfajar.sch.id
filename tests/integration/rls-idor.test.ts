@@ -53,7 +53,7 @@ describe('Tamu (anon)', () => {
 
   it('tidak dapat mengunduh dokumen SPMB, materi, atau bukti transfer', async () => {
     if (fx.regDocPath) expect((await anon.storage.from('registration-files').download(fx.regDocPath)).error).not.toBeNull();
-    if (fx.material) expect((await anon.storage.from('lms-files').download(fx.material.file_path)).error).not.toBeNull();
+    if (fx.material?.file_path) expect((await anon.storage.from('lms-files').download(fx.material.file_path)).error).not.toBeNull();
     if (fx.proof) expect((await anon.storage.from('payment-files').download(fx.proof.file_path)).error).not.toBeNull();
   });
 });
@@ -72,9 +72,18 @@ describe('Murid lain (IDOR nilai, tugas, hafalan)', () => {
   });
 
   it('murid lain tidak dapat mengunduh berkas tugas murid QA', async () => {
+    // Seed tidak menyimpan berkas di storage, jadi unggah berkas sementara di jalur tugas murid QA
+    // (pola uploadLmsFile) agar penolakan benar-benar diuji, bukan karena berkasnya tidak ada.
     expect(fx.submission).not.toBeNull();
-    const { error } = await muridSeed.storage.from('lms-files').download(fx.submission!.file_path);
-    expect(error).not.toBeNull();
+    const filePath = `submissions/${fx.submission!.assignment_id}/${fx.studentId}/qa-it-${Date.now()}.pdf`;
+    const up = await service.storage.from('lms-files').upload(filePath, new Blob(['%PDF-1.4 qa'], { type: 'application/pdf' }));
+    expect(up.error).toBeNull();
+    try {
+      const { error } = await muridSeed.storage.from('lms-files').download(filePath);
+      expect(error).not.toBeNull();
+    } finally {
+      await service.storage.from('lms-files').remove([filePath]);
+    }
   });
 
   it('murid tidak dapat menaikkan role-nya sendiri', async () => {
@@ -158,5 +167,59 @@ describe('Guru tanpa penugasan', () => {
     const del = await guruSiti.from('materials').delete().eq('id', m.id).select('id');
     expect(upd.data ?? []).toHaveLength(0);
     expect(del.data ?? []).toHaveLength(0);
+  });
+});
+
+describe('Perizinan guru (teacher_leave_requests, migrasi 014 & 016)', () => {
+  // Tanggal jauh di depan agar tidak beririsan dengan pengajuan nyata.
+  const RANGE = { start_date: '2099-01-05', end_date: '2099-01-06' };
+  let azzam: SupabaseClient;
+  let leaveId: string;
+
+  beforeAll(async () => {
+    azzam = await signIn('guruAzzam');
+    const { data: siti } = await guruSiti.auth.getUser();
+    const { data: sitiTeacher } = await service.from('teachers').select('id').eq('profile_id', siti.user!.id).single();
+    const { data, error } = await azzam
+      .from('teacher_leave_requests')
+      .insert({
+        category: 'izin', reason: 'QA-IT perizinan', ...RANGE, time_zone: 'WIB',
+        substitute_teacher_id: sitiTeacher!.id, attachment_path: 'qa-it/bukti.pdf',
+      })
+      .select('id, status')
+      .single();
+    if (error || !data) throw new Error(`Gagal membuat pengajuan uji: ${error?.message}`);
+    expect(data.status).toBe('pending');
+    leaveId = data.id;
+  });
+
+  afterAll(async () => {
+    await service.from('teacher_leave_requests').delete().eq('reason', 'QA-IT perizinan');
+  });
+
+  it('guru lain tanpa perizinan.setujui tidak dapat membaca pengajuan; pemilik dapat', async () => {
+    expect((await countRows(azzam, 'teacher_leave_requests', 'id', leaveId)).n).toBe(1);
+    expect((await countRows(guruSiti, 'teacher_leave_requests', 'id', leaveId)).n).toBe(0);
+  });
+
+  it('guru lain tidak dapat menyetujui atau membatalkan pengajuan orang lain', async () => {
+    const approve = await guruSiti.from('teacher_leave_requests').update({ status: 'approved' }).eq('id', leaveId).select('id');
+    const cancel = await guruSiti.from('teacher_leave_requests').update({ status: 'cancelled' }).eq('id', leaveId).select('id');
+    expect(approve.data ?? []).toHaveLength(0);
+    expect(cancel.data ?? []).toHaveLength(0);
+  });
+
+  it('pemilik tidak dapat menyetujui pengajuannya sendiri', async () => {
+    const { error } = await azzam.from('teacher_leave_requests').update({ status: 'approved' }).eq('id', leaveId);
+    expect(error).not.toBeNull();
+  });
+
+  it('pengajuan kedua yang tanggalnya beririsan ditolak (migrasi 016)', async () => {
+    const { data: row } = await service.from('teacher_leave_requests').select('substitute_teacher_id').eq('id', leaveId).single();
+    const { error } = await azzam.from('teacher_leave_requests').insert({
+      category: 'sakit', reason: 'QA-IT perizinan', start_date: RANGE.end_date, end_date: RANGE.end_date, time_zone: 'WIB',
+      substitute_teacher_id: row!.substitute_teacher_id, attachment_path: 'qa-it/bukti2.pdf',
+    });
+    expect(error?.message).toMatch(/rentang tanggal/i);
   });
 });

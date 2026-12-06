@@ -661,6 +661,44 @@ export interface Database {
         };
         Update: Partial<Database['public']['Tables']['teacher_attendances']['Insert']>;
       };
+      teacher_leave_requests: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          category: 'cuti' | 'izin' | 'sakit';
+          reason: string;
+          start_date: string;
+          end_date: string;
+          time_zone: 'WIB' | 'WITA' | 'WIT';
+          substitute_teacher_id: string;
+          attachment_path: string;
+          status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          review_note: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          /** Diisi trigger dari guru yang login; tetap dikirim agar lolos RLS. */
+          teacher_id: string;
+          category: 'cuti' | 'izin' | 'sakit';
+          reason: string;
+          start_date: string;
+          end_date: string;
+          time_zone?: 'WIB' | 'WITA' | 'WIT';
+          substitute_teacher_id: string;
+          attachment_path: string;
+          status?: 'pending' | 'approved' | 'rejected' | 'cancelled';
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          review_note?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['teacher_leave_requests']['Insert']>;
+      };
       student_attendances: {
         Row: {
           id: string;

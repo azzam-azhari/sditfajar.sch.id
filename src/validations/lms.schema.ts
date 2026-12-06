@@ -141,6 +141,12 @@ export const weekendAttendanceSchema = z.discriminatedUnion('enabled', [
   z.object({ enabled: z.literal(false) }),
 ]);
 
+/** Check-in/check-out guru; keterangan opsional (diisi lewat popup akhir pekan). */
+export const teacherAttendanceSchema = z.object({
+  session: z.enum(['check_in', 'check_out']),
+  note: z.string().trim().max(200, 'Keterangan maksimal 200 karakter.').optional(),
+});
+
 export const lmsFileRequestSchema = z.object({
   kind: z.enum(['material', 'assignment', 'submission']),
   id: uuid,
@@ -158,4 +164,5 @@ export type ScheduleInput = z.input<typeof scheduleSchema>;
 export type ScheduleUpdateInput = z.input<typeof scheduleUpdateSchema>;
 export type StudentAttendanceInput = z.input<typeof studentAttendanceSchema>;
 export type WeekendAttendanceInput = z.input<typeof weekendAttendanceSchema>;
-export type LmsFileRequest = z.input<typeof lmsFileRequestSchema>;
+export type TeacherAttendanceInput = z.input<typeof teacherAttendanceSchema>;
+export type LmsFileRequest =z.input<typeof lmsFileRequestSchema>;

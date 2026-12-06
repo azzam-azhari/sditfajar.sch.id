@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { ROLE_DASHBOARD_PATH, UserRole } from '@/constants/auth';
 import type { Permission } from '@/constants/permissions';
+import { createNonce, dashboardCsp } from '@/lib/security/csp';
 
 /**
  * Halaman berbasis jabatan untuk role guru: path (persis atau sub-path) -> permission.
@@ -18,12 +19,22 @@ function matchesRoute(pathname: string, path: string) {
 }
 
 export async function proxy(request: NextRequest) {
-  const { supabaseResponse, user, supabase } = await updateSession(request);
   const pathname = request.nextUrl.pathname;
+  const isDashboardRoute = pathname.startsWith('/dashboard');
+
+  // CSP nonce untuk dashboard: Next.js membaca header CSP di request lalu memasang nonce
+  // ke script-nya. Diset sebelum updateSession agar ikut diteruskan oleh NextResponse.next.
+  let csp: string | null = null;
+  if (isDashboardRoute) {
+    csp = dashboardCsp(createNonce());
+    request.headers.set('content-security-policy', csp);
+  }
+
+  const { supabaseResponse, user, supabase } = await updateSession(request);
+  if (csp) supabaseResponse.headers.set('Content-Security-Policy', csp);
 
   const isGuestRoute = pathname === '/login';
   const isChangePasswordRoute = pathname === '/ganti-password';
-  const isDashboardRoute = pathname.startsWith('/dashboard');
 
   // Jika bukan rute yang perlu diproteksi atau diarahkan khusus, teruskan
   if (!isGuestRoute && !isChangePasswordRoute && !isDashboardRoute) {

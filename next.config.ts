@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
 
-/** Header keamanan untuk semua route (Fase 8). CSP penuh belum dipasang karena butuh audit script pihak ketiga. */
+/**
+ * Header keamanan untuk semua route (Fase 8). CSP ketat berbasis nonce dipasang proxy khusus
+ * /dashboard (src/lib/security/csp.ts); halaman publik statis hanya memakai frame-ancestors.
+ */
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
@@ -17,6 +19,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
+      // Dashboard mendapat CSP lengkap dari proxy; jangan ditimpa header ini.
+      { source: "/((?!dashboard).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] },
       // Service worker PWA: jangan di-cache agar pembaruan langsung terpakai.
       {
         source: "/sw.js",

@@ -10,21 +10,21 @@ if (!url || !anonKey || !serviceKey) {
   throw new Error('Integration test butuh NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY di .env.local.');
 }
 
-/** Kata sandi akun seed demo dibaca dari migration seed (sama untuk 7 akun demo). */
+/**
+ * Tes memakai akun & data dari supabase/migration/seed/seed.sql (project Supabase dev).
+ * Kata sandi akun demo dibaca dari seed itu; set TEST_SEED_PASSWORD bila sudah diganti.
+ */
 function seedPassword(): string {
   const fromEnv = process.env.TEST_SEED_PASSWORD;
   if (fromEnv) return fromEnv;
-  const sql = fs.readFileSync(path.resolve('supabase/migrations/20261026_000007_seed_auth_users.sql'), 'utf8');
+  const sql = fs.readFileSync(path.resolve('supabase/migration/seed/seed.sql'), 'utf8');
   const match = sql.match(/crypt\('([^']+)'/);
   if (!match) throw new Error('Kata sandi seed tidak ditemukan; set TEST_SEED_PASSWORD.');
   return match[1];
 }
 
-function requiredEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`Set ${name} di .env.local untuk integration test.`);
-  return v;
-}
+/** Murid & wali sasaran IDOR: Ahmad Fajar (NIS 123456789) dan walinya di seed demo. */
+export const TARGET_STUDENT_NIS = '123456789';
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
@@ -34,9 +34,9 @@ export const anon: SupabaseClient = createClient(url, anonKey, noSession);
 export const ACCOUNTS = {
   admin: { email: 'admin@sditfajar.sch.id', password: () => seedPassword() },
   guruSiti: { email: 'ustsiti@sditfajar.sch.id', password: () => seedPassword() },
-  guruAhmad: { email: 'ustahmad@sditfajar.sch.id', password: () => seedPassword() },
-  muridQa: { email: '990001@siswa.sdit-fajar.sch.id', password: () => requiredEnv('TEST_MURID_QA_PASSWORD') },
-  waliQa: { email: '089900000001@wali.sdit-fajar.sch.id', password: () => requiredEnv('TEST_WALI_QA_PASSWORD') },
+  guruAzzam: { email: 'azzam@sditfajar.sch.id', password: () => seedPassword() },
+  muridQa: { email: `${TARGET_STUDENT_NIS}@siswa.sdit-fajar.sch.id`, password: () => seedPassword() },
+  waliQa: { email: '089517795206@wali.sdit-fajar.sch.id', password: () => seedPassword() },
 } as const;
 
 export type AccountKey = keyof typeof ACCOUNTS;
@@ -87,25 +87,25 @@ export async function removeTempUsers(users: TempUser[]): Promise<void> {
   }
 }
 
-/** ID data milik QA Murid Satu / QA Wali Satu yang menjadi sasaran uji IDOR. */
+/** ID data milik murid & wali sasaran yang menjadi sasaran uji IDOR. */
 export async function qaFixtures() {
-  const { data: student } = await service.from('students').select('id').eq('nis', '990001').single();
-  if (!student) throw new Error('Murid QA (NIS 990001) tidak ditemukan.');
+  const { data: student } = await service.from('students').select('id').eq('nis', TARGET_STUDENT_NIS).single();
+  if (!student) throw new Error(`Murid sasaran (NIS ${TARGET_STUDENT_NIS}) tidak ditemukan. Jalankan supabase/migration/seed/seed.sql.`);
   const sid = student.id as string;
   const [paidInvoice, submission, proof, material, regDoc] = await Promise.all([
     service.from('payment_invoices').select('id').eq('student_id', sid).eq('status', 'paid').limit(1).maybeSingle(),
-    service.from('assignment_submissions').select('id, file_path').eq('student_id', sid).not('file_path', 'is', null).limit(1).maybeSingle(),
+    service.from('assignment_submissions').select('id, assignment_id').eq('student_id', sid).limit(1).maybeSingle(),
     service.from('payment_proofs').select('id, file_path').limit(1).maybeSingle(),
-    service.from('materials').select('id, file_path, teacher_id, subject_id, classroom_id, semester_id').not('file_path', 'is', null).limit(1).maybeSingle(),
+    service.from('materials').select('id, file_path, teacher_id, subject_id, classroom_id, semester_id').limit(1).maybeSingle(),
     service.from('student_registration_documents').select('file_path').not('file_path', 'is', null).limit(1).maybeSingle(),
   ]);
   return {
     studentId: sid,
     paidInvoiceId: paidInvoice.data?.id as string | undefined,
-    submission: submission.data as { id: string; file_path: string } | null,
+    submission: submission.data as { id: string; assignment_id: string } | null,
     proof: proof.data as { id: string; file_path: string } | null,
     material: material.data as {
-      id: string; file_path: string; teacher_id: string; subject_id: string; classroom_id: string; semester_id: string;
+      id: string; file_path: string | null; teacher_id: string; subject_id: string; classroom_id: string; semester_id: string;
     } | null,
     regDocPath: regDoc.data?.file_path as string | undefined,
   };

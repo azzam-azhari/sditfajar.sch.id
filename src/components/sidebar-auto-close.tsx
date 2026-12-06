@@ -8,6 +8,9 @@ import {
   SIDEBAR_COOKIE_MAX_AGE,
 } from "@/components/ui/sidebar"
 
+const TABLET_PORTRAIT_QUERY =
+  "(min-width: 768px) and (max-width: 1023px) and (orientation: portrait)"
+
 export function SidebarAutoClose() {
   const pathname = usePathname()
   const { isMobile, setOpenMobile, setOpen } = useSidebar()
@@ -60,6 +63,35 @@ export function SidebarAutoClose() {
     document.addEventListener("click", handleDocumentClick)
     return () => document.removeEventListener("click", handleDocumentClick)
   }, [handleClose])
+
+  // setOpen berubah identitas setiap state `open` berubah; simpan di ref agar
+  // effect tablet portrait hanya berjalan sekali dan tidak menutup ulang sidebar
+  // setelah pengguna membukanya lewat tombol toggle.
+  const setOpenRef = React.useRef(setOpen)
+  React.useEffect(() => {
+    setOpenRef.current = setOpen
+  }, [setOpen])
+
+  // Tablet portrait: sidebar default tertutup saat dimuat dan saat diputar ke portrait
+  React.useEffect(() => {
+    if (typeof window === "undefined") return
+
+    const collapse = () => {
+      setOpenRef.current(false)
+      // Jaga cookie desktop agar tetap bernilai true
+      document.cookie = `${SIDEBAR_COOKIE_NAME}=true; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+    }
+
+    const mql = window.matchMedia(TABLET_PORTRAIT_QUERY)
+    if (mql.matches) collapse()
+
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      if (event.matches) collapse()
+    }
+
+    mql.addEventListener("change", handleMediaChange)
+    return () => mql.removeEventListener("change", handleMediaChange)
+  }, [])
 
   // Pulihkan status sidebar terbuka saat orientasi diputar atau layar diperlebar ke desktop (>= 1024px)
   React.useEffect(() => {
