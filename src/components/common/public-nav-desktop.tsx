@@ -39,7 +39,7 @@ export function PublicNavDesktop({
       aria-label="Navigasi Desktop"
       className={cn("hidden lg:flex items-center gap-1 xl:gap-1.5", className)}
     >
-      {links.map((item) => {
+      {links.filter((item) => !item.mobileOnly).map((item) => {
         if (item.children && item.children.length > 0) {
           const isDropdownActive =
             isLinkActive(item.href) ||

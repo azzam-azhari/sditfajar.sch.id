@@ -12,6 +12,8 @@ export interface NavLinkItem {
   href: string;
   label: string;
   children?: NavChildItem[];
+  /** Hanya tampil di menu hamburger (mobile), tidak di navbar desktop. */
+  mobileOnly?: boolean;
 }
 
 export const PUBLIC_NAV_LINKS: NavLinkItem[] = [
@@ -45,5 +47,5 @@ export const PUBLIC_NAV_LINKS: NavLinkItem[] = [
   { href: "/berita", label: "Berita" },
   { href: "/marketplace", label: "Marketplace" },
   { href: "/kontak", label: "Kontak" },
-  { href: "/aplikasi", label: "Aplikasi" },
+  { href: "/aplikasi", label: "Aplikasi", mobileOnly: true },
 ];
