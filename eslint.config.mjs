@@ -12,6 +12,13 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bukan kode aplikasi: salinan worktree agen, cache alat, hasil build verifikasi.
+    ".claude/**",
+    ".gstack/**",
+    ".playwright-mcp/**",
+    "graphify-out/**",
+    "src/graphify-out/**",
+    ".next-verify/**",
   ]),
 ]);
 
