@@ -39,11 +39,6 @@ export default async function GuruTahfidzPage(props: { searchParams: Promise<{ m
     ...ctx.assignments.filter((a) => isTahfidzSubject(a.subject)).map((a) => a.classroom.id),
   ]);
 
-  // Murid binaan tahsin aktif (semua pengajar: untuk menandai murid yang sudah dipegang).
-  const links = isTahsinTeacher || isCoordinator ? await getActiveTahsinLinks() : [];
-  const myLinks = links.filter((l) => l.teacher_id === ctx.teacherId);
-  const myTahsinIds = new Set(myLinks.map((l) => l.student_id));
-
   // Pengajar tahsin & koordinator memuat semua murid aktif; guru lain hanya kelas yang diampu.
   const loadAll = isCoordinator || isTahsinTeacher;
   const supabase = await createClient();
@@ -53,7 +48,15 @@ export default async function GuruTahfidzPage(props: { searchParams: Promise<{ m
     .eq('status', 'active')
     .is('left_at', null);
   if (!loadAll) memberQuery = memberQuery.in('classroom_id', classIds.size ? [...classIds] : ['00000000-0000-0000-0000-000000000000']);
-  const { data: members } = await memberQuery;
+
+  // Murid binaan tahsin aktif (semua pengajar: untuk menandai murid yang sudah dipegang).
+  // Diambil bersamaan dengan daftar murid karena keduanya tidak saling bergantung.
+  const [links, { data: members }] = await Promise.all([
+    isTahsinTeacher || isCoordinator ? getActiveTahsinLinks() : Promise.resolve([]),
+    memberQuery,
+  ]);
+  const myLinks = links.filter((l) => l.teacher_id === ctx.teacherId);
+  const myTahsinIds = new Set(myLinks.map((l) => l.student_id));
 
   const allStudents: (StudentOption & { classroomId: string })[] = ((members ?? []) as unknown as MemberRow[])
     .map((m) => ({

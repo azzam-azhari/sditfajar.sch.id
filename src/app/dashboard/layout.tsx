@@ -11,6 +11,15 @@ import { ServiceWorkerRegister } from '@/components/common/service-worker-regist
 
 export const instant = false;
 
+async function getAcademicYearOptions(): Promise<{ id: string; name: string; is_active: boolean }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('academic_years')
+    .select('id, name, is_active')
+    .order('start_date', { ascending: false });
+  return data ?? [];
+}
+
 export default async function DashboardLayout({
   children,
 }: {
@@ -18,19 +27,14 @@ export default async function DashboardLayout({
 }) {
   await connection();
   const profile = await getCurrentProfile();
-  // Permission (dari role + jabatan guru) menentukan menu tambahan, mis. Keuangan untuk bendahara.
-  const permissions = profile ? await getPermissionsForProfile(profile.id, profile.role) : [];
+  const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
 
-  // Pemilih tahun ajaran di header hanya untuk admin & super admin.
-  let academicYears: { id: string; name: string; is_active: boolean }[] | undefined;
-  if (profile?.role === 'admin' || profile?.role === 'super_admin') {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from('academic_years')
-      .select('id, name, is_active')
-      .order('start_date', { ascending: false });
-    academicYears = data ?? [];
-  }
+  const [permissions, academicYears] = await Promise.all([
+    // Permission (dari role + jabatan guru) menentukan menu tambahan, mis. Keuangan untuk bendahara.
+    profile ? getPermissionsForProfile(profile.id, profile.role) : Promise.resolve([]),
+    // Pemilih tahun ajaran di header hanya untuk admin & super admin.
+    isAdmin ? getAcademicYearOptions() : Promise.resolve(undefined),
+  ]);
 
   const user = profile
     ? {

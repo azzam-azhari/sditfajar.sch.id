@@ -21,14 +21,16 @@ export default async function JadwalPage(props: { searchParams: Promise<{ kelas?
 
   // ADMIN: kelola jadwal per rombel
   if (profile.role === 'admin' || profile.role === 'super_admin') {
-    const { data: classrooms } = await supabase
-      .from('classrooms')
-      .select('id, name, academic_years!inner(is_active)')
-      .eq('academic_years.is_active', true)
-      .order('name');
+    const [{ data: classrooms }, semester] = await Promise.all([
+      supabase
+        .from('classrooms')
+        .select('id, name, academic_years!inner(is_active)')
+        .eq('academic_years.is_active', true)
+        .order('name'),
+      getActiveSemester(),
+    ]);
     const classList = (classrooms ?? []).map((c) => ({ id: c.id as string, name: c.name as string }));
     const selected = classList.find((c) => c.id === params.kelas) ?? classList[0] ?? null;
-    const semester = await getActiveSemester();
 
     const [{ data: slots }, { data: teaching }] = selected
       ? await Promise.all([
