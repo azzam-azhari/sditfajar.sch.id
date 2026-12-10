@@ -1,12 +1,20 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { CalendarIcon, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
+
+// Kalender (react-day-picker) baru diunduh saat dibutuhkan, bukan di setiap halaman yang memuat form tanggal.
+// Diunduh lebih awal saat kursor/fokus berada di tombol agar popover tetap terbuka cepat.
+const loadCalendar = () => import("@/components/ui/calendar");
+const Calendar = dynamic(() => loadCalendar().then((m) => m.Calendar), {
+  ssr: false,
+  loading: () => <div className="h-[300px] w-[252px]" aria-busy="true" aria-label="Memuat kalender" />,
+});
 
 export interface DatePickerProps {
   label?: string;
@@ -110,6 +118,8 @@ export function DatePicker({
           <Button
             id={inputId}
             type="button"
+            onPointerEnter={() => void loadCalendar()}
+            onFocus={() => void loadCalendar()}
             variant="outline"
             disabled={disabled}
             className={cn(
