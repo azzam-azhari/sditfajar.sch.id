@@ -43,6 +43,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 24 | `024_auth_sync_inactive_default.sql` | Keamanan: akun auth baru tanpa `user_metadata.role` (Add user di Dashboard **atau** sign-up publik) kini dibuat sebagai `super_admin` **nonaktif**; aktifkan manual dengan `update public.profiles set is_active = true ...` (contoh di kepala file). Tetap matikan "Allow new users to sign up" di Authentication. **Jalankan secepatnya** |
 | 25 | `025_spmb_no_public_insert.sql` | Keamanan: hapus policy insert publik (anon) di `student_registration_applications` & `student_registration_documents`. Pendaftaran tetap jalan karena Server Action memakai service role. **Jalankan secepatnya** |
 | 26 | `026_performance_indexes.sql` | Performa: 31 index untuk kolom filter/urutan/RLS/foreign key (tugas & materi per guru, nilai per rombel-mapel-semester, presensi per jadwal, keuangan, cek status SPMB per No. HP, setoran per guru, perizinan, login No. HP). Hanya menambah index; aman diulang. Jalankan di jam sepi |
+| 27 | `027_rls_auth_uid_initplan.sql` | Performa: 23 policy RLS memakai `(select auth.uid())` agar dihitung sekali per query, bukan per baris. Hak akses tidak berubah; policy yang diubah dicetak sebagai NOTICE. Aman diulang |
 
 ### Seed demo (opsional — jangan di produksi)
 
