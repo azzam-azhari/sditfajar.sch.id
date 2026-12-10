@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { BookOpen, ClipboardList, Inbox, School } from 'lucide-react';
 import { requireRole } from '@/lib/supabase/auth-helpers';
@@ -9,6 +10,7 @@ import { StatCard } from '@/components/common/stat-card';
 import { EmptyState } from '@/components/common/empty-state';
 import { StatusBadge } from '@/components/common/status-badge';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
+import { SectionSkeleton } from '@/components/common/section-skeleton';
 import { SectionCard } from '@/components/lms/section-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -161,9 +163,16 @@ export default async function GuruDashboardPage() {
         </SectionCard>
       </div>
 
-      {ctx.isPrincipal && <PrincipalPanel activeSemesterId={ctx.activeSemesterId} />}
+      {/* Panel berat dimuat terpisah agar ringkasan guru di atas tampil lebih dulu. */}
+      {ctx.isPrincipal && (
+        <Suspense fallback={<SectionSkeleton label="Memuat panel kepala sekolah" />}>
+          <PrincipalPanel activeSemesterId={ctx.activeSemesterId} />
+        </Suspense>
+      )}
       {ctx.homerooms.map((classroom) => (
-        <HomeroomPanel key={classroom.id} classroom={classroom} activeSemesterId={ctx.activeSemesterId} />
+        <Suspense key={classroom.id} fallback={<SectionSkeleton label={`Memuat panel wali kelas ${classroom.name}`} />}>
+          <HomeroomPanel classroom={classroom} activeSemesterId={ctx.activeSemesterId} />
+        </Suspense>
       ))}
     </div>
   );
