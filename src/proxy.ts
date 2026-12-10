@@ -24,6 +24,14 @@ function matchesRoute(pathname: string, path: string) {
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isDashboardRoute = pathname.startsWith('/dashboard');
+  const isGuestRoute = pathname === '/login';
+  const isChangePasswordRoute = pathname === '/ganti-password';
+
+  // Halaman publik tidak membaca sesi: jangan bayar panggilan Auth (getUser) di sini.
+  // Route handler /api tetap lewat updateSession agar token disegarkan seperti sebelumnya.
+  if (!isGuestRoute && !isChangePasswordRoute && !isDashboardRoute && !pathname.startsWith('/api/')) {
+    return NextResponse.next();
+  }
 
   // CSP nonce untuk dashboard: Next.js membaca header CSP di request lalu memasang nonce
   // ke script-nya. Diset sebelum updateSession agar ikut diteruskan oleh NextResponse.next.
@@ -35,9 +43,6 @@ export async function proxy(request: NextRequest) {
 
   const { supabaseResponse, user, supabase } = await updateSession(request);
   if (csp) supabaseResponse.headers.set('Content-Security-Policy', csp);
-
-  const isGuestRoute = pathname === '/login';
-  const isChangePasswordRoute = pathname === '/ganti-password';
 
   // Jika bukan rute yang perlu diproteksi atau diarahkan khusus, teruskan
   if (!isGuestRoute && !isChangePasswordRoute && !isDashboardRoute) {
