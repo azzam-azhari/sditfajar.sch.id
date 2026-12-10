@@ -1,0 +1,38 @@
+import 'server-only';
+import { cacheLife, cacheTag } from 'next/cache';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+/**
+ * Data referensi sekolah yang jarang berubah (tahun ajaran, semester aktif), di-cache
+ * lintas request. Isinya sama untuk semua pengguna dan tidak rahasia, jadi dibaca dengan
+ * admin client (tanpa cookie, syarat 'use cache'). Aksi yang mengubahnya memanggil
+ * updateTag(ACADEMIC_PERIOD_TAG); perubahan langsung lewat SQL Editor terlihat dalam hitungan menit.
+ */
+export const ACADEMIC_PERIOD_TAG = 'academic-periods';
+
+/** Daftar tahun ajaran untuk pemilih di header dashboard (admin). */
+export async function getAcademicYearOptions(): Promise<{ id: string; name: string; is_active: boolean }[]> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(ACADEMIC_PERIOD_TAG);
+  const { data } = await createAdminClient()
+    .from('academic_years')
+    .select('id, name, is_active')
+    .order('start_date', { ascending: false });
+  return data ?? [];
+}
+
+/** Semester aktif pada tahun ajaran aktif. */
+export async function getActiveSemester(): Promise<{ id: string; name: string } | null> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(ACADEMIC_PERIOD_TAG);
+  const { data } = await createAdminClient()
+    .from('semesters')
+    .select('id, name, academic_years!inner(is_active)')
+    .eq('is_active', true)
+    .eq('academic_years.is_active', true)
+    .limit(1)
+    .maybeSingle();
+  return data ? { id: data.id, name: data.name } : null;
+}

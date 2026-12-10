@@ -3,7 +3,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
+import { ACADEMIC_PERIOD_TAG } from '@/lib/data/reference';
 import { findHomeroomConflict, setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
 import {
   academicYearSchema,
@@ -70,6 +71,7 @@ export async function createAcademicYearAction(
     metadata: { name: parsed.data.name },
   });
 
+  updateTag(ACADEMIC_PERIOD_TAG);
   revalidatePath('/dashboard/admin/tahun-ajaran');
   return { success: true, data: { id: data.id }, message: 'Tahun ajaran berhasil dibuat.' };
 }
@@ -101,6 +103,7 @@ export async function setActiveAcademicYearAction(id: string): Promise<ActionRes
     metadata: { name: year.name },
   });
 
+  updateTag(ACADEMIC_PERIOD_TAG);
   revalidatePath('/dashboard', 'layout');
   return { success: true, data: null, message: `Tahun ajaran ${year.name} diaktifkan.` };
 }
@@ -153,6 +156,7 @@ export async function createSemesterAction(
     metadata: { name: parsed.data.name },
   });
 
+  updateTag(ACADEMIC_PERIOD_TAG);
   revalidatePath('/dashboard/admin/tahun-ajaran');
   return { success: true, data: { id: data.id }, message: 'Semester berhasil ditambahkan.' };
 }

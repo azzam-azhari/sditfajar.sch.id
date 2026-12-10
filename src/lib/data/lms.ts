@@ -1,5 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveSemester } from '@/lib/data/reference';
 import { getPermissionsForProfile } from '@/lib/supabase/auth-helpers';
 import type { Permission } from '@/constants/permissions';
 
@@ -56,17 +57,8 @@ function one<T>(value: Maybe<T>): T | null {
   return value ?? null;
 }
 
-export async function getActiveSemester(): Promise<{ id: string; name: string } | null> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from('semesters')
-    .select('id, name, academic_years!inner(is_active)')
-    .eq('is_active', true)
-    .eq('academic_years.is_active', true)
-    .limit(1)
-    .maybeSingle();
-  return data ? { id: data.id, name: data.name } : null;
-}
+/** Semester aktif (di-cache lintas request, lihat lib/data/reference.ts). */
+export { getActiveSemester };
 
 export async function getTeacherContext(profileId: string): Promise<TeacherContext | null> {
   const supabase = await createClient();

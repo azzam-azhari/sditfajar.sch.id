@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { connection } from 'next/server';
 import { getCurrentProfile, getPermissionsForProfile } from '@/lib/supabase/auth-helpers';
-import { createClient } from '@/lib/supabase/server';
+import { getAcademicYearOptions } from '@/lib/data/reference';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SiteHeader } from '@/components/site-header';
@@ -10,15 +10,6 @@ import { SidebarAutoClose } from '@/components/sidebar-auto-close';
 import { ServiceWorkerRegister } from '@/components/common/service-worker-register';
 
 export const instant = false;
-
-async function getAcademicYearOptions(): Promise<{ id: string; name: string; is_active: boolean }[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from('academic_years')
-    .select('id, name, is_active')
-    .order('start_date', { ascending: false });
-  return data ?? [];
-}
 
 export default async function DashboardLayout({
   children,

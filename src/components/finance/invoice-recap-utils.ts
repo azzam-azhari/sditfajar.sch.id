@@ -1,6 +1,6 @@
 /**
- * Logika murni rekap tagihan (tanpa React) agar bisa diuji unit:
- * filter, ringkasan, pagination, dan ekspor CSV.
+ * Logika murni rekap tagihan (tanpa React) agar bisa diuji unit: status, ringkasan, dan ekspor CSV.
+ * Filter dan pagination dihitung di database (RPC invoice_recap, migration 028).
  */
 
 export interface RecapInvoice {
@@ -49,29 +49,6 @@ export function isOverdue(inv: Pick<RecapInvoice, 'status' | 'due_date'>, today:
   return OPEN_STATUSES.has(inv.status) && !!inv.due_date && inv.due_date < today;
 }
 
-function inPeriod(due: string | null, f: Pick<RecapFilters, 'month' | 'from' | 'to'>): boolean {
-  if (f.month) return !!due && due.slice(0, 7) === f.month;
-  if (!f.from && !f.to) return true;
-  if (!due) return false;
-  if (f.from && due < f.from) return false;
-  if (f.to && due > f.to) return false;
-  return true;
-}
-
-export function filterInvoices<T extends RecapInvoice>(rows: T[], f: RecapFilters, today: string): T[] {
-  const q = f.q.trim().toLowerCase();
-  return rows.filter((i) => {
-    if (f.status === 'overdue') {
-      if (!isOverdue(i, today)) return false;
-    } else if (f.status !== 'all' && i.status !== f.status) return false;
-    if (f.type !== 'all' && i.type !== f.type) return false;
-    if (f.classId !== 'all' && i.classroom?.id !== f.classId) return false;
-    if (!inPeriod(i.due_date, f)) return false;
-    if (q && ![i.studentName, i.nis, i.invoice_number ?? '', i.title].some((v) => v.toLowerCase().includes(q))) return false;
-    return true;
-  });
-}
-
 export interface RecapSummary {
   total: { amount: number; count: number };
   paid: { amount: number; count: number };
@@ -109,12 +86,6 @@ export function summarize(rows: RecapInvoice[], today: string): RecapSummary {
     }
   }
   return s;
-}
-
-export function paginate<T>(rows: T[], page: number, pageSize: number): { items: T[]; page: number; pageCount: number } {
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  const safe = Math.min(Math.max(1, page), pageCount);
-  return { items: rows.slice((safe - 1) * pageSize, safe * pageSize), page: safe, pageCount };
 }
 
 const csvCell = (v: string | number) => {

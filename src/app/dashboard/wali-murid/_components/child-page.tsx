@@ -4,6 +4,13 @@ import { getParentChildren, resolveSelectedChild, type ChildRef } from '@/lib/da
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
 import { ChildSelector } from '@/components/lms/child-selector';
+import { SectionSkeleton } from '@/components/common/section-skeleton';
+
+type RenderChild = (child: ChildRef) => Promise<React.ReactNode> | React.ReactNode;
+
+async function ChildContent({ child, render }: { child: ChildRef; render: RenderChild }) {
+  return <>{await render(child)}</>;
+}
 
 /** Kerangka halaman wali murid: memuat anak terhubung dan pemilih anak (`?anak=`). */
 export async function ChildPage({
@@ -15,7 +22,7 @@ export async function ChildPage({
   anak: string | undefined;
   title: string;
   description: string;
-  children: (child: ChildRef) => Promise<React.ReactNode> | React.ReactNode;
+  children: RenderChild;
 }) {
   const { user } = await requireRole(['wali_murid']);
   const list = await getParentChildren(user.id);
@@ -31,7 +38,10 @@ export async function ChildPage({
           selectedId={child.studentId}
         />
       </PageHeader>
-      {await children(child)}
+      {/* Judul dan pemilih anak tampil dulu; isi halaman menyusul begitu datanya siap. */}
+      <React.Suspense key={child.studentId} fallback={<SectionSkeleton />}>
+        <ChildContent child={child} render={children} />
+      </React.Suspense>
     </div>
   );
 }

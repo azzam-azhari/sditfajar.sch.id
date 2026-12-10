@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { filterInvoices, isOverdue, paginate, summarize, toCsv, type RecapFilters, type RecapInvoice } from './invoice-recap-utils';
+import { isOverdue, summarize, toCsv, type RecapInvoice } from './invoice-recap-utils';
 
 const TODAY = '2026-11-22';
-const base: RecapFilters = { q: '', status: 'all', type: 'all', classId: 'all', month: '', from: '', to: '' };
 const inv = (o: Partial<RecapInvoice>): RecapInvoice => ({
   id: Math.random().toString(36),
   invoice_number: 'INV-202611-00001',
@@ -41,26 +40,6 @@ describe('summarize', () => {
     expect(s.outstanding).toEqual({ amount: 550000, count: 2 });
     expect(s.overdue).toEqual({ amount: 350000, count: 1 });
     expect(s.cancelledCount).toBe(1);
-  });
-});
-
-describe('filterInvoices', () => {
-  it('status overdue, jenis, dan pencarian', () => {
-    expect(filterInvoices(rows, { ...base, status: 'overdue' }, TODAY)).toHaveLength(1);
-    expect(filterInvoices(rows, { ...base, type: 'lainnya' }, TODAY)).toHaveLength(1);
-    expect(filterInvoices(rows, { ...base, q: 'siti' }, TODAY)).toHaveLength(1);
-  });
-
-  it('bulan jatuh tempo mengalahkan rentang tanggal; rentang inklusif', () => {
-    expect(filterInvoices(rows, { ...base, month: '2026-12', from: '2026-01-01', to: '2026-01-31' }, TODAY)).toHaveLength(1);
-    expect(filterInvoices(rows, { ...base, from: '2026-11-10', to: '2026-11-30' }, TODAY)).toHaveLength(3);
-  });
-});
-
-describe('paginate', () => {
-  it('menjepit halaman ke rentang valid', () => {
-    const r = paginate([1, 2, 3, 4, 5], 9, 2);
-    expect(r).toEqual({ items: [5], page: 3, pageCount: 3 });
   });
 });
 

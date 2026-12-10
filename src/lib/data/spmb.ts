@@ -1,6 +1,11 @@
 import 'server-only';
+import { cacheLife, cacheTag } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { getPaymentSettings } from '@/lib/data/payment';
+import { PAYMENT_SETTINGS_TAG, getPaymentSettings } from '@/lib/data/payment';
+import { ACADEMIC_PERIOD_TAG } from '@/lib/data/reference';
+
+/** Tag cache info SPMB publik (gelombang dikelola lewat SQL Editor; terlihat dalam hitungan menit). */
+export const SPMB_PUBLIC_TAG = 'spmb-public';
 import type { BankAccount } from '@/validations/payment.schema';
 
 export interface SpmbWave {
@@ -29,6 +34,9 @@ export interface PublicSpmbInfo {
  * anon (RLS), jadi dibaca dengan admin client dan hanya kolom publik yang dikembalikan.
  */
 export async function getPublicSpmbInfo(): Promise<PublicSpmbInfo> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(SPMB_PUBLIC_TAG, ACADEMIC_PERIOD_TAG, PAYMENT_SETTINGS_TAG);
   const admin = createAdminClient();
 
   const [{ data: openWave }, settings] = await Promise.all([

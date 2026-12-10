@@ -1,7 +1,11 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { debounce, parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { TablePagination } from '@/components/common/table-pagination';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,14 +61,24 @@ export interface StudentItem {
 }
 
 interface SiswaClientProps {
-  initialStudents: StudentItem[];
+  /** Satu halaman murid yang sudah difilter di server. */
+  students: StudentItem[];
   classrooms: { id: string; name: string }[];
+  total: number;
+  page: number;
+  pageSize: number;
+  filters: { q: string; kelas: string };
 }
 
-export function SiswaClient({ initialStudents, classrooms }: SiswaClientProps) {
-  const [students, setStudents] = React.useState<StudentItem[]>(initialStudents);
-  const [search, setSearch] = React.useState('');
-  const [selectedClass, setSelectedClass] = React.useState<string>('all');
+export function SiswaClient({ students, classrooms, total, page, pageSize, filters }: SiswaClientProps) {
+  const router = useRouter();
+  // Filter di URL (?q=&kelas=&page=); shallow:false membuat server memuat ulang halaman sesuai filter.
+  const [isLoading, startLoading] = React.useTransition();
+  const [, setQuery] = useQueryStates(
+    { q: parseAsString, kelas: parseAsString, page: parseAsInteger },
+    { history: 'replace', shallow: false, startTransition: startLoading }
+  );
+  const [search, setSearch] = React.useState(filters.q);
   const [isPending, startTransition] = React.useTransition();
 
   // Edit Modal State
@@ -76,21 +90,6 @@ export function SiswaClient({ initialStudents, classrooms }: SiswaClientProps) {
   const [birthDate, setBirthDate] = React.useState('');
   const [address, setAddress] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
-
-  const filtered = React.useMemo(() => {
-    return students.filter((s) => {
-      const matchSearch =
-        s.nis.includes(search) ||
-        (s.nisn && s.nisn.includes(search)) ||
-        (s.profiles?.name && s.profiles.name.toLowerCase().includes(search.toLowerCase()));
-
-      const matchClass =
-        selectedClass === 'all' ||
-        s.class_students?.some((cs) => cs.classrooms?.id === selectedClass);
-
-      return matchSearch && matchClass;
-    });
-  }, [students, search, selectedClass]);
 
   const openEditModal = (student: StudentItem) => {
     setEditStudent(student);
@@ -120,23 +119,8 @@ export function SiswaClient({ initialStudents, classrooms }: SiswaClientProps) {
 
       if (res.success) {
         toast.success(res.message);
-        setStudents((prev) =>
-          prev.map((s) =>
-            s.id === editStudent.id
-              ? {
-                  ...s,
-                  nis,
-                  nisn: nisn || null,
-                  gender,
-                  birth_place: birthPlace,
-                  birth_date: birthDate,
-                  address,
-                  is_active: isActive,
-                }
-              : s
-          )
-        );
         setEditStudent(null);
+        router.refresh();
       } else {
         toast.error(res.error);
       }
@@ -239,12 +223,15 @@ export function SiswaClient({ initialStudents, classrooms }: SiswaClientProps) {
             <Input
               placeholder="Cari NIS, NISN, atau nama murid..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setQuery({ q: e.target.value || null, page: null }, { limitUrlUpdates: debounce(300) });
+              }}
               className="pl-8 text-xs h-9"
             />
           </div>
 
-          <Select value={selectedClass} onValueChange={setSelectedClass}>
+          <Select value={filters.kelas} onValueChange={(v) => setQuery({ kelas: v === 'all' ? null : v, page: null })}>
             <SelectTrigger className="w-[150px] text-xs h-9">
               <SelectValue placeholder="Semua Rombel" />
             </SelectTrigger>
@@ -260,7 +247,10 @@ export function SiswaClient({ initialStudents, classrooms }: SiswaClientProps) {
         </div>
       </div>
 
-      <ZebraDataTable data={filtered} columns={columns} emptyText="Tidak ada data murid yang sesuai." />
+      <div aria-busy={isLoading} className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')}>
+        <ZebraDataTable data={students} columns={columns} emptyText="Tidak ada data murid yang sesuai." />
+        <TablePagination page={page} pageSize={pageSize} total={total} />
+      </div>
 
       {/* Modal Edit Biodata Murid */}
       <Dialog open={!!editStudent} onOpenChange={() => setEditStudent(null)}>

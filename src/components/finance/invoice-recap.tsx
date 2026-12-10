@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { debounce, parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { debounce, useQueryStates } from 'nuqs';
+import { toast } from 'sonner';
 import {
   AlertTriangle, Banknote, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Download, Eye,
   FileText, FilterX, MoreHorizontal, Pencil, Receipt, Search, Wallet, XCircle,
@@ -15,29 +16,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { INVOICE_LABEL, INVOICE_VARIANT, rupiah } from '@/components/lms/marketplace-labels';
+import { INVOICE_VARIANT, invoiceStatusLabel, rupiah } from '@/components/lms/marketplace-labels';
 import { INVOICE_TYPES, INVOICE_TYPE_LABELS } from '@/validations/payment.schema';
-import { formatDate, jakartaToday } from '@/lib/date';
+import { exportInvoiceRecapCsvAction } from '@/actions/payment.actions';
+import { formatDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
-import type { FinanceInvoice } from './finance-console';
-import {
-  RECAP_STATUSES, RECAP_STATUS_LABELS, filterInvoices, isOverdue, paginate, summarize, toCsv, type RecapFilters,
-} from './invoice-recap-utils';
+import type { FinanceInvoice, FinanceRecapView } from './finance-console';
+import { RECAP_STATUSES, RECAP_STATUS_LABELS, isOverdue, type RecapFilters } from './invoice-recap-utils';
+import { recapParams } from './invoice-recap-params';
 import { DatePicker } from "@/components/common/date-picker";
-
-const PAGE_SIZE = 20;
-
-/** Filter tersimpan di URL (?q=&status=&jenis=&kelas=&bulan=&dari=&sampai=&hal=) agar bisa dibagikan/di-bookmark. */
-const recapParams = {
-  q: parseAsString.withDefault(''),
-  status: parseAsStringLiteral(RECAP_STATUSES).withDefault('all'),
-  jenis: parseAsString.withDefault('all'),
-  kelas: parseAsString.withDefault('all'),
-  bulan: parseAsString.withDefault(''),
-  dari: parseAsString.withDefault(''),
-  sampai: parseAsString.withDefault(''),
-  hal: parseAsInteger.withDefault(1),
-};
 
 export interface InvoiceRecapActions {
   onDetail: (i: FinanceInvoice) => void;
@@ -46,7 +33,7 @@ export interface InvoiceRecapActions {
   onCancel: (i: FinanceInvoice) => void;
 }
 
-const statusLabel = (status: string) => (status === 'pending' ? 'Menunggu verifikasi' : INVOICE_LABEL[status] ?? status);
+const statusLabel = invoiceStatusLabel;
 
 function InvoiceStatus({ invoice, today }: { invoice: FinanceInvoice; today: string }) {
   return (
@@ -132,27 +119,23 @@ function SummaryCard({
 }
 
 export function InvoiceRecap({
-  invoices,
+  recap,
   classrooms,
   canManage,
   actions,
 }: {
-  invoices: FinanceInvoice[];
+  recap: FinanceRecapView;
   classrooms: { id: string; name: string }[];
   canManage: boolean;
   actions: InvoiceRecapActions;
 }) {
-  const [params, setParams] = useQueryStates(recapParams, { history: 'replace' });
-  const [today] = React.useState(() => jakartaToday());
+  // Filter di URL; shallow:false membuat server memuat ulang halaman rekap sesuai filter.
+  const [isLoading, startTransition] = React.useTransition();
+  const [params, setParams] = useQueryStates(recapParams, { history: 'replace', shallow: false, startTransition });
   const [searchDraft, setSearchDraft] = React.useState(params.q);
+  const [isExporting, startExport] = React.useTransition();
 
-  const { q, status, jenis, kelas, bulan, dari, sampai } = params;
-  const filtered = React.useMemo(
-    () => filterInvoices(invoices, { q, status, type: jenis, classId: kelas, month: bulan, from: dari, to: sampai }, today),
-    [invoices, today, q, status, jenis, kelas, bulan, dari, sampai]
-  );
-  const summary = React.useMemo(() => summarize(filtered, today), [filtered, today]);
-  const { items, page, pageCount } = paginate(filtered, params.hal, PAGE_SIZE);
+  const { rows: items, total, all, summary, page, pageCount, today } = recap;
 
   const hasFilter = !!(params.q || params.status !== 'all' || params.jenis !== 'all' || params.kelas !== 'all' || params.bulan || params.dari || params.sampai);
   /** Ubah filter dan kembali ke halaman 1. */
@@ -162,17 +145,25 @@ export function InvoiceRecap({
     setParams({ q: '', status: 'all', jenis: 'all', kelas: 'all', bulan: '', dari: '', sampai: '', hal: 1 });
   };
 
-  const exportCsv = () => {
-    const csv = toCsv(filtered, { type: (t) => INVOICE_TYPE_LABELS[t] ?? t, status: statusLabel }, today);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const period = params.bulan || [params.dari, params.sampai].filter(Boolean).join('_sd_') || 'semua';
-    a.href = url;
-    a.download = `rekap-tagihan-${period}-${today}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportCsv = () =>
+    startExport(async () => {
+      const res = await exportInvoiceRecapCsvAction({
+        q: params.q, status: params.status, type: params.jenis, classId: params.kelas,
+        month: params.bulan, from: params.dari, to: params.sampai,
+      });
+      if (!res.success) {
+        toast.error(res.error);
+        return;
+      }
+      const blob = new Blob([res.data.csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const period = params.bulan || [params.dari, params.sampai].filter(Boolean).join('_sd_') || 'semua';
+      a.href = url;
+      a.download = `rekap-tagihan-${period}-${today}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
 
   const periodLabel = params.bulan
     ? new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(`${params.bulan}-01T00:00:00+07:00`))
@@ -269,7 +260,7 @@ export function InvoiceRecap({
         </div>
         <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            Menampilkan <span className="font-semibold text-foreground">{filtered.length.toLocaleString('id-ID')}</span> dari {invoices.length.toLocaleString('id-ID')} tagihan
+            Menampilkan <span className="font-semibold text-foreground">{total.toLocaleString('id-ID')}</span> dari {all.toLocaleString('id-ID')} tagihan
           </p>
           <div className="flex gap-2">
             {hasFilter && (
@@ -277,23 +268,23 @@ export function InvoiceRecap({
                 <FilterX className="size-3.5" /> Reset filter
               </Button>
             )}
-            <Button variant="outline" size="sm" className="h-9 text-xs" onClick={exportCsv} disabled={filtered.length === 0}>
-              <Download className="size-3.5" /> Export CSV ({filtered.length})
+            <Button variant="outline" size="sm" className="h-9 text-xs" onClick={exportCsv} disabled={total === 0 || isExporting}>
+              <Download className="size-3.5" /> {isExporting ? 'Menyiapkan…' : `Export CSV (${total})`}
             </Button>
           </div>
         </div>
       </section>
 
       {/* Data */}
-      {filtered.length === 0 ? (
+      {total === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border/80 bg-card px-6 py-12 text-center">
           <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true">
             <FileText className="size-5" />
           </span>
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">{invoices.length === 0 ? 'Belum ada tagihan' : 'Tidak ada tagihan sesuai filter'}</p>
+            <p className="text-sm font-semibold text-foreground">{all === 0 ? 'Belum ada tagihan' : 'Tidak ada tagihan sesuai filter'}</p>
             <p className="text-xs text-muted-foreground">
-              {invoices.length === 0 ? 'Buat tagihan pertama lewat tombol "Buat Tagihan".' : 'Ubah kata kunci, status, atau periode untuk melihat data lain.'}
+              {all === 0 ? 'Buat tagihan pertama lewat tombol "Buat Tagihan".' : 'Ubah kata kunci, status, atau periode untuk melihat data lain.'}
             </p>
           </div>
           {hasFilter && (
@@ -305,7 +296,7 @@ export function InvoiceRecap({
       ) : (
         <>
           {/* Desktop: tabel dengan header sticky */}
-          <div className="hidden max-h-[65vh] overflow-auto rounded-xl border border-border/80 bg-card md:block">
+          <div aria-busy={isLoading} className={cn('hidden max-h-[65vh] overflow-auto rounded-xl border border-border/80 bg-card transition-opacity md:block', isLoading && 'opacity-60')}>
             <table className="w-full border-collapse text-left text-sm">
               <caption className="sr-only">Daftar tagihan sesuai filter, halaman {page} dari {pageCount}</caption>
               <thead className="sticky top-0 z-10 whitespace-nowrap bg-muted text-[11px] font-semibold uppercase tracking-wider text-muted-foreground shadow-[0_1px_0_var(--border)]">
@@ -340,7 +331,7 @@ export function InvoiceRecap({
           </div>
 
           {/* Mobile: kartu */}
-          <ul role="list" className="space-y-2 md:hidden">
+          <ul role="list" aria-busy={isLoading} className={cn('space-y-2 transition-opacity md:hidden', isLoading && 'opacity-60')}>
             {items.map((i) => (
               <li key={i.id} className="rounded-xl border border-border/80 bg-card p-4">
                 <div className="flex items-start justify-between gap-2">
