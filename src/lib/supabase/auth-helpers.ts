@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { Profile } from '@/types/auth.types';
@@ -6,23 +7,32 @@ import { PERMISSIONS, Permission, isPermission, roleHasAllPermissions } from '@/
 import { redirect } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
 
-export async function getCurrentUser(): Promise<User | null> {
+/*
+ * Semua helper di bawah dibungkus React cache(): dalam satu request (layout, page,
+ * Server Action, writeAudit) panggilan Auth dan query profil hanya terjadi sekali.
+ * Cache hidup per request, jadi request berikutnya selalu membaca data terbaru.
+ */
+
+const PROFILE_COLUMNS =
+  'id, name, email, login_identifier, role, avatar_url, phone, is_active, must_change_password, created_at, updated_at';
+
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   await connection();
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   return user;
-}
+});
 
-export async function getCurrentProfile(): Promise<Profile | null> {
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const user = await getCurrentUser();
   if (!user) return null;
 
   const supabase = await createClient();
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('*')
+    .select(PROFILE_COLUMNS)
     .eq('id', user.id)
     .single();
 
@@ -31,7 +41,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
   }
 
   return profile as Profile;
-}
+});
 
 export async function requireUser(): Promise<{ user: User; profile: Profile }> {
   const user = await getCurrentUser();
@@ -58,23 +68,7 @@ export async function requireUser(): Promise<{ user: User; profile: Profile }> {
 export async function requireRole(
   allowedRoles: UserRole[]
 ): Promise<{ user: User; profile: Profile }> {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect('/login');
-  }
-
-  const profile = await getCurrentProfile();
-  if (!profile) {
-    redirect('/login');
-  }
-
-  if (!profile.is_active) {
-    redirect('/login?error=inactive');
-  }
-
-  if (profile.must_change_password) {
-    redirect('/ganti-password');
-  }
+  const { user, profile } = await requireUser();
 
   if (!allowedRoles.includes(profile.role)) {
     redirect(ROLE_DASHBOARD_PATH[profile.role] || '/login');
@@ -87,10 +81,10 @@ export async function requireRole(
  * Permission efektif: admin/super admin = semua; guru = gabungan permission dari
  * semua jabatan aktif; role lain = tidak ada. Cermin dari fungsi SQL has_permission().
  */
-export async function getPermissionsForProfile(
+export const getPermissionsForProfile = cache(async (
   profileId: string,
   role: UserRole
-): Promise<Permission[]> {
+): Promise<Permission[]> => {
   if (roleHasAllPermissions(role)) return [...PERMISSIONS];
   if (role !== 'guru') return [];
 
@@ -112,7 +106,7 @@ export async function getPermissionsForProfile(
     }
   }
   return PERMISSIONS.filter((p) => granted.has(p));
-}
+});
 
 /** Seperti requireUser, lalu redirect ke dashboard role bila permission tidak dimiliki. */
 export async function requirePermission(
