@@ -33,6 +33,10 @@ const INVALID_CREDENTIALS: ActionError = {
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
+/** Kolom profil yang dibutuhkan alur login saja (bukan select('*')). */
+const LOGIN_PROFILE_COLUMNS = 'id, email, role, is_active, must_change_password';
+type LoginProfile = Pick<Profile, 'id' | 'email' | 'role' | 'is_active' | 'must_change_password'>;
+
 /**
  * Rate limit login berbasis tabel login_attempts (migration 000013).
  * Jika tabel belum ada (migration belum dijalankan), login tetap berjalan
@@ -123,26 +127,31 @@ export async function loginAction(
       ? ['email', 'login_identifier']
       : ['login_identifier', 'phone'];
 
-    const found = new Map<string, Profile>();
-    for (const value of candidates) {
-      for (const column of columns) {
-        let query = adminSupabase.from('profiles').select('*');
-        query =
+    // Semua kombinasi (kandidat x kolom) dijalankan bersamaan, bukan satu per satu.
+    const lookups = candidates.flatMap((value) =>
+      columns.map((column) => {
+        const query = adminSupabase.from('profiles').select(LOGIN_PROFILE_COLUMNS);
+        return (
           column === 'email'
             ? query.ilike(column, value.replace(/[\\%_]/g, '\\$&'))
-            : query.eq(column, value);
-        const { data, error } = await query.limit(3);
-        if (error) {
-          console.error('[Auth] Query profil gagal:', error.message);
-          return {
-            success: false,
-            title: 'Kendala Database',
-            error: 'Gagal membaca basis data sekolah. Silakan coba beberapa saat lagi.',
-            code: 'SERVER_ERROR',
-          };
-        }
-        for (const row of (data ?? []) as Profile[]) found.set(row.id, row);
+            : query.eq(column, value)
+        ).limit(3);
+      })
+    );
+    const results = await Promise.all(lookups);
+
+    const found = new Map<string, LoginProfile>();
+    for (const { data, error } of results) {
+      if (error) {
+        console.error('[Auth] Query profil gagal:', error.message);
+        return {
+          success: false,
+          title: 'Kendala Database',
+          error: 'Gagal membaca basis data sekolah. Silakan coba beberapa saat lagi.',
+          code: 'SERVER_ERROR',
+        };
       }
+      for (const row of (data ?? []) as LoginProfile[]) found.set(row.id, row);
     }
 
     // 3. Akun tidak ditemukan: pesan sama dengan kata sandi salah.
@@ -154,7 +163,7 @@ export async function loginAction(
     // 4. Autentikasi ke Supabase Auth. Bila identitas cocok dengan >1 akun
     // (mis. NIS sama dengan No. HP wali), kata sandi yang menentukan akunnya.
     const serverSupabase = await createClient();
-    let profile: Profile | null = null;
+    let profile: LoginProfile | null = null;
     for (const candidate of Array.from(found.values()).slice(0, 3)) {
       const { error: authError } = await serverSupabase.auth.signInWithPassword({
         email: candidate.email,
