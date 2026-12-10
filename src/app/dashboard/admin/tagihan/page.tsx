@@ -4,7 +4,7 @@ import { FinanceConsoleSection } from '@/components/finance/finance-page';
 
 export const instant = false;
 
-export default async function AdminTagihanPage() {
+export default async function AdminTagihanPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireRole(['admin', 'super_admin']);
   return (
     <div className="space-y-6">
@@ -12,7 +12,7 @@ export default async function AdminTagihanPage() {
         title="Tagihan & Pembayaran"
         description="Buat tagihan SPP, iuran, dan daftar ulang; verifikasi bukti transfer wali murid; catat pembayaran tunai. Status lunas hanya terjadi lewat verifikasi atau pencatatan tunai."
       />
-      <FinanceConsoleSection canManageInvoices />
+      <FinanceConsoleSection canManageInvoices searchParams={props.searchParams} />
     </div>
   );
 }

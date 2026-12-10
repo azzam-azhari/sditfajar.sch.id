@@ -2,6 +2,7 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type { BankAccount } from '@/validations/payment.schema';
+import type { RecapFilters, RecapInvoice, RecapSummary } from '@/components/finance/invoice-recap-utils';
 
 export interface PaymentSettingsView {
   id: string | null;
@@ -109,7 +110,7 @@ export const INVOICE_SELECT =
  * mengembalikan daftar kosong, agar kegagalan tidak terbaca sebagai "belum ada tagihan".
  */
 export async function getInvoices(
-  filter?: { studentIds?: string[] },
+  filter?: { studentIds?: string[]; status?: string },
   options?: { throwOnError?: boolean }
 ): Promise<InvoiceRow[]> {
   const supabase = await createClient();
@@ -118,6 +119,7 @@ export async function getInvoices(
     if (filter.studentIds.length === 0) return [];
     query = query.in('student_id', filter.studentIds);
   }
+  if (filter?.status) query = query.eq('status', filter.status);
   const { data, error } = await query;
   if (error && options?.throwOnError) throw new Error(`Gagal memuat tagihan: ${error.message}`);
   return ((data ?? []) as unknown as InvoiceRow[]).map((i) => ({
@@ -132,4 +134,123 @@ export async function getInvoices(
 export function classroomOf(row: InvoiceRow): { id: string; name: string } | null {
   const active = row.students?.class_students?.find((c) => c.status === 'active' && !c.left_at);
   return active?.classrooms ?? null;
+}
+
+/** Satu baris rekap tagihan (sudah datar: nama murid, NIS, kelas aktif). */
+export interface InvoiceRecapRow extends RecapInvoice {
+  marketplace_order_id: string | null;
+}
+
+export interface InvoiceRecapResult {
+  /** Jumlah tagihan sesuai filter. */
+  total: number;
+  /** Jumlah seluruh tagihan yang terlihat pengguna. */
+  all: number;
+  summary: RecapSummary;
+  rows: InvoiceRecapRow[];
+}
+
+interface RecapRpcRow {
+  id: string;
+  invoice_number: string | null;
+  type: string;
+  title: string;
+  amount: number | string;
+  due_date: string | null;
+  status: string;
+  created_at: string;
+  marketplace_order_id: string | null;
+  student_name: string;
+  nis: string;
+  classroom_id: string | null;
+  classroom_name: string | null;
+}
+
+interface RecapRpcResult {
+  total: number;
+  all: number;
+  summary: Record<
+    | 'total_amount' | 'total_count' | 'paid_amount' | 'paid_count' | 'outstanding_amount'
+    | 'outstanding_count' | 'overdue_amount' | 'overdue_count' | 'cancelled_count',
+    number | string
+  >;
+  rows: RecapRpcRow[];
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Rekap tagihan dihitung di database (RPC invoice_recap, migration 028): filter, ringkasan,
+ * dan satu halaman baris. `page: null` mengambil semua baris hasil filter (untuk ekspor CSV).
+ * Nilai filter dari URL yang tidak valid diabaikan, bukan dikirim mentah ke database.
+ */
+export async function getInvoiceRecap(
+  f: RecapFilters,
+  today: string,
+  page: { page: number; pageSize: number } | null
+): Promise<InvoiceRecapResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('invoice_recap', {
+    p_q: f.q.trim().slice(0, 100),
+    p_status: f.status,
+    p_type: f.type || 'all',
+    p_class_id: UUID_RE.test(f.classId) ? f.classId : null,
+    p_month: MONTH_RE.test(f.month) ? f.month : '',
+    p_from: DATE_RE.test(f.from) ? f.from : null,
+    p_to: DATE_RE.test(f.to) ? f.to : null,
+    p_today: today,
+    p_limit: page ? page.pageSize : null,
+    p_offset: page ? (Math.max(1, page.page) - 1) * page.pageSize : 0,
+  });
+  if (error) throw new Error(`Gagal memuat rekap tagihan: ${error.message}`);
+  const r = data as RecapRpcResult;
+  const n = (v: number | string) => Number(v);
+  return {
+    total: n(r.total),
+    all: n(r.all),
+    summary: {
+      total: { amount: n(r.summary.total_amount), count: n(r.summary.total_count) },
+      paid: { amount: n(r.summary.paid_amount), count: n(r.summary.paid_count) },
+      outstanding: { amount: n(r.summary.outstanding_amount), count: n(r.summary.outstanding_count) },
+      overdue: { amount: n(r.summary.overdue_amount), count: n(r.summary.overdue_count) },
+      cancelledCount: n(r.summary.cancelled_count),
+    },
+    rows: r.rows.map((row) => ({
+      id: row.id,
+      invoice_number: row.invoice_number,
+      type: row.type,
+      title: row.title,
+      amount: n(row.amount),
+      due_date: row.due_date,
+      status: row.status,
+      created_at: row.created_at,
+      marketplace_order_id: row.marketplace_order_id,
+      studentName: row.student_name,
+      nis: row.nis,
+      classroom: row.classroom_id ? { id: row.classroom_id, name: row.classroom_name ?? '-' } : null,
+    })),
+  };
+}
+
+export type InvoiceProof = InvoiceRow['payment_proofs'][number];
+
+/** Bukti transfer untuk sekumpulan tagihan (satu halaman rekap), terbaru dulu. */
+export async function getProofsForInvoices(invoiceIds: string[]): Promise<Map<string, InvoiceProof[]>> {
+  const map = new Map<string, InvoiceProof[]>();
+  if (invoiceIds.length === 0) return map;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('payment_proofs')
+    .select('id, invoice_id, status, amount, transfer_date, sender_name, sender_bank, notes, review_notes, created_at')
+    .in('invoice_id', invoiceIds)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Gagal memuat bukti transfer: ${error.message}`);
+  for (const { invoice_id, ...p } of data ?? []) {
+    const list = map.get(invoice_id) ?? [];
+    list.push({ ...p, amount: Number(p.amount) });
+    map.set(invoice_id, list);
+  }
+  return map;
 }

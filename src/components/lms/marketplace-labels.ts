@@ -26,6 +26,11 @@ export const INVOICE_LABEL: Record<string, string> = {
   cancelled: 'Dibatalkan',
 };
 
+/** Label status tagihan untuk staf keuangan: "pending" berarti bukti transfer menunggu verifikasi. */
+export function invoiceStatusLabel(status: string): string {
+  return status === 'pending' ? 'Menunggu verifikasi' : INVOICE_LABEL[status] ?? status;
+}
+
 export const INVOICE_VARIANT: Record<string, Variant> = {
   draft: 'neutral',
   unpaid: 'warning',

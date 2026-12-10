@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Banknote, Check, FileText, Pencil, Plus, Receipt, X, XCircle } from 'lucide-react';
+import { Check, FileText, Plus, Receipt, X } from 'lucide-react';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import { INVOICE_LABEL, INVOICE_VARIANT, rupiah } from '@/components/lms/marketp
 import { INVOICE_TYPES, INVOICE_TYPE_LABELS } from '@/validations/payment.schema';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { InvoiceRecap } from './invoice-recap';
+import type { RecapSummary } from './invoice-recap-utils';
 import { DatePicker } from "@/components/common/date-picker";
 
 export interface FinanceInvoice {
@@ -54,15 +55,32 @@ export interface FinanceInvoice {
 
 type Run = (fn: () => Promise<{ success: boolean; message?: string; error?: string }>, after?: () => void) => void;
 
+/** Satu halaman rekap tagihan yang sudah difilter di server. */
+export interface FinanceRecapView {
+  rows: FinanceInvoice[];
+  /** Jumlah tagihan sesuai filter. */
+  total: number;
+  /** Jumlah seluruh tagihan. */
+  all: number;
+  summary: RecapSummary;
+  page: number;
+  pageCount: number;
+  /** Tanggal hari ini (YYYY-MM-DD, zona sekolah) yang dipakai server untuk "lewat tempo". */
+  today: string;
+}
+
 export function FinanceConsole({
-  invoices,
+  recap,
+  pendingInvoices,
   canManageInvoices,
   classrooms,
   students,
   defaultMonth,
   defaultYear,
 }: {
-  invoices: FinanceInvoice[];
+  recap: FinanceRecapView;
+  /** Tagihan dengan bukti transfer yang menunggu verifikasi. */
+  pendingInvoices: FinanceInvoice[];
   canManageInvoices: boolean;
   classrooms: { id: string; name: string }[];
   students: { id: string; label: string }[];
@@ -84,10 +102,6 @@ export function FinanceConsole({
       } else toast.error(res.error);
     });
 
-  const [status, setStatus] = React.useState('active');
-  const [type, setType] = React.useState('all');
-  const [classId, setClassId] = React.useState('all');
-  const [search, setSearch] = React.useState('');
   const [reviewing, setReviewing] = React.useState<{ invoice: FinanceInvoice; mode: 'approve' | 'reject' } | null>(null);
   const [reviewText, setReviewText] = React.useState('');
   const [cashFor, setCashFor] = React.useState<FinanceInvoice | null>(null);
@@ -96,17 +110,6 @@ export function FinanceConsole({
   const [editing, setEditing] = React.useState<FinanceInvoice | null>(null);
   const [detail, setDetail] = React.useState<FinanceInvoice | null>(null);
   const [cancelling, setCancelling] = React.useState<FinanceInvoice | null>(null);
-
-  const pendingProofs = invoices.filter((i) => i.status === 'pending' && i.proofs.some((p) => p.status === 'pending'));
-  const filtered = invoices.filter((i) => {
-    if (status === 'active' && !['unpaid', 'pending'].includes(i.status)) return false;
-    if (status !== 'active' && status !== 'all' && i.status !== status) return false;
-    if (type !== 'all' && i.type !== type) return false;
-    if (classId !== 'all' && i.classroom?.id !== classId) return false;
-    const q = search.trim().toLowerCase();
-    if (q && ![i.studentName, i.nis, i.invoice_number ?? '', i.title].some((v) => v.toLowerCase().includes(q))) return false;
-    return true;
-  });
 
   const openProof = (proofId: string) => {
     const win = window.open('about:blank', '_blank');
@@ -130,11 +133,11 @@ export function FinanceConsole({
   };
 
   return (
-    <Tabs defaultValue={pendingProofs.length && !hasRecapParams ? 'verifikasi' : 'tagihan'} className="space-y-4">
+    <Tabs defaultValue={pendingInvoices.length && !hasRecapParams ? 'verifikasi' : 'tagihan'} className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <TabsList>
-          <TabsTrigger value="verifikasi" className="text-xs">Verifikasi Bukti ({pendingProofs.length})</TabsTrigger>
-          <TabsTrigger value="tagihan" className="text-xs">Tagihan ({invoices.length})</TabsTrigger>
+          <TabsTrigger value="verifikasi" className="text-xs">Verifikasi Bukti ({pendingInvoices.length})</TabsTrigger>
+          <TabsTrigger value="tagihan" className="text-xs">Tagihan ({recap.all})</TabsTrigger>
         </TabsList>
         {canManageInvoices && (
           <Button size="sm" className="h-9 text-xs" onClick={() => setCreateOpen(true)}>
@@ -145,7 +148,7 @@ export function FinanceConsole({
 
       <TabsContent value="verifikasi">
         <ZebraDataTable<FinanceInvoice>
-          data={pendingProofs}
+          data={pendingInvoices}
           keyExtractor={(i) => i.id}
           emptyText="Tidak ada bukti pembayaran yang menunggu verifikasi."
           columns={[
@@ -198,108 +201,17 @@ export function FinanceConsole({
       </TabsContent>
 
       <TabsContent value="tagihan" className="space-y-3">
-        {canManageInvoices ? (
-          <InvoiceRecap
-            invoices={invoices}
-            classrooms={classrooms}
-            canManage={canManageInvoices}
-            actions={{
-              onDetail: setDetail,
-              onCash: (i) => { setCashFor(i); setCashNote(''); },
-              onEdit: setEditing,
-              onCancel: setCancelling,
-            }}
-          />
-        ) : (
-        <>
-        <div className="grid gap-2 sm:grid-cols-4">
-          <Input placeholder="Cari nama, NIS, nomor tagihan…" aria-label="Cari tagihan" className="h-9 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="h-9 w-full text-xs" aria-label="Filter status"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active" className="text-xs">Belum lunas</SelectItem>
-              <SelectItem value="paid" className="text-xs">Lunas</SelectItem>
-              <SelectItem value="cancelled" className="text-xs">Dibatalkan</SelectItem>
-              <SelectItem value="all" className="text-xs">Semua status</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={type} onValueChange={setType}>
-            <SelectTrigger className="h-9 w-full text-xs" aria-label="Filter jenis"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all" className="text-xs">Semua jenis</SelectItem>
-              {[...INVOICE_TYPES, 'marketplace'].map((t) => (
-                <SelectItem key={t} value={t} className="text-xs">{INVOICE_TYPE_LABELS[t]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={classId} onValueChange={setClassId}>
-            <SelectTrigger className="h-9 w-full text-xs" aria-label="Filter kelas"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all" className="text-xs">Semua kelas</SelectItem>
-              {classrooms.map((c) => (
-                <SelectItem key={c.id} value={c.id} className="text-xs">{c.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <ZebraDataTable<FinanceInvoice>
-          data={filtered}
-          keyExtractor={(i) => i.id}
-          emptyText="Tidak ada tagihan sesuai filter."
-          columns={[
-            {
-              header: 'Tagihan',
-              cell: (i) => (
-                <div className="space-y-0.5">
-                  <div className="font-medium text-foreground">{i.title}</div>
-                  <div className="font-mono text-[11px] text-muted-foreground">{i.invoice_number} · {INVOICE_TYPE_LABELS[i.type] ?? i.type}</div>
-                </div>
-              ),
-            },
-            {
-              header: 'Murid',
-              cell: (i) => (
-                <div className="text-xs">
-                  <div>{i.studentName}</div>
-                  <div className="text-muted-foreground font-mono">{i.nis} · {i.classroom?.name ?? '-'}</div>
-                </div>
-              ),
-            },
-            { header: 'Nominal', isMono: true, align: 'right', cell: (i) => rupiah(i.amount) },
-            { header: 'Jatuh Tempo', isMono: true, cell: (i) => formatDate(i.due_date) },
-            { header: 'Status', cell: statusBadge },
-            {
-              header: 'Aksi',
-              align: 'right',
-              cell: (i) => (
-                <div className="flex justify-end gap-1">
-                  {i.status === 'paid' && (
-                    <Button asChild size="sm" variant="outline" className="h-7 text-xs">
-                      <Link href={`/dashboard/kuitansi/${i.id}`} target="_blank" rel="noopener noreferrer" aria-label={`Buka kuitansi ${i.invoice_number ?? ""} di tab baru`}><Receipt className="size-3.5" /> Kuitansi</Link>
-                    </Button>
-                  )}
-                  {(i.status === 'unpaid' || i.status === 'pending') && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setCashFor(i); setCashNote(''); }}>
-                      <Banknote className="size-3.5" /> Tunai
-                    </Button>
-                  )}
-                  {canManageInvoices && i.status === 'unpaid' && !i.marketplace_order_id && (
-                    <>
-                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Ubah ${i.title}`} onClick={() => setEditing(i)}>
-                        <Pencil className="size-3.5" />
-                      </Button>
-                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" aria-label={`Batalkan ${i.title}`} onClick={() => run(() => cancelInvoiceAction(i.id))} disabled={isPending}>
-                        <XCircle className="size-3.5" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              ),
-            },
-          ]}
+        <InvoiceRecap
+          recap={recap}
+          classrooms={classrooms}
+          canManage={canManageInvoices}
+          actions={{
+            onDetail: setDetail,
+            onCash: (i) => { setCashFor(i); setCashNote(''); },
+            onEdit: setEditing,
+            onCancel: setCancelling,
+          }}
         />
-        </>
-        )}
       </TabsContent>
 
       {/* Detail tagihan (admin) */}

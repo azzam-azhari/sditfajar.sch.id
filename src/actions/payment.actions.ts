@@ -7,11 +7,14 @@ import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
-import { getPaymentSettings, isPayable } from '@/lib/data/payment';
+import { getInvoiceRecap, getPaymentSettings, isPayable } from '@/lib/data/payment';
+import { jakartaToday } from '@/lib/date';
+import { RECAP_STATUSES, toCsv, type RecapFilters } from '@/components/finance/invoice-recap-utils';
+import { invoiceStatusLabel } from '@/components/lms/marketplace-labels';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import type { ActionResult } from '@/types/action.types';
 import {
-  cashPaymentSchema, invoiceCreateSchema, invoiceUpdateSchema, paymentProofSchema, paymentSettingsSchema,
+  INVOICE_TYPE_LABELS, cashPaymentSchema, invoiceCreateSchema, invoiceUpdateSchema, paymentProofSchema, paymentSettingsSchema,
   rejectProofSchema, reviewProofSchema,
   type CashPaymentInput, type InvoiceCreateInput, type InvoiceUpdateInput, type PaymentProofInput,
   type PaymentSettingsInput, type RejectProofInput, type ReviewProofInput,
@@ -195,6 +198,34 @@ export async function getPaymentProofUrlAction(proofId: string): Promise<ActionR
     return { success: true, data: { url: await createAdminSignedUrl('payment-files', data.file_path, 300) } };
   } catch {
     return { success: false, error: 'Bukti tidak dapat dibuka saat ini.', code: 'STORAGE_ERROR' };
+  }
+}
+
+const recapExportSchema = z.object({
+  q: z.string().max(100),
+  status: z.enum(RECAP_STATUSES),
+  type: z.string().max(40),
+  classId: z.string().max(40),
+  month: z.string().max(7),
+  from: z.string().max(10),
+  to: z.string().max(10),
+});
+
+/**
+ * CSV seluruh tagihan sesuai filter rekap (bukan hanya halaman yang tampil).
+ * RLS membatasi baris ke yang boleh dilihat staf keuangan.
+ */
+export async function exportInvoiceRecapCsvAction(input: RecapFilters): Promise<ActionResult<{ csv: string }>> {
+  await requireRole(['admin', 'super_admin', 'guru']);
+  const parsed = recapExportSchema.safeParse(input);
+  if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
+  const today = jakartaToday();
+  try {
+    const recap = await getInvoiceRecap(parsed.data, today, null);
+    const csv = toCsv(recap.rows, { type: (t) => INVOICE_TYPE_LABELS[t] ?? t, status: invoiceStatusLabel }, today);
+    return { success: true, data: { csv } };
+  } catch {
+    return { success: false, error: 'Gagal menyiapkan file CSV.', code: 'SERVER_ERROR' };
   }
 }
 
