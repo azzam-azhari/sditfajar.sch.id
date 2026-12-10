@@ -35,7 +35,8 @@ export default async function AdminWaliMuridPage() {
   await requireRole(['admin', 'super_admin']);
   const supabase = await createClient();
 
-  const { data: parents } = await supabase
+  const [{ data: parents }, { data: studentRows }] = await Promise.all([
+    supabase
     .from('parents')
     .select(`
       id,
@@ -60,13 +61,13 @@ export default async function AdminWaliMuridPage() {
         )
       )
     `)
-    .order('created_at', { ascending: false });
-
-  // Daftar murid aktif untuk dialog "Tautkan Anak".
-  const { data: studentRows } = await supabase
-    .from('students')
-    .select('id, nis, profiles(name), class_students(status, classrooms(name))')
-    .eq('is_active', true);
+    .order('created_at', { ascending: false }),
+    // Daftar murid aktif untuk dialog "Tautkan Anak".
+    supabase
+      .from('students')
+      .select('id, nis, profiles(name), class_students(status, classrooms(name))')
+      .eq('is_active', true),
+  ]);
 
   type StudentRow = {
     id: string;

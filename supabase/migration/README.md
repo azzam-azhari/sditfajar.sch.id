@@ -40,6 +40,10 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 21 | `021_spmb_position.sql` | Permission `spmb.kelola` + jabatan **SPMB**; RLS baca/ubah pendaftaran & berkas SPMB serta baca semua gelombang memakai `has_permission('spmb.kelola')` (hapus pendaftaran & kelola gelombang tetap admin) |
 | 22 | `022_pengajar_tahsin.sql` | Jabatan **Pengajar Tahsin** (permission `tahsin.pengajar`): tabel `tahsin_students` (murid binaan lintas rombel, satu pengajar aktif per murid lewat index unik parsial) + RPC `assign_tahsin_student` (ambil/pindah murid secara atomik), tabel `tahsin_records` (setoran jilid + halaman), kolom nilai aspek (tajwid, makhraj, kelancaran 0–100) di `tahfidz_records`, `can_record_tahfidz` ditambah murid binaan tahsin, policy baca `students` untuk pengajar tahsin. **Wajib dijalankan sebelum deploy kode Pengajar Tahsin** |
 | 23 | `023_tilawah_records.sql` | Tabel `tilawah_records`: catatan **bacaan Al-Qur'an** (rentang surah+ayat, boleh lintas surah) dengan nilai aspek & predikat. RLS sama dengan setoran tahsin lewat `can_record_tahfidz` (Pengajar Tahsin untuk murid binaannya, wali kelas, pengampu Tahfidz, koordinator); murid & wali dapat membaca. **Jalankan setelah 022** |
+| 24 | `024_auth_sync_inactive_default.sql` | Keamanan: akun auth baru tanpa `user_metadata.role` (Add user di Dashboard **atau** sign-up publik) kini dibuat sebagai `super_admin` **nonaktif**; aktifkan manual dengan `update public.profiles set is_active = true ...` (contoh di kepala file). Tetap matikan "Allow new users to sign up" di Authentication. **Jalankan secepatnya** |
+| 25 | `025_spmb_no_public_insert.sql` | Keamanan: hapus policy insert publik (anon) di `student_registration_applications` & `student_registration_documents`. Pendaftaran tetap jalan karena Server Action memakai service role. **Jalankan secepatnya** |
+| 26 | `026_performance_indexes.sql` | Performa: 29 index untuk kolom filter/urutan/RLS/foreign key (tugas & materi per guru, nilai per rombel-mapel-semester, presensi per jadwal, keuangan, cek status SPMB per No. HP, setoran per guru, perizinan, login No. HP). Hanya menambah index; aman diulang. Jalankan di jam sepi |
+| 27 | `027_rls_auth_uid_initplan.sql` | Performa: 23 policy RLS memakai `(select auth.uid())` agar dihitung sekali per query, bukan per baris. Hak akses tidak berubah; policy yang diubah dicetak sebagai NOTICE. Aman diulang |
 
 ### Seed demo (opsional — jangan di produksi)
 
@@ -56,7 +60,8 @@ Password semua akun demo: `sditfajar.sch.id`. Hapus/ganti akun ini sebelum go-li
 
 1. Perbarui `.env` aplikasi dengan URL, anon key, dan service role key project baru.
 2. Atur Auth (Site URL, redirect URL) di Dashboard → Authentication → URL Configuration.
-3. Buat akun super admin sungguhan bila tidak memakai seed.
+3. Buat akun super admin sungguhan bila tidak memakai seed, lalu aktifkan profilnya (lihat 024).
+4. Matikan "Allow new users to sign up" di Dashboard → Authentication; semua akun dibuat oleh aplikasi atau admin.
 
 ## Checklist verifikasi
 

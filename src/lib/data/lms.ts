@@ -78,8 +78,8 @@ export async function getTeacherContext(profileId: string): Promise<TeacherConte
     .maybeSingle();
   if (!teacher) return null;
 
-  const activeSemester = await getActiveSemester();
-  const [{ data: positionRows }, { data: assignmentRows }, { data: homeroomRows }, permissions] = await Promise.all([
+  const [activeSemester, { data: positionRows }, { data: assignmentRows }, { data: homeroomRows }, permissions] = await Promise.all([
+    getActiveSemester(),
     supabase
       .from('teacher_positions')
       .select('positions(code, name, is_active)')

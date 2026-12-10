@@ -52,23 +52,26 @@ export default async function ReceiptPage(props: { params: Promise<{ invoiceId: 
   // Akses kuitansi sudah lolos RLS di atas. Nama petugas dibaca lewat admin client
   // karena RLS profiles tidak mengizinkan wali membaca profil staf.
   const recorderId = receipt.payment_transactions?.raw_payload?.recorded_by;
-  const { data: recorder } =
-    recorderId && z.guid().safeParse(recorderId).success
-      ? await createAdminClient().from('profiles').select('name').eq('id', recorderId).maybeSingle()
-      : { data: null };
 
   // Rincian barang untuk tagihan marketplace. Diambil lewat admin client, dibatasi
   // ke pesanan milik tagihan yang kuitansinya sudah lolos RLS (bendahara tidak punya
   // akses baca langsung ke marketplace_order_items).
   type OrderItem = { quantity: number; unit_price: number; marketplace_products: { title: string } | null };
   const orderId = receipt.payment_invoices?.marketplace_order_id;
-  const { data: itemRows } = orderId
-    ? await createAdminClient()
-        .from('marketplace_order_items')
-        .select('quantity, unit_price, marketplace_products(title)')
-        .eq('order_id', orderId)
-        .order('created_at', { ascending: true })
-    : { data: null };
+
+  // Nama petugas dan rincian barang tidak saling bergantung: ambil bersamaan.
+  const [{ data: recorder }, { data: itemRows }] = await Promise.all([
+    recorderId && z.guid().safeParse(recorderId).success
+      ? createAdminClient().from('profiles').select('name').eq('id', recorderId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    orderId
+      ? createAdminClient()
+          .from('marketplace_order_items')
+          .select('quantity, unit_price, marketplace_products(title)')
+          .eq('order_id', orderId)
+          .order('created_at', { ascending: true })
+      : Promise.resolve({ data: null }),
+  ]);
   const items = ((itemRows ?? []) as unknown as OrderItem[]).map((i) => ({
     title: i.marketplace_products?.title ?? 'Produk',
     quantity: i.quantity,

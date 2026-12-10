@@ -330,17 +330,35 @@ export async function commitCsvBatchAction(
       }
     } else {
       const profileByPhone = new Map<string, { id: string; isNew: boolean }>();
+
+      // Cek akun wali yang sudah ada per kelompok 200 nomor (batas panjang URL PostgREST),
+      // bukan satu query per nomor.
+      const phones = Array.from(new Set((parsedRows as ParentCsvRow[]).map((row) => normalizePhone(row.phone))));
+      const existingRows: { id: string; login_identifier: string }[] = [];
+      for (let i = 0; i < phones.length; i += 200) {
+        const { data, error } = await adminClient
+          .from('profiles')
+          .select('id, login_identifier')
+          .in('login_identifier', phones.slice(i, i + 200))
+          .eq('role', 'wali_murid');
+        if (error) throw new Error(`Gagal memeriksa akun wali: ${error.message}`);
+        existingRows.push(...(data ?? []));
+      }
+      const existingByPhone = new Map<string, string>();
+      for (const p of existingRows) {
+        // Sama seperti .maybeSingle() sebelumnya: nomor ganda di data lama adalah kesalahan.
+        if (existingByPhone.has(p.login_identifier)) {
+          throw new Error(`Gagal memeriksa akun wali ${p.login_identifier}: lebih dari satu akun wali memakai nomor ini.`);
+        }
+        existingByPhone.set(p.login_identifier, p.id);
+      }
+
       for (const row of parsedRows as ParentCsvRow[]) {
         const phone = normalizePhone(row.phone);
         let entry = profileByPhone.get(phone);
         if (!entry) {
-          const { data: existing, error } = await adminClient
-            .from('profiles')
-            .select('id')
-            .eq('login_identifier', phone)
-            .eq('role', 'wali_murid')
-            .maybeSingle();
-          if (error) throw new Error(`Gagal memeriksa akun wali ${phone}: ${error.message}`);
+          const existingId = existingByPhone.get(phone);
+          const existing = existingId ? { id: existingId } : null;
           if (existing) {
             entry = { id: existing.id, isNew: false };
           } else {

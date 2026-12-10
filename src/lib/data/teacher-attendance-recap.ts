@@ -111,12 +111,16 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
   const { start, end } = monthRange(month);
   const today = jakartaToday();
 
-  const { data: leaves, error: leaveError } = await createAdminClient()
-    .from('teacher_leave_requests')
-    .select('teacher_id, start_date, end_date')
-    .eq('status', 'approved')
-    .lte('start_date', end)
-    .gte('end_date', start);
+  // Perizinan dan daftar guru tidak saling bergantung: ambil bersamaan.
+  const [{ data: leaves, error: leaveError }, { data: teachers, error: teacherError }] = await Promise.all([
+    createAdminClient()
+      .from('teacher_leave_requests')
+      .select('teacher_id, start_date, end_date')
+      .eq('status', 'approved')
+      .lte('start_date', end)
+      .gte('end_date', start),
+    supabase.from('teachers').select('id, profiles(name)').eq('is_active', true),
+  ]);
   if (leaveError) throw new Error(`Gagal memuat perizinan guru: ${leaveError.message}`);
   const leaveDatesByTeacher = new Map<string, Set<string>>();
   for (const l of leaves ?? []) {
@@ -125,7 +129,6 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
     leaveDatesByTeacher.set(l.teacher_id, set);
   }
 
-  const { data: teachers, error: teacherError } = await supabase.from('teachers').select('id, profiles(name)').eq('is_active', true);
   if (teacherError) throw new Error(`Gagal memuat data guru: ${teacherError.message}`);
 
   // Satu bulan bisa melebihi batas baris PostgREST, jadi dibaca per halaman.
