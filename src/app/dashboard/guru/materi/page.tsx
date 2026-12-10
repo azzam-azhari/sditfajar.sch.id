@@ -27,7 +27,7 @@ export default async function GuruMateriPage() {
     <div className="space-y-6">
       <PageHeader
         title="Materi Pembelajaran"
-        description="Unggah modul, tulis panduan, atau bagikan tautan video untuk rombel dan mapel yang Anda ampu. Materi terpublikasi hanya terlihat oleh murid di kelas tersebut dan wali muridnya."
+        description="Bagikan modul, panduan, atau video untuk kelas yang Anda ampu. Hanya murid kelas itu dan walinya yang dapat melihat."
       />
       <MateriClient
         initialMaterials={(data ?? []) as unknown as MaterialItem[]}
