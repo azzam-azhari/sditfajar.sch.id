@@ -47,7 +47,7 @@ export default async function GuruTugasPage() {
     <div className="space-y-6">
       <PageHeader
         title="Tugas & Penilaian"
-        description="Buat tugas dengan batas waktu dan toleransi keterlambatan, pantau pengumpulan murid, lalu beri nilai 0–100 beserta umpan balik."
+        description="Buat tugas, pantau pengumpulan, dan beri nilai."
       />
       <TugasClient
         initialAssignments={(assignments ?? []) as unknown as AssignmentItem[]}

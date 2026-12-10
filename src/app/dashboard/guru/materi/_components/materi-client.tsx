@@ -203,9 +203,11 @@ export function MateriClient({
         data={rows}
         keyExtractor={(m) => m.id}
         emptyText="Belum ada materi untuk kelas ini."
+        mobileCards
         columns={[
           {
             header: 'Judul',
+            cardSlot: 'title',
             cell: (m) => (
               <div className="space-y-0.5">
                 <div className="font-medium text-foreground">{m.title}</div>
@@ -216,8 +218,10 @@ export function MateriClient({
           { header: 'Kelas · Mapel', cell: (m) => `${m.classrooms?.name ?? '-'} · ${m.subjects?.name ?? '-'}` },
           {
             header: 'Isi',
+            cardSlot: 'full',
             cell: (m) => (
               <div className="flex flex-wrap items-center gap-1.5">
+                {!m.file_path && !m.external_url && !m.content && <span className="text-muted-foreground">—</span>}
                 {m.file_path && <LmsFileButton kind="material" id={m.id} label="Berkas" />}
                 {m.external_url && (
                   <Button asChild variant="outline" size="sm" className="h-7 text-xs">
@@ -232,12 +236,14 @@ export function MateriClient({
           },
           {
             header: 'Status',
+            cardSlot: 'title',
             cell: (m) => <StatusBadge status={STATUS_LABEL[m.status]} variant={STATUS_VARIANT[m.status]} size="sm" />,
           },
           { header: 'Dibuat', isMono: true, cell: (m) => formatDate(m.created_at) },
           {
             header: 'Aksi',
             align: 'right',
+            cardSlot: 'title',
             cell: (m) => (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
