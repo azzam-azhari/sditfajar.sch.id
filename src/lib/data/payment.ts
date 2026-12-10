@@ -1,4 +1,5 @@
 import 'server-only';
+import { cacheLife, cacheTag } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type { BankAccount } from '@/validations/payment.schema';
@@ -33,11 +34,17 @@ const DEFAULT_SETTINGS: PaymentSettingsView = {
   spmb_transfer_instructions: null,
 };
 
+export const PAYMENT_SETTINGS_TAG = 'payment-settings';
+
 /**
  * Pengaturan pembayaran. Tabel payment_settings khusus super admin (RLS), jadi
  * dibaca dengan admin client dan HANYA kolom publik (bukan kunci gateway) yang dikembalikan.
+ * Di-cache lintas request; updatePaymentSettingsAction memanggil updateTag(PAYMENT_SETTINGS_TAG).
  */
 export async function getPaymentSettings(): Promise<PaymentSettingsView> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(PAYMENT_SETTINGS_TAG);
   const admin = createAdminClient();
   const { data } = await admin
     .from('payment_settings')

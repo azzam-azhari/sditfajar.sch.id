@@ -2,12 +2,12 @@
 
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
-import { getInvoiceRecap, getPaymentSettings, isPayable } from '@/lib/data/payment';
+import { PAYMENT_SETTINGS_TAG, getInvoiceRecap, getPaymentSettings, isPayable } from '@/lib/data/payment';
 import { jakartaToday } from '@/lib/date';
 import { RECAP_STATUSES, toCsv, type RecapFilters } from '@/components/finance/invoice-recap-utils';
 import { invoiceStatusLabel } from '@/components/lms/marketplace-labels';
@@ -286,6 +286,7 @@ export async function updatePaymentSettingsAction(input: PaymentSettingsInput): 
     bank_accounts: parsed.data.bank_accounts.length,
     spmb_bank_account: parsed.data.spmb_bank_account !== null,
   });
+  updateTag(PAYMENT_SETTINGS_TAG);
   revalidateDashboards();
   revalidatePath('/spmb');
   return { success: true, data: undefined, message: 'Pengaturan pembayaran disimpan.' };
