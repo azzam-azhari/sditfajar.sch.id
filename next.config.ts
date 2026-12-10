@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   // Build verifikasi lokal bisa diarahkan ke folder lain agar tidak menimpa .next milik `next dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // Hanya berlaku di `next dev`: izinkan aset/HMR diakses lewat tunnel ngrok (`npm run ngrok`).
+  allowedDevOrigins: ["buffalo-anthill-smokeless.ngrok-free.dev"],
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
