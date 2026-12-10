@@ -40,6 +40,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 21 | `021_spmb_position.sql` | Permission `spmb.kelola` + jabatan **SPMB**; RLS baca/ubah pendaftaran & berkas SPMB serta baca semua gelombang memakai `has_permission('spmb.kelola')` (hapus pendaftaran & kelola gelombang tetap admin) |
 | 22 | `022_pengajar_tahsin.sql` | Jabatan **Pengajar Tahsin** (permission `tahsin.pengajar`): tabel `tahsin_students` (murid binaan lintas rombel, satu pengajar aktif per murid lewat index unik parsial) + RPC `assign_tahsin_student` (ambil/pindah murid secara atomik), tabel `tahsin_records` (setoran jilid + halaman), kolom nilai aspek (tajwid, makhraj, kelancaran 0–100) di `tahfidz_records`, `can_record_tahfidz` ditambah murid binaan tahsin, policy baca `students` untuk pengajar tahsin. **Wajib dijalankan sebelum deploy kode Pengajar Tahsin** |
 | 23 | `023_tilawah_records.sql` | Tabel `tilawah_records`: catatan **bacaan Al-Qur'an** (rentang surah+ayat, boleh lintas surah) dengan nilai aspek & predikat. RLS sama dengan setoran tahsin lewat `can_record_tahfidz` (Pengajar Tahsin untuk murid binaannya, wali kelas, pengampu Tahfidz, koordinator); murid & wali dapat membaca. **Jalankan setelah 022** |
+| 24 | `024_auth_sync_inactive_default.sql` | Keamanan: akun auth baru tanpa `user_metadata.role` (Add user di Dashboard **atau** sign-up publik) kini dibuat sebagai `super_admin` **nonaktif**; aktifkan manual dengan `update public.profiles set is_active = true ...` (contoh di kepala file). Tetap matikan "Allow new users to sign up" di Authentication. **Jalankan secepatnya** |
 
 ### Seed demo (opsional — jangan di produksi)
 
@@ -56,7 +57,8 @@ Password semua akun demo: `sditfajar.sch.id`. Hapus/ganti akun ini sebelum go-li
 
 1. Perbarui `.env` aplikasi dengan URL, anon key, dan service role key project baru.
 2. Atur Auth (Site URL, redirect URL) di Dashboard → Authentication → URL Configuration.
-3. Buat akun super admin sungguhan bila tidak memakai seed.
+3. Buat akun super admin sungguhan bila tidak memakai seed, lalu aktifkan profilnya (lihat 024).
+4. Matikan "Allow new users to sign up" di Dashboard → Authentication; semua akun dibuat oleh aplikasi atau admin.
 
 ## Checklist verifikasi
 
