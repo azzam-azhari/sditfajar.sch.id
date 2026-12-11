@@ -2842,6 +2842,14 @@ export type Database = {
         Returns: string
       }
       normalize_phone: { Args: { p: string }; Returns: string }
+      quran_latest_records: {
+        Args: { p_student_ids: string[] }
+        Returns: {
+          kind: string
+          record: Json
+          student_id: string
+        }[]
+      }
       record_cash_payment: {
         Args: { p_invoice_id: string; p_notes: string }
         Returns: undefined
@@ -2861,6 +2869,21 @@ export type Database = {
           p_transfer_date: string
         }
         Returns: string
+      }
+      tahfidz_recap: {
+        Args: { p_student_ids: string[] }
+        Returns: {
+          ayat: number
+          last_ayat_end: number
+          last_ayat_start: number
+          last_predicate: Database["public"]["Enums"]["tahfidz_predicate"]
+          last_record_date: string
+          last_surah: number
+          max_surah: number
+          pages: number
+          records: number
+          student_id: string
+        }[]
       }
     }
     Enums: {

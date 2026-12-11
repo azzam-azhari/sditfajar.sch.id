@@ -2,6 +2,7 @@ import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { countAyatInRange, getSurah } from '@/constants/quran';
 import type { TahfidzPredicate, TahsinLevel } from '@/constants/quran';
+import type { Database } from '@/types/database.types';
 
 export interface TahfidzRecordView {
   id: string;
@@ -55,6 +56,17 @@ export function summarizeTahfidz(records: TahfidzRecordView[]): TahfidzSummary {
     last: records[0] ?? null,
   };
 }
+
+/** Rekap tahfidz per murid dihitung di database (RPC tahfidz_recap, RLS pemanggil berlaku). */
+export async function getTahfidzRecap(studentIds: string[]): Promise<Map<string, TahfidzRecapRow>> {
+  if (studentIds.length === 0) return new Map();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('tahfidz_recap', { p_student_ids: studentIds });
+  if (error) throw new Error(`Gagal memuat rekap tahfidz: ${error.message}`);
+  return new Map((data ?? []).map((r) => [r.student_id, { ...r, pages: Number(r.pages) }]));
+}
+
+export type TahfidzRecapRow = Database['public']['Functions']['tahfidz_recap']['Returns'][number];
 
 // ============================================================================
 // TAHSIN
@@ -189,4 +201,26 @@ export async function getActiveTahsinLinks(): Promise<TahsinStudentLink[]> {
 export function isTahfidzSubject(subject: { code: string | null; name: string }): boolean {
   const code = (subject.code ?? '').toUpperCase();
   return code === 'TFZ' || code === 'TAHFIDZ' || /tahfidz/i.test(subject.name);
+}
+
+export interface LatestQuranRecords {
+  tahfidz: Map<string, TahfidzRecordView>;
+  tahsin: Map<string, TahsinRecordView>;
+  tilawah: Map<string, TilawahRecordView>;
+}
+
+/** Setoran terakhir per murid untuk tiap jenis (RPC quran_latest_records, RLS pemanggil berlaku). */
+export async function getLatestQuranRecords(studentIds: string[]): Promise<LatestQuranRecords> {
+  const latest: LatestQuranRecords = { tahfidz: new Map(), tahsin: new Map(), tilawah: new Map() };
+  if (studentIds.length === 0) return latest;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc('quran_latest_records', { p_student_ids: studentIds });
+  if (error) throw new Error(`Gagal memuat setoran terakhir: ${error.message}`);
+  for (const row of data ?? []) {
+    const record = row.record as unknown;
+    if (row.kind === 'tahfidz') latest.tahfidz.set(row.student_id, record as TahfidzRecordView);
+    else if (row.kind === 'tahsin') latest.tahsin.set(row.student_id, record as TahsinRecordView);
+    else if (row.kind === 'tilawah') latest.tilawah.set(row.student_id, record as TilawahRecordView);
+  }
+  return latest;
 }

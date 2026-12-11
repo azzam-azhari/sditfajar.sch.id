@@ -2,8 +2,8 @@ import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { getTeacherContext } from '@/lib/data/lms';
 import {
-  getActiveTahsinLinks, getTahfidzRecords, getTahsinRecords, getTilawahRecords, isTahfidzSubject,
-  summarizeTahfidz,
+  getActiveTahsinLinks, getLatestQuranRecords, getTahfidzRecap, getTahfidzRecords, getTahsinRecords, getTilawahRecords,
+  isTahfidzSubject, type TahfidzRecapRow,
 } from '@/lib/data/tahfidz';
 import { jakartaToday } from '@/lib/date';
 import { getSurah } from '@/constants/quran';
@@ -94,46 +94,44 @@ export default async function GuruTahfidzPage(props: { searchParams: Promise<{ m
   }
 
   const selected = students.find((s) => s.id === params.murid) ?? students[0] ?? null;
-  const recordIds = isCoordinator ? students.map((s) => s.id) : selected ? [selected.id] : [];
   const binaanIds = [...myTahsinIds];
   const selectedIds = selected ? [selected.id] : [];
-  const [allRecords, tahsinRecords, tilawahRecords, binaanTahfidz, binaanTahsin, binaanTilawah] = await Promise.all([
-    getTahfidzRecords(recordIds),
+  // Riwayat lengkap hanya untuk murid terpilih; rekap koordinator & batas terakhir binaan
+  // dihitung di database agar tidak memuat seluruh riwayat semua murid.
+  const [selectedRecords, tahsinRecords, tilawahRecords, recapByStudent, binaanLatest] = await Promise.all([
+    getTahfidzRecords(selectedIds),
     getTahsinRecords(selectedIds),
     getTilawahRecords(selectedIds),
-    getTahfidzRecords(binaanIds),
-    getTahsinRecords(binaanIds),
-    getTilawahRecords(binaanIds),
+    isCoordinator ? getTahfidzRecap(students.map((s) => s.id)) : Promise.resolve(new Map<string, TahfidzRecapRow>()),
+    getLatestQuranRecords(binaanIds),
   ]);
-  const selectedRecords = selected ? allRecords.filter((r) => r.student_id === selected.id) : [];
 
   const recap: RecapRow[] = isCoordinator
     ? students.map((s) => {
-        const summary = summarizeTahfidz(allRecords.filter((r) => r.student_id === s.id));
+        const r = recapByStudent.get(s.id);
         return {
           studentId: s.id,
           nis: s.nis,
           name: s.name,
           classroom: s.classroom,
-          records: summary.totalRecords,
-          ayat: summary.totalAyat,
-          pages: summary.totalPages,
-          highestJuz: summary.highestJuz,
-          lastDate: summary.last?.record_date ?? null,
-          lastSurah: summary.last ? `${getSurah(summary.last.surah_number)?.name ?? '-'} ${summary.last.ayat_start}–${summary.last.ayat_end}` : null,
-          lastPredicate: summary.last?.predicate ?? null,
+          records: r?.records ?? 0,
+          ayat: r?.ayat ?? 0,
+          pages: r ? Math.round(r.pages * 10) / 10 : 0,
+          highestJuz: r ? getSurah(r.max_surah)?.juz ?? null : null,
+          lastDate: r?.last_record_date ?? null,
+          lastSurah: r ? `${getSurah(r.last_surah)?.name ?? '-'} ${r.last_ayat_start}–${r.last_ayat_end}` : null,
+          lastPredicate: r?.last_predicate ?? null,
         };
       })
     : [];
 
-  // Records sudah urut terbaru dulu: kemunculan pertama per murid = batas terakhir.
   const studentById = new Map(allStudents.map((s) => [s.id, s]));
   const binaanRows: BinaanRow[] = myLinks
     .map((l) => {
       const s = studentById.get(l.student_id);
-      const lastTahsin = binaanTahsin.find((r) => r.student_id === l.student_id);
-      const lastTahfidz = binaanTahfidz.find((r) => r.student_id === l.student_id);
-      const lastTilawah = binaanTilawah.find((r) => r.student_id === l.student_id);
+      const lastTahsin = binaanLatest.tahsin.get(l.student_id);
+      const lastTahfidz = binaanLatest.tahfidz.get(l.student_id);
+      const lastTilawah = binaanLatest.tilawah.get(l.student_id);
       return {
         linkId: l.id,
         studentId: l.student_id,
