@@ -18,6 +18,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { allowRequest, getClientIp, rateLimitedError } from '@/lib/rate-limit';
 import { looksLikePhone, normalizePhone } from '@/lib/phone';
+import { publicEnv } from '@/lib/env';
 
 const LOGIN_WINDOW_MINUTES = 15;
 const MAX_FAILURES_PER_IDENTIFIER = 5;
@@ -262,8 +263,8 @@ export async function updatePasswordAction(input: UpdatePasswordInput): Promise<
     // Verifikasi password lama dengan client terpisah tanpa cookie/sesi tersimpan,
     // agar sesi aktif pengguna tidak tersentuh.
     const verifier = createStatelessClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      publicEnv().supabaseUrl,
+      publicEnv().supabaseAnonKey,
       { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
     );
     const { error: verifyError } = await verifier.auth.signInWithPassword({
