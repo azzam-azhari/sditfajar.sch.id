@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPathInFolder, validateFileServer } from './storage';
+import { contentMatchesMime, detectFileKind, isPathInFolder, validateFileServer } from './storage';
 
 const MB = 1024 * 1024;
 
@@ -42,5 +42,31 @@ describe('isPathInFolder', () => {
     expect(isPathInFolder('inv-1/../inv-2/abc.pdf', 'inv-1')).toBe(false);
     expect(isPathInFolder('inv-1//abc.pdf', 'inv-1')).toBe(false);
     expect(isPathInFolder('inv-1/./abc.pdf', 'inv-1')).toBe(false);
+  });
+});
+
+describe('contentMatchesMime', () => {
+  const bytes = (...b: number[]) => new Uint8Array(b);
+  const PDF = bytes(0x25, 0x50, 0x44, 0x46, 0x2d);
+  const PNG = bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  const WEBP = bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50);
+  const ZIP = bytes(0x50, 0x4b, 0x03, 0x04);
+
+  it('mengenali jenis berkas dari byte awal', () => {
+    expect(detectFileKind(PDF)).toBe('pdf');
+    expect(detectFileKind(WEBP)).toBe('webp');
+    expect(detectFileKind(bytes(0x4d, 0x5a))).toBeNull(); // executable Windows
+  });
+
+  it('menerima isi yang cocok dengan MIME', () => {
+    expect(contentMatchesMime(PDF, 'application/pdf')).toBe(true);
+    expect(contentMatchesMime(PNG, 'image/png')).toBe(true);
+    expect(contentMatchesMime(ZIP, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe(true);
+  });
+
+  it('menolak isi yang tidak cocok atau MIME yang tidak dikenal', () => {
+    expect(contentMatchesMime(PNG, 'application/pdf')).toBe(false);
+    expect(contentMatchesMime(bytes(0x3c, 0x73, 0x76, 0x67), 'image/png')).toBe(false); // <svg disamarkan
+    expect(contentMatchesMime(PDF, 'text/html')).toBe(false);
   });
 });

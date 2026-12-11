@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
-import { createAdminSignedUrl, isPathInFolder } from '@/lib/supabase/storage';
+import { createAdminSignedUrl, detectFileKind, isPathInFolder, type FileKind } from '@/lib/supabase/storage';
 import { allowRequest, getClientIp, rateLimitedError } from '@/lib/rate-limit';
 import {
   publicRegistrationSchema,
@@ -26,48 +26,12 @@ import {
  */
 const DEFAULT_PARENT_PASSWORD = 'sditfajar.sch.id';
 
-/**
- * Validasi Magic Bytes untuk tipe file PDF, JPEG, dan PNG
- */
-function validateFileMagicBytes(buffer: Uint8Array): { isValid: boolean; mime: string; ext: string } {
-  // PDF: %PDF- (0x25, 0x50, 0x44, 0x46)
-  if (
-    buffer.length >= 4 &&
-    buffer[0] === 0x25 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x44 &&
-    buffer[3] === 0x46
-  ) {
-    return { isValid: true, mime: 'application/pdf', ext: 'pdf' };
-  }
-
-  // JPEG: FF D8 FF
-  if (
-    buffer.length >= 3 &&
-    buffer[0] === 0xff &&
-    buffer[1] === 0xd8 &&
-    buffer[2] === 0xff
-  ) {
-    return { isValid: true, mime: 'image/jpeg', ext: 'jpg' };
-  }
-
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    buffer.length >= 8 &&
-    buffer[0] === 0x89 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x4e &&
-    buffer[3] === 0x47 &&
-    buffer[4] === 0x0d &&
-    buffer[5] === 0x0a &&
-    buffer[6] === 0x1a &&
-    buffer[7] === 0x0a
-  ) {
-    return { isValid: true, mime: 'image/png', ext: 'png' };
-  }
-
-  return { isValid: false, mime: '', ext: '' };
-}
+/** Bukti transfer SPMB: jenis isi berkas (magic bytes) yang diterima beserta MIME & ekstensi simpanannya. */
+const SPMB_FILE_TYPES: Partial<Record<FileKind, { mime: string; ext: string }>> = {
+  pdf: { mime: 'application/pdf', ext: 'pdf' },
+  jpeg: { mime: 'image/jpeg', ext: 'jpg' },
+  png: { mime: 'image/png', ext: 'png' },
+};
 
 /**
  * 1. SUBMIT FORMULIR PENDAFTARAN OLEH TAMU (GUEST)
@@ -166,8 +130,9 @@ export async function submitPublicRegistrationAction(
     return { success: false, error: 'Ukuran berkas melebihi batas maksimum 5 MB.', code: 'VALIDATION_ERROR' };
   }
   const fileBuffer = new Uint8Array(await file.arrayBuffer());
-  const validatedFile = validateFileMagicBytes(fileBuffer);
-  if (!validatedFile.isValid) {
+  const fileKind = detectFileKind(fileBuffer);
+  const validatedFile = fileKind ? SPMB_FILE_TYPES[fileKind] : undefined;
+  if (!validatedFile) {
     return {
       success: false,
       error: 'Tipe berkas tidak didukung. Harap unggah berkas JPG, PNG, atau PDF.',

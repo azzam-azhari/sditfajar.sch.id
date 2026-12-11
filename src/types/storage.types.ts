@@ -65,7 +65,9 @@ export const STORAGE_BUCKET_RULES: Record<StorageBucket, BucketRule> = {
   'marketplace-files': {
     bucket: 'marketplace-files',
     isPrivate: true,
-    maxSizeBytes: 50 * 1024 * 1024, // 50 MB
+    // Sama dengan serverActions.bodySizeLimit (10mb) di next.config.ts: berkas lebih besar
+    // sudah ditolak Next sebelum sampai ke validasi ini.
+    maxSizeBytes: 10 * 1024 * 1024, // 10 MB
     allowedMimeTypes: ['application/pdf', 'application/epub+zip'],
     allowedExtensions: ['.pdf', '.epub'],
   },

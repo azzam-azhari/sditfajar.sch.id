@@ -102,7 +102,9 @@ export async function updateSchoolLogoAction(file: File | null): Promise<ActionR
   }
   let publicUrl: string;
   try {
-    const res = await uploadStorageFile('images', SCHOOL_LOGO_PATH, await file.arrayBuffer(), file.name, file.type, file.size);
+    const res = await uploadStorageFile('images', SCHOOL_LOGO_PATH, await file.arrayBuffer(), file.name, file.type, file.size, {
+      upsert: true,
+    });
     publicUrl = `${res.publicUrl}?v=${Date.now()}`;
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah logo.', code: 'VALIDATION_ERROR' };
