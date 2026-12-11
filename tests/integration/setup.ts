@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { ACCOUNTS, TARGET_STUDENT_NIS, type AccountKey } from '../accounts';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
@@ -10,36 +9,13 @@ if (!url || !anonKey || !serviceKey) {
   throw new Error('Integration test butuh NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY di .env.local.');
 }
 
-/**
- * Tes memakai akun & data dari supabase/migration/seed/seed.sql (project Supabase dev).
- * Kata sandi akun demo dibaca dari seed itu; set TEST_SEED_PASSWORD bila sudah diganti.
- */
-function seedPassword(): string {
-  const fromEnv = process.env.TEST_SEED_PASSWORD;
-  if (fromEnv) return fromEnv;
-  const sql = fs.readFileSync(path.resolve('supabase/migration/seed/seed.sql'), 'utf8');
-  const match = sql.match(/crypt\('([^']+)'/);
-  if (!match) throw new Error('Kata sandi seed tidak ditemukan; set TEST_SEED_PASSWORD.');
-  return match[1];
-}
-
-/** Murid & wali sasaran IDOR: Ahmad Fajar (NIS 123456789) dan walinya di seed demo. */
-export const TARGET_STUDENT_NIS = '123456789';
+/** Tes memakai akun & data dari supabase/migration/seed/seed.sql (project Supabase dev). */
+export { ACCOUNTS, TARGET_STUDENT_NIS, type AccountKey };
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
 
 export const service: SupabaseClient = createClient(url, serviceKey, noSession);
 export const anon: SupabaseClient = createClient(url, anonKey, noSession);
-
-export const ACCOUNTS = {
-  admin: { email: 'admin@sditfajar.sch.id', password: () => seedPassword() },
-  guruSiti: { email: 'ustsiti@sditfajar.sch.id', password: () => seedPassword() },
-  guruAzzam: { email: 'azzam@sditfajar.sch.id', password: () => seedPassword() },
-  muridQa: { email: `${TARGET_STUDENT_NIS}@siswa.sdit-fajar.sch.id`, password: () => seedPassword() },
-  waliQa: { email: '089517795206@wali.sdit-fajar.sch.id', password: () => seedPassword() },
-} as const;
-
-export type AccountKey = keyof typeof ACCOUNTS;
 
 /** Client ber-sesi untuk satu akun (RLS berlaku penuh, sama seperti browser). */
 export async function signIn(key: AccountKey): Promise<SupabaseClient> {
