@@ -166,7 +166,6 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
         waves={waves || []}
         classrooms={classrooms || []}
         totalCount={count || 0}
-        currentPage={currentPage}
         pageSize={PAGE_SIZE}
       />
     </div>

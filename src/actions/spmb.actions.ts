@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
-import { createSignedUrl, createAdminSignedUrl } from '@/lib/supabase/storage';
+import { createAdminSignedUrl } from '@/lib/supabase/storage';
 import { allowRequest, getClientIp, rateLimitedError } from '@/lib/rate-limit';
 import {
   publicRegistrationSchema,
