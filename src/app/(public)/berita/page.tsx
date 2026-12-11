@@ -49,7 +49,7 @@ export default async function BeritaPage(props: { searchParams: Promise<{ halama
                   <Calendar className="h-3.5 w-3.5" />
                   {featured.date}
                 </span>
-                <span className="text-xs text-muted-foreground">• Oleh {featured.author}</span>
+                <span className="text-xs text-muted-foreground">• Penulis: {featured.author}</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground hover:text-primary transition-colors">
                 <Link href={`/berita/${featured.slug}`}>
@@ -128,7 +128,7 @@ export default async function BeritaPage(props: { searchParams: Promise<{ halama
               </div>
 
               <div className="pt-4 mt-4 border-t border-border/60 flex items-center justify-between">
-                <span className="text-[11px] text-muted-foreground">{article.author}</span>
+                <span className="text-[11px] text-muted-foreground">Penulis: {article.author}</span>
                 <Link
                   href={`/berita/${article.slug}`}
                   className="text-xs font-medium text-primary hover:underline flex items-center gap-1"
