@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TablePagination } from '@/components/common/table-pagination';
 import {
   cancelOrderAction, createProductAction, deleteProductAction, markOrderFulfilledAction, updateProductAction,
 } from '@/actions/marketplace.actions';
@@ -66,7 +67,16 @@ interface FormState {
 
 const blank: FormState = { id: null, title: '', description: '', price: '', type: 'physical', stock: '', published: true, hasFile: false };
 
-export function MarketplaceAdmin({ products, orders }: { products: ProductRow[]; orders: OrderRow[] }) {
+export function MarketplaceAdmin({
+  products,
+  orders,
+  orderPage,
+}: {
+  products: ProductRow[];
+  /** Satu halaman pesanan (terbaru dulu); total & halaman dari server. */
+  orders: OrderRow[];
+  orderPage: { page: number; pageSize: number; total: number };
+}) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
   const [open, setOpen] = React.useState(false);
@@ -117,7 +127,7 @@ export function MarketplaceAdmin({ products, orders }: { products: ProductRow[];
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <TabsList>
           <TabsTrigger value="produk" className="text-xs">Katalog Produk ({products.length})</TabsTrigger>
-          <TabsTrigger value="pesanan" className="text-xs">Pesanan ({orders.length})</TabsTrigger>
+          <TabsTrigger value="pesanan" className="text-xs">Pesanan ({orderPage.total})</TabsTrigger>
         </TabsList>
         <Button size="sm" className="h-9 text-xs" onClick={() => { setForm(blank); setCover(null); setDigital(null); setOpen(true); }}>
           <Plus className="size-3.5" /> Produk Baru
@@ -262,6 +272,7 @@ export function MarketplaceAdmin({ products, orders }: { products: ProductRow[];
             },
           ]}
         />
+        <TablePagination page={orderPage.page} pageSize={orderPage.pageSize} total={orderPage.total} />
       </TabsContent>
 
       <Dialog open={open} onOpenChange={setOpen}>
