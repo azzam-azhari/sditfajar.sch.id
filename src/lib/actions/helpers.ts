@@ -2,7 +2,7 @@ import 'server-only';
 import { revalidatePath } from 'next/cache';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { requireUser } from '@/lib/supabase/auth-helpers';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionError } from '@/types/action.types';
 
 /** Helper bersama untuk Server Actions (validasi, error database, audit, revalidasi). */
@@ -46,11 +46,12 @@ export async function writeAudit(
   action: string,
   entityType: string,
   entityId: string | null,
-  metadata: Record<string, string | number | boolean | null>
+  metadata: Record<string, unknown> = {}
 ): Promise<void> {
   const { user } = await requireUser();
-  const supabase = await createClient();
-  const { error } = await supabase
+  // Ditulis dengan service role: pengguna tidak bisa menulis audit_logs langsung (migration 029),
+  // sehingga isi audit tidak bisa dipalsukan. actor_id selalu dari sesi, bukan dari input.
+  const { error } = await createAdminClient()
     .from('audit_logs')
     .insert({ actor_id: user.id, action, entity_type: entityType, entity_id: entityId, metadata });
   if (error) console.warn('[Action] Gagal menulis audit log:', error.message);

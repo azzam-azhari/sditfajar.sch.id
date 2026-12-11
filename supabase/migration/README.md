@@ -45,6 +45,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 26 | `026_performance_indexes.sql` | Performa: 29 index untuk kolom filter/urutan/RLS/foreign key (tugas & materi per guru, nilai per rombel-mapel-semester, presensi per jadwal, keuangan, cek status SPMB per No. HP, setoran per guru, perizinan, login No. HP). Hanya menambah index; aman diulang. Jalankan di jam sepi |
 | 27 | `027_rls_auth_uid_initplan.sql` | Performa: 23 policy RLS memakai `(select auth.uid())` agar dihitung sekali per query, bukan per baris. Hak akses tidak berubah; policy yang diubah dicetak sebagai NOTICE. Aman diulang |
 | 28 | `028_invoice_recap.sql` | Performa: fungsi `invoice_recap()` menghitung filter, ringkasan, dan satu halaman rekap tagihan di database (SECURITY INVOKER, RLS tetap berlaku). Wajib sebelum kode pagination tagihan di-deploy. Hanya membaca; aman diulang |
+| 29 | `029_audit_logs_no_client_insert.sql` | Keamanan: hapus policy insert `audit_logs` untuk `authenticated` agar audit tidak bisa dipalsukan. Audit kini ditulis `writeAudit()` (service role) dan fungsi SECURITY DEFINER. **Jalankan setelah kode writeAudit service role ter-deploy**. Aman diulang |
 
 ### Seed demo (opsional — jangan di produksi)
 

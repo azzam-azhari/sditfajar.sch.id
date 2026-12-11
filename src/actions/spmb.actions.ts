@@ -5,6 +5,7 @@ import { normalizePhone } from '@/lib/phone';
 import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
+import { writeAudit } from '@/lib/actions/helpers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
@@ -408,13 +409,7 @@ export async function updateRegistrationStatusAction(
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_spmb_status',
-    entity_type: 'student_registration_applications',
-    entity_id: parsed.data.application_id,
-    metadata: { status: parsed.data.status, notes: parsed.data.admin_notes },
-  });
+  await writeAudit('update_spmb_status', 'student_registration_applications', parsed.data.application_id, { status: parsed.data.status, notes: parsed.data.admin_notes });
 
   revalidatePath('/dashboard/admin/spmb');
   return { success: true, data: undefined, message: 'Status verifikasi pendaftaran berhasil diperbarui.' };

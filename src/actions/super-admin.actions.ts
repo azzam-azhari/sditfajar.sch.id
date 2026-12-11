@@ -21,7 +21,7 @@ import {
 export async function updateSchoolSettingsAction(
   input: SchoolSettingsInput
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['super_admin']);
+  await requireRole(['super_admin']);
   const parsed = schoolSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -66,12 +66,7 @@ export async function updateSchoolSettingsAction(
     }
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_school_settings',
-    entity_type: 'school_settings',
-    metadata: parsed.data,
-  });
+  await writeAudit('update_school_settings', 'school_settings', null, parsed.data);
 
   revalidatePath('/dashboard/super-admin/settings');
   revalidatePath('/kontak');
