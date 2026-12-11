@@ -311,6 +311,7 @@ export function SpmbVerificationClient({
     },
     {
       header: 'Nama Calon Murid',
+      cardSlot: 'title',
       cell: (item) => (
         <div>
           <span className="font-medium text-foreground text-xs block">
@@ -361,16 +362,19 @@ export function SpmbVerificationClient({
     },
     {
       header: 'Status Berkas',
+      cardSlot: 'title',
       cell: (item) => renderStatusBadge(displayStatus(item)),
     },
     {
       header: 'Aksi Tinjauan',
       align: 'right',
+      cardSlot: 'footer',
       cell: (item) => (
         <Button
           variant="outline"
           size="sm"
           className="h-7 text-[11px] px-2.5"
+          aria-label={`Detail berkas ${item.student_name}`}
           onClick={() => {
             setSelectedApp(item);
             setAdminNotes(item.admin_notes || '');
@@ -482,7 +486,9 @@ export function SpmbVerificationClient({
       <ZebraDataTable
         data={applications}
         columns={columns}
+        keyExtractor={(item) => item.id}
         emptyText="Tidak ada formulir pendaftaran yang sesuai dengan kriteria filter."
+        mobileCards
       />
 
       {/* Pagination Controls */}

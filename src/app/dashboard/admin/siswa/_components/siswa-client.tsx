@@ -144,6 +144,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     },
     {
       header: 'Nama Lengkap Murid',
+      cardSlot: 'title',
       cell: (item) => (
         <div>
           <span className="font-medium text-xs text-foreground block">
@@ -171,6 +172,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     },
     {
       header: 'Status',
+      cardSlot: 'title',
       cell: (item) => (
         <div className="flex items-center gap-1.5">
           {item.is_active ? (
@@ -190,6 +192,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     {
       header: 'Aksi',
       align: 'right',
+      cardSlot: 'footer',
       cell: (item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -197,7 +200,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
               variant="ghost"
               size="icon"
               className="size-7 p-0 text-muted-foreground hover:text-foreground"
-              aria-label="Buka menu aksi"
+              aria-label={`Aksi murid ${item.profiles?.name ?? ''}`}
             >
               <MoreHorizontal className="size-4" />
             </Button>
@@ -233,10 +236,10 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
 
           <Select value={filters.kelas} onValueChange={(v) => setQuery({ kelas: v === 'all' ? null : v, page: null })}>
             <SelectTrigger className="w-[150px] text-xs h-9">
-              <SelectValue placeholder="Semua Rombel" />
+              <SelectValue placeholder="Semua Kelas" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Semua Rombel</SelectItem>
+              <SelectItem value="all">Semua Kelas</SelectItem>
               {classrooms.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
                   {c.name}
@@ -248,7 +251,13 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
       </div>
 
       <div aria-busy={isLoading} className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')}>
-        <ZebraDataTable data={students} columns={columns} emptyText="Tidak ada data murid yang sesuai." />
+        <ZebraDataTable
+          data={students}
+          columns={columns}
+          keyExtractor={(s) => s.id}
+          emptyText="Tidak ada data murid yang sesuai."
+          mobileCards
+        />
         <TablePagination page={page} pageSize={pageSize} total={total} />
       </div>
 

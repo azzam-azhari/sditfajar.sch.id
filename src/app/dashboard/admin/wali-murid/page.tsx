@@ -115,6 +115,7 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
   const columns: ZebraColumn<ParentItem>[] = [
     {
       header: 'Nama Orang Tua / Wali',
+      cardSlot: 'title',
       cell: (item) => (
         <div>
           <span className="font-semibold text-xs text-foreground block">
@@ -129,6 +130,7 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
     {
       header: 'No. WhatsApp (Login ID)',
       isMono: true,
+      cardSlot: 'full',
       cell: (item) => (
         <span className="font-mono text-xs font-semibold text-emerald-600">
           {item.profiles?.phone || item.profiles?.login_identifier}
@@ -137,6 +139,7 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
     },
     {
       header: 'Anak / Murid Terhubung',
+      cardSlot: 'full',
       cell: (item) => {
         const relations = item.parent_students ?? [];
         const parentName = item.profiles?.name || 'Tanpa Nama';
@@ -144,7 +147,7 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
           <div className="space-y-1.5">
             {relations.length > 0 ? (
               relations.map((rel) => (
-                <div key={rel.id} className="flex items-center gap-1.5 text-xs">
+                <div key={rel.id} className="flex flex-wrap items-center gap-1.5 text-xs">
                   <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
                     {rel.relationship}
                   </Badge>
@@ -176,8 +179,10 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
     },
     {
       header: 'Alamat Domisili',
+      cardSlot: 'full',
       cell: (item) => (
-        <span className="text-xs text-muted-foreground truncate max-w-xs block">
+        // Dipotong hanya di tabel (lg+); di kartu alamat tampil utuh.
+        <span className="text-xs text-muted-foreground block lg:truncate lg:max-w-xs">
           {item.address || '-'}
         </span>
       ),
@@ -200,6 +205,8 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
         <ZebraDataTable
           data={(parents as unknown as ParentItem[]) || []}
           columns={columns}
+          keyExtractor={(item) => item.id}
+          mobileCards
           emptyText={search ? 'Tidak ada wali murid yang cocok dengan pencarian.' : 'Belum ada data wali murid terdaftar.'}
         />
         <TablePagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} />

@@ -63,6 +63,18 @@ interface SubjectItem {
 type SortKey = 'grade' | 'name' | 'code' | 'status';
 type SortDir = 'asc' | 'desc';
 
+/** Pilihan urutan untuk tampilan kartu (ponsel & tablet potret), setara klik header tabel. */
+const SORT_OPTIONS: { value: `${SortKey}-${SortDir}`; label: string }[] = [
+  { value: 'grade-asc', label: 'Tingkat: Kelas 1 → 6' },
+  { value: 'grade-desc', label: 'Tingkat: Kelas 6 → 1' },
+  { value: 'name-asc', label: 'Nama: A → Z' },
+  { value: 'name-desc', label: 'Nama: Z → A' },
+  { value: 'code-asc', label: 'Kode: A → Z' },
+  { value: 'code-desc', label: 'Kode: Z → A' },
+  { value: 'status-asc', label: 'Status: Aktif dulu' },
+  { value: 'status-desc', label: 'Status: Nonaktif dulu' },
+];
+
 /** Tingkat Kelas 1 → 6 (atau sebaliknya); mapel semua tingkat selalu di akhir, lalu nama A–Z. */
 function compareGrade(a: SubjectItem, b: SubjectItem, sign: number): number {
   if (a.grade_level !== b.grade_level) {
@@ -262,6 +274,7 @@ export function MapelClient({
       header: 'Nama Mata Pelajaran',
       headerContent: sortHeader('name', 'Nama Mata Pelajaran'),
       sortDirection: ariaSort('name'),
+      cardSlot: 'title',
       cell: (item) => (
         <span className="font-semibold text-xs text-foreground block">
           {item.name}
@@ -293,6 +306,7 @@ export function MapelClient({
       header: 'Status',
       headerContent: sortHeader('status', 'Status'),
       sortDirection: ariaSort('status'),
+      cardSlot: 'title',
       cell: (item) => (
         <div className="flex items-center gap-1.5">
           {item.is_active ? (
@@ -312,6 +326,7 @@ export function MapelClient({
     {
       header: 'Aksi',
       align: 'right',
+      cardSlot: 'footer',
       cell: (item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -319,7 +334,7 @@ export function MapelClient({
               variant="ghost"
               size="icon"
               className="size-7 p-0 text-muted-foreground hover:text-foreground"
-              aria-label="Buka menu aksi"
+              aria-label={`Aksi mapel ${item.name}`}
             >
               <MoreHorizontal className="size-4" />
             </Button>
@@ -380,17 +395,36 @@ export function MapelClient({
             />
           </div>
           <Select value={rombelFilter} onValueChange={setRombelFilter}>
-            <SelectTrigger aria-label="Filter rombel" className="h-9 w-full sm:w-52 text-xs">
+            <SelectTrigger aria-label="Filter kelas" className="h-9 w-full sm:w-52 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Semua Rombel</SelectItem>
+              <SelectItem value="all">Semua Kelas</SelectItem>
               {rombels.map((r) => (
                 <SelectItem key={r.id} value={r.id}>
                   {r.name}
                 </SelectItem>
               ))}
               <SelectItem value="general">Semua Tingkat</SelectItem>
+            </SelectContent>
+          </Select>
+          {/* Tampilan kartu tidak punya header kolom, jadi urutan dipilih di sini. */}
+          <Select
+            value={`${sort.key}-${sort.dir}`}
+            onValueChange={(v) => {
+              const [key, dir] = v.split('-') as [SortKey, SortDir];
+              setSort({ key, dir });
+            }}
+          >
+            <SelectTrigger aria-label="Urutkan mata pelajaran" className="h-9 w-full sm:w-52 text-xs lg:hidden">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORT_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -405,6 +439,7 @@ export function MapelClient({
         columns={columns}
         keyExtractor={(item) => item.id}
         emptyText={hasActiveFilter ? 'Tidak ada mata pelajaran yang cocok dengan filter.' : 'Belum ada mata pelajaran.'}
+        mobileCards
       />
 
       {/* Modal Tambah / Edit Mapel */}
