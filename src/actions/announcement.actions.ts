@@ -1,5 +1,6 @@
 'use server';
 
+import type { Enums } from '@/types/database.types';
 import { requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
@@ -26,7 +27,7 @@ async function requireAnnouncementManager(): Promise<{ userId: string } | Action
 
 /** Kosongkan kolom target yang tidak relevan dan pastikan target ada. */
 async function normalizeTarget(data: Parsed): Promise<
-  | { values: { target_type: string; target_role: string | null; classroom_id: string | null; student_id: string | null } }
+  | { values: { target_type: string; target_role: Enums<'app_role'> | null; classroom_id: string | null; student_id: string | null } }
   | ActionError
 > {
   const supabase = await createClient();

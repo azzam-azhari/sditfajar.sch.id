@@ -1,7 +1,7 @@
 // ==============================================================================
-// DATABASE TYPES — SDIT FAJAR
-// Auto-aligned with Supabase PostgreSQL 15+ Schema (PRD 08 & Fase 3)
-// Zero 'any' policy strictly enforced
+// TIPE DATABASE SUPABASE — DIHASILKAN OTOMATIS dari skema produksi.
+// Jangan diedit manual. Perbarui setelah migration baru: generate ulang lewat
+// Supabase CLI `supabase gen types typescript` atau MCP generate_typescript_types.
 // ==============================================================================
 
 export type Json =
@@ -10,1329 +10,3061 @@ export type Json =
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[];
+  | Json[]
 
-// 12 PostgreSQL Enums Resmi
-export type AppRole = 'super_admin' | 'admin' | 'guru' | 'murid' | 'wali_murid';
-export type PublishStatus = 'draft' | 'published' | 'archived';
-export type AssignmentStatus = 'draft' | 'published' | 'closed';
-export type SubmissionStatus = 'not_submitted' | 'submitted' | 'late' | 'graded';
-export type PaymentStatus = 'draft' | 'unpaid' | 'pending' | 'paid' | 'expired' | 'failed' | 'cancelled';
-export type PaymentType =
-  | 'spp'
-  | 'iuran_ekstrakurikuler'
-  | 'pendaftaran_semester_ganjil'
-  | 'pendaftaran_semester_genap'
-  | 'marketplace'
-  | 'lainnya';
-export type RegistrationStatus = 'draft' | 'submitted' | 'under_review' | 'approved' | 'rejected';
-export type AdmissionWaveStatus = 'draft' | 'open' | 'closed' | 'archived';
-export type DocumentVerificationStatus = 'pending' | 'valid' | 'invalid';
-export type AttendanceStatus = 'present' | 'late' | 'absent' | 'excused' | 'sick';
-export type OrderStatus = 'draft' | 'pending_payment' | 'paid' | 'cancelled' | 'fulfilled';
-export type TahfidzPredicate = 'mumtaz' | 'jayyid_jiddan' | 'jayyid' | 'maqbul';
-export type TahsinLevel = 'jilid_1' | 'jilid_2' | 'jilid_3' | 'jilid_4' | 'jilid_5' | 'jilid_6' | 'alquran';
-
-export interface Database {
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
   public: {
     Tables: {
-      profiles: {
-        Row: {
-          id: string;
-          name: string;
-          email: string | null;
-          login_identifier: string;
-          role: AppRole;
-          avatar_url: string | null;
-          phone: string | null;
-          is_active: boolean;
-          must_change_password: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id: string;
-          name: string;
-          email?: string | null;
-          login_identifier: string;
-          role: AppRole;
-          avatar_url?: string | null;
-          phone?: string | null;
-          is_active?: boolean;
-          must_change_password?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
-      };
-      school_settings: {
-        Row: {
-          id: string;
-          school_name: string;
-          logo_url: string | null;
-          address: string | null;
-          phone: string | null;
-          whatsapp: string | null;
-          email: string | null;
-          maps_url: string | null;
-          social_links: Json | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          school_name?: string;
-          logo_url?: string | null;
-          address?: string | null;
-          phone?: string | null;
-          whatsapp?: string | null;
-          email?: string | null;
-          maps_url?: string | null;
-          social_links?: Json | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['school_settings']['Insert']>;
-      };
-      audit_logs: {
-        Row: {
-          id: string;
-          actor_id: string | null;
-          action: string;
-          entity_type: string;
-          entity_id: string | null;
-          metadata: Json | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          actor_id?: string | null;
-          action: string;
-          entity_type: string;
-          entity_id?: string | null;
-          metadata?: Json | null;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['audit_logs']['Insert']>;
-      };
       academic_years: {
         Row: {
-          id: string;
-          name: string;
-          start_date: string;
-          end_date: string;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
+          created_at: string
+          end_date: string
+          id: string
+          is_active: boolean
+          name: string
+          start_date: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          name: string;
-          start_date: string;
-          end_date: string;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['academic_years']['Insert']>;
-      };
-      semesters: {
+          created_at?: string
+          end_date: string
+          id?: string
+          is_active?: boolean
+          name: string
+          start_date: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          start_date?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      admission_wave_counters: {
         Row: {
-          id: string;
-          academic_year_id: string;
-          name: string;
-          start_date: string;
-          end_date: string;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
+          admission_wave_id: string
+          last_value: number
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          academic_year_id: string;
-          name: string;
-          start_date: string;
-          end_date: string;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['semesters']['Insert']>;
-      };
-      school_period_settings: {
-        Row: {
-          id: string;
-          academic_year_id: string;
-          semester_id: string | null;
-          active_month: number;
-          active_year: number;
-          teacher_weekend_attendance_enabled: boolean;
-          teacher_weekend_attendance_note: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          academic_year_id: string;
-          semester_id?: string | null;
-          active_month: number;
-          active_year: number;
-          teacher_weekend_attendance_enabled?: boolean;
-          teacher_weekend_attendance_note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['school_period_settings']['Insert']>;
-      };
-      classes: {
-        Row: {
-          id: string;
-          name: string;
-          grade_level: number;
-          description: string | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          name: string;
-          grade_level: number;
-          description?: string | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['classes']['Insert']>;
-      };
-      positions: {
-        Row: {
-          id: string;
-          code: string;
-          name: string;
-          category: string;
-          description: string | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          code: string;
-          name: string;
-          category: string;
-          description?: string | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['positions']['Insert']>;
-      };
-      permissions: {
-        Row: {
-          code: string;
-          name: string;
-          description: string | null;
-          sort_order: number;
-        };
-        Insert: {
-          code: string;
-          name: string;
-          description?: string | null;
-          sort_order?: number;
-        };
-        Update: Partial<Database['public']['Tables']['permissions']['Insert']>;
-      };
-      position_permissions: {
-        Row: {
-          position_id: string;
-          permission_code: string;
-          created_at: string;
-        };
-        Insert: {
-          position_id: string;
-          permission_code: string;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['position_permissions']['Insert']>;
-      };
-      teachers: {
-        Row: {
-          id: string;
-          profile_id: string;
-          nuptk: string;
-          bio: string | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          profile_id: string;
-          nuptk: string;
-          bio?: string | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['teachers']['Insert']>;
-      };
-      students: {
-        Row: {
-          id: string;
-          profile_id: string;
-          nis: string;
-          nisn: string | null;
-          gender: string | null;
-          birth_place: string | null;
-          birth_date: string | null;
-          address: string | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          profile_id: string;
-          nis: string;
-          nisn?: string | null;
-          gender?: string | null;
-          birth_place?: string | null;
-          birth_date?: string | null;
-          address?: string | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['students']['Insert']>;
-      };
-      parents: {
-        Row: {
-          id: string;
-          profile_id: string;
-          occupation: string | null;
-          address: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          profile_id: string;
-          occupation?: string | null;
-          address?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['parents']['Insert']>;
-      };
-      parent_students: {
-        Row: {
-          id: string;
-          parent_id: string;
-          student_id: string;
-          relationship: string;
-          is_primary: boolean;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          parent_id: string;
-          student_id: string;
-          relationship?: string;
-          is_primary?: boolean;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['parent_students']['Insert']>;
-      };
-      classrooms: {
-        Row: {
-          id: string;
-          class_id: string;
-          academic_year_id: string;
-          name: string;
-          homeroom_teacher_id: string | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          class_id: string;
-          academic_year_id: string;
-          name: string;
-          homeroom_teacher_id?: string | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['classrooms']['Insert']>;
-      };
-      teacher_positions: {
-        Row: {
-          id: string;
-          teacher_id: string;
-          position_id: string;
-          classroom_id: string | null;
-          academic_year_id: string | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          teacher_id: string;
-          position_id: string;
-          classroom_id?: string | null;
-          academic_year_id?: string | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['teacher_positions']['Insert']>;
-      };
-      class_students: {
-        Row: {
-          id: string;
-          classroom_id: string;
-          student_id: string;
-          joined_at: string;
-          left_at: string | null;
-          status: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          classroom_id: string;
-          student_id: string;
-          joined_at?: string;
-          left_at?: string | null;
-          status?: string;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['class_students']['Insert']>;
-      };
-      subjects: {
-        Row: {
-          id: string;
-          name: string;
-          code: string | null;
-          grade_level: number | null;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          name: string;
-          code?: string | null;
-          grade_level?: number | null;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['subjects']['Insert']>;
-      };
-      teaching_assignments: {
-        Row: {
-          id: string;
-          teacher_id: string;
-          subject_id: string;
-          classroom_id: string;
-          semester_id: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          teacher_id: string;
-          subject_id: string;
-          classroom_id: string;
-          semester_id: string;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['teaching_assignments']['Insert']>;
-      };
-      schedules: {
-        Row: {
-          id: string;
-          classroom_id: string;
-          subject_id: string;
-          teacher_id: string;
-          day_of_week: number;
-          start_time: string;
-          end_time: string;
-          room: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          classroom_id: string;
-          subject_id: string;
-          teacher_id: string;
-          day_of_week: number;
-          start_time: string;
-          end_time: string;
-          room?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['schedules']['Insert']>;
-      };
+          admission_wave_id: string
+          last_value?: number
+        }
+        Update: {
+          admission_wave_id?: string
+          last_value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admission_wave_counters_admission_wave_id_fkey"
+            columns: ["admission_wave_id"]
+            isOneToOne: true
+            referencedRelation: "admission_waves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       admission_waves: {
         Row: {
-          id: string;
-          academic_year_id: string;
-          semester_id: string | null;
-          wave_number: number;
-          title: string;
-          description: string | null;
-          start_date: string;
-          end_date: string;
-          quota: number;
-          registration_fee: number;
-          observation_date: string | null;
-          announcement_date: string | null;
-          status: AdmissionWaveStatus;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
+          academic_year_id: string
+          announcement_date: string | null
+          created_at: string
+          description: string | null
+          end_date: string
+          id: string
+          is_active: boolean
+          observation_date: string | null
+          quota: number
+          registration_fee: number
+          semester_id: string | null
+          start_date: string
+          status: Database["public"]["Enums"]["admission_wave_status"]
+          title: string
+          updated_at: string
+          wave_number: number
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          academic_year_id: string;
-          semester_id?: string | null;
-          wave_number: number;
-          title: string;
-          description?: string | null;
-          start_date: string;
-          end_date: string;
-          quota?: number;
-          registration_fee?: number;
-          observation_date?: string | null;
-          announcement_date?: string | null;
-          status?: AdmissionWaveStatus;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['admission_waves']['Insert']>;
-      };
-      student_registration_applications: {
-        Row: {
-          id: string;
-          admission_wave_id: string;
-          registration_number: string;
-          student_name: string;
-          nik: string | null;
-          nisn: string | null;
-          gender: string | null;
-          birth_place: string | null;
-          birth_date: string | null;
-          child_number: number | null;
-          total_siblings: number | null;
-          special_needs: string | null;
-          previous_school: string | null;
-          parent_name: string;
-          father_name: string | null;
-          father_nik: string | null;
-          father_occupation: string | null;
-          father_phone: string | null;
-          mother_name: string | null;
-          mother_nik: string | null;
-          mother_occupation: string | null;
-          mother_phone: string | null;
-          parent_phone: string;
-          parent_email: string | null;
-          address: string | null;
-          nickname: string | null;
-          hobby: string | null;
-          achievements: string | null;
-          medical_history: string | null;
-          father_education: string | null;
-          mother_education: string | null;
-          parent_address: string | null;
-          status: RegistrationStatus;
-          observation_score: number | null;
-          admin_notes: string | null;
-          reviewed_by: string | null;
-          reviewed_at: string | null;
-          promoted_at: string | null;
-          promoted_student_id: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          admission_wave_id: string;
-          registration_number: string;
-          student_name: string;
-          nik?: string | null;
-          nisn?: string | null;
-          gender?: string | null;
-          birth_place?: string | null;
-          birth_date?: string | null;
-          child_number?: number | null;
-          total_siblings?: number | null;
-          special_needs?: string | null;
-          previous_school?: string | null;
-          parent_name: string;
-          father_name?: string | null;
-          father_nik?: string | null;
-          father_occupation?: string | null;
-          father_phone?: string | null;
-          mother_name?: string | null;
-          mother_nik?: string | null;
-          mother_occupation?: string | null;
-          mother_phone?: string | null;
-          parent_phone: string;
-          parent_email?: string | null;
-          address?: string | null;
-          nickname?: string | null;
-          hobby?: string | null;
-          achievements?: string | null;
-          medical_history?: string | null;
-          father_education?: string | null;
-          mother_education?: string | null;
-          parent_address?: string | null;
-          status?: RegistrationStatus;
-          observation_score?: number | null;
-          admin_notes?: string | null;
-          reviewed_by?: string | null;
-          reviewed_at?: string | null;
-          promoted_at?: string | null;
-          promoted_student_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['student_registration_applications']['Insert']>;
-      };
-      student_registration_documents: {
-        Row: {
-          id: string;
-          application_id: string;
-          document_type: string;
-          file_url: string | null;
-          file_path: string;
-          original_filename: string | null;
-          mime_type: string | null;
-          file_size: number | null;
-          verification_status: DocumentVerificationStatus;
-          admin_feedback: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          application_id: string;
-          document_type: string;
-          file_url?: string | null;
-          file_path: string;
-          original_filename?: string | null;
-          mime_type?: string | null;
-          file_size?: number | null;
-          verification_status?: DocumentVerificationStatus;
-          admin_feedback?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['student_registration_documents']['Insert']>;
-      };
-      teacher_attendances: {
-        Row: {
-          id: string;
-          teacher_id: string;
-          attendance_date: string;
-          session: 'check_in' | 'check_out';
-          recorded_at: string;
-          status: AttendanceStatus;
-          recorded_by: string | null;
-          notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          teacher_id: string;
-          attendance_date: string;
-          session: 'check_in' | 'check_out';
-          recorded_at?: string;
-          status?: AttendanceStatus;
-          recorded_by?: string | null;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['teacher_attendances']['Insert']>;
-      };
-      teacher_leave_requests: {
-        Row: {
-          id: string;
-          teacher_id: string;
-          category: 'cuti' | 'izin' | 'sakit';
-          reason: string;
-          start_date: string;
-          end_date: string;
-          time_zone: 'WIB' | 'WITA' | 'WIT';
-          substitute_teacher_id: string;
-          attachment_path: string;
-          status: 'pending' | 'approved' | 'rejected' | 'cancelled';
-          reviewed_by: string | null;
-          reviewed_at: string | null;
-          review_note: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          /** Diisi trigger dari guru yang login; tetap dikirim agar lolos RLS. */
-          teacher_id: string;
-          category: 'cuti' | 'izin' | 'sakit';
-          reason: string;
-          start_date: string;
-          end_date: string;
-          time_zone?: 'WIB' | 'WITA' | 'WIT';
-          substitute_teacher_id: string;
-          attachment_path: string;
-          status?: 'pending' | 'approved' | 'rejected' | 'cancelled';
-          reviewed_by?: string | null;
-          reviewed_at?: string | null;
-          review_note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['teacher_leave_requests']['Insert']>;
-      };
-      student_attendances: {
-        Row: {
-          id: string;
-          student_id: string;
-          schedule_id: string;
-          classroom_id: string;
-          attendance_date: string;
-          status: AttendanceStatus;
-          recorded_by: string | null;
-          notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          student_id: string;
-          schedule_id: string;
-          classroom_id: string;
-          attendance_date: string;
-          status?: AttendanceStatus;
-          recorded_by?: string | null;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['student_attendances']['Insert']>;
-      };
-      materials: {
-        Row: {
-          id: string;
-          title: string;
-          slug: string | null;
-          description: string | null;
-          content: string | null;
-          file_url: string | null;
-          file_path: string | null;
-          external_url: string | null;
-          subject_id: string;
-          classroom_id: string;
-          teacher_id: string;
-          semester_id: string;
-          status: PublishStatus;
-          published_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          title: string;
-          slug?: string | null;
-          description?: string | null;
-          content?: string | null;
-          file_url?: string | null;
-          file_path?: string | null;
-          external_url?: string | null;
-          subject_id: string;
-          classroom_id: string;
-          teacher_id: string;
-          semester_id: string;
-          status?: PublishStatus;
-          published_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['materials']['Insert']>;
-      };
-      assignments: {
-        Row: {
-          id: string;
-          title: string;
-          description: string;
-          instructions: string | null;
-          file_url: string | null;
-          file_path: string | null;
-          subject_id: string;
-          classroom_id: string;
-          teacher_id: string;
-          semester_id: string;
-          due_at: string | null;
-          status: AssignmentStatus;
-          allow_late_submission: boolean;
-          max_score: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          title: string;
-          description: string;
-          instructions?: string | null;
-          file_url?: string | null;
-          file_path?: string | null;
-          subject_id: string;
-          classroom_id: string;
-          teacher_id: string;
-          semester_id: string;
-          due_at?: string | null;
-          status?: AssignmentStatus;
-          allow_late_submission?: boolean;
-          max_score?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['assignments']['Insert']>;
-      };
-      assignment_submissions: {
-        Row: {
-          id: string;
-          assignment_id: string;
-          student_id: string;
-          answer_text: string | null;
-          file_url: string | null;
-          file_path: string | null;
-          submitted_at: string | null;
-          status: SubmissionStatus;
-          score: number | null;
-          feedback: string | null;
-          graded_by: string | null;
-          graded_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          assignment_id: string;
-          student_id: string;
-          answer_text?: string | null;
-          file_url?: string | null;
-          file_path?: string | null;
-          submitted_at?: string | null;
-          status?: SubmissionStatus;
-          score?: number | null;
-          feedback?: string | null;
-          graded_by?: string | null;
-          graded_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['assignment_submissions']['Insert']>;
-      };
-      grades: {
-        Row: {
-          id: string;
-          student_id: string;
-          subject_id: string;
-          classroom_id: string;
-          semester_id: string;
-          teacher_id: string;
-          score: number;
-          grade_type: string;
-          description: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          student_id: string;
-          subject_id: string;
-          classroom_id: string;
-          semester_id: string;
-          teacher_id: string;
-          score: number;
-          grade_type?: string;
-          description?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['grades']['Insert']>;
-      };
+          academic_year_id: string
+          announcement_date?: string | null
+          created_at?: string
+          description?: string | null
+          end_date: string
+          id?: string
+          is_active?: boolean
+          observation_date?: string | null
+          quota?: number
+          registration_fee?: number
+          semester_id?: string | null
+          start_date: string
+          status?: Database["public"]["Enums"]["admission_wave_status"]
+          title: string
+          updated_at?: string
+          wave_number: number
+        }
+        Update: {
+          academic_year_id?: string
+          announcement_date?: string | null
+          created_at?: string
+          description?: string | null
+          end_date?: string
+          id?: string
+          is_active?: boolean
+          observation_date?: string | null
+          quota?: number
+          registration_fee?: number
+          semester_id?: string | null
+          start_date?: string
+          status?: Database["public"]["Enums"]["admission_wave_status"]
+          title?: string
+          updated_at?: string
+          wave_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admission_waves_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "admission_waves_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       announcements: {
         Row: {
-          id: string;
-          title: string;
-          content: string;
-          target_type: 'all' | 'role' | 'class' | 'student';
-          target_role: AppRole | null;
-          classroom_id: string | null;
-          student_id: string | null;
-          created_by: string;
-          status: PublishStatus;
-          published_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          classroom_id: string | null
+          content: string
+          created_at: string
+          created_by: string
+          id: string
+          published_at: string | null
+          status: Database["public"]["Enums"]["publish_status"]
+          student_id: string | null
+          target_role: Database["public"]["Enums"]["app_role"] | null
+          target_type: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          title: string;
-          content: string;
-          target_type?: 'all' | 'role' | 'class' | 'student';
-          target_role?: AppRole | null;
-          classroom_id?: string | null;
-          student_id?: string | null;
-          created_by: string;
-          status?: PublishStatus;
-          published_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['announcements']['Insert']>;
-      };
-      news_posts: {
+          classroom_id?: string | null
+          content: string
+          created_at?: string
+          created_by: string
+          id?: string
+          published_at?: string | null
+          status?: Database["public"]["Enums"]["publish_status"]
+          student_id?: string | null
+          target_role?: Database["public"]["Enums"]["app_role"] | null
+          target_type?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          classroom_id?: string | null
+          content?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          published_at?: string | null
+          status?: Database["public"]["Enums"]["publish_status"]
+          student_id?: string | null
+          target_role?: Database["public"]["Enums"]["app_role"] | null
+          target_type?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignment_submissions: {
         Row: {
-          id: string;
-          title: string;
-          slug: string;
-          excerpt: string | null;
-          content: string;
-          cover_url: string | null;
-          cover_path: string | null;
-          author_id: string;
-          status: PublishStatus;
-          published_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          answer_text: string | null
+          assignment_id: string
+          created_at: string
+          feedback: string | null
+          file_path: string | null
+          file_url: string | null
+          graded_at: string | null
+          graded_by: string | null
+          id: string
+          score: number | null
+          status: Database["public"]["Enums"]["submission_status"]
+          student_id: string
+          submitted_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          title: string;
-          slug: string;
-          excerpt?: string | null;
-          content: string;
-          cover_url?: string | null;
-          cover_path?: string | null;
-          author_id: string;
-          status?: PublishStatus;
-          published_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['news_posts']['Insert']>;
-      };
-      tahfidz_records: {
+          answer_text?: string | null
+          assignment_id: string
+          created_at?: string
+          feedback?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          graded_at?: string | null
+          graded_by?: string | null
+          id?: string
+          score?: number | null
+          status?: Database["public"]["Enums"]["submission_status"]
+          student_id: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answer_text?: string | null
+          assignment_id?: string
+          created_at?: string
+          feedback?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          graded_at?: string | null
+          graded_by?: string | null
+          id?: string
+          score?: number | null
+          status?: Database["public"]["Enums"]["submission_status"]
+          student_id?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_submissions_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_submissions_graded_by_fkey"
+            columns: ["graded_by"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_submissions_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assignments: {
         Row: {
-          id: string;
-          student_id: string;
-          teacher_id: string;
-          surah_number: number;
-          ayat_start: number;
-          ayat_end: number;
-          pages: number | null;
-          score_tajwid: number | null;
-          score_makhraj: number | null;
-          score_kelancaran: number | null;
-          predicate: TahfidzPredicate;
-          record_date: string;
-          notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          allow_late_submission: boolean
+          classroom_id: string
+          created_at: string
+          description: string
+          due_at: string | null
+          file_path: string | null
+          file_url: string | null
+          id: string
+          instructions: string | null
+          late_tolerance_minutes: number | null
+          max_score: number
+          semester_id: string
+          status: Database["public"]["Enums"]["assignment_status"]
+          subject_id: string
+          teacher_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          student_id: string;
-          teacher_id: string;
-          surah_number: number;
-          ayat_start: number;
-          ayat_end: number;
-          pages?: number | null;
-          score_tajwid?: number | null;
-          score_makhraj?: number | null;
-          score_kelancaran?: number | null;
-          predicate?: TahfidzPredicate;
-          record_date?: string;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['tahfidz_records']['Insert']>;
-      };
-      tahsin_students: {
+          allow_late_submission?: boolean
+          classroom_id: string
+          created_at?: string
+          description: string
+          due_at?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          id?: string
+          instructions?: string | null
+          late_tolerance_minutes?: number | null
+          max_score?: number
+          semester_id: string
+          status?: Database["public"]["Enums"]["assignment_status"]
+          subject_id: string
+          teacher_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allow_late_submission?: boolean
+          classroom_id?: string
+          created_at?: string
+          description?: string
+          due_at?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          id?: string
+          instructions?: string | null
+          late_tolerance_minutes?: number | null
+          max_score?: number
+          semester_id?: string
+          status?: Database["public"]["Enums"]["assignment_status"]
+          subject_id?: string
+          teacher_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignments_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignments_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      audit_logs: {
         Row: {
-          id: string;
-          teacher_id: string;
-          student_id: string;
-          is_active: boolean;
-          assigned_at: string;
-          ended_at: string | null;
-          created_at: string;
-        };
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+          metadata: Json | null
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          teacher_id: string;
-          student_id: string;
-          is_active?: boolean;
-          assigned_at?: string;
-          ended_at?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['tahsin_students']['Insert']>;
-      };
-      tahsin_records: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          metadata?: Json | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          metadata?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      class_students: {
         Row: {
-          id: string;
-          student_id: string;
-          teacher_id: string;
-          level: TahsinLevel;
-          page_start: number;
-          page_end: number;
-          score_tajwid: number | null;
-          score_makhraj: number | null;
-          score_kelancaran: number | null;
-          predicate: TahfidzPredicate;
-          record_date: string;
-          notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          classroom_id: string
+          created_at: string
+          id: string
+          joined_at: string
+          left_at: string | null
+          status: string
+          student_id: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          student_id: string;
-          teacher_id: string;
-          level: TahsinLevel;
-          page_start: number;
-          page_end: number;
-          score_tajwid?: number | null;
-          score_makhraj?: number | null;
-          score_kelancaran?: number | null;
-          predicate?: TahfidzPredicate;
-          record_date?: string;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['tahsin_records']['Insert']>;
-      };
-      tilawah_records: {
+          classroom_id: string
+          created_at?: string
+          id?: string
+          joined_at?: string
+          left_at?: string | null
+          status?: string
+          student_id: string
+        }
+        Update: {
+          classroom_id?: string
+          created_at?: string
+          id?: string
+          joined_at?: string
+          left_at?: string | null
+          status?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_students_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
         Row: {
-          id: string;
-          student_id: string;
-          teacher_id: string;
-          surah_start: number;
-          ayat_start: number;
-          surah_end: number;
-          ayat_end: number;
-          score_tajwid: number | null;
-          score_makhraj: number | null;
-          score_kelancaran: number | null;
-          predicate: TahfidzPredicate;
-          record_date: string;
-          notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          created_at: string
+          description: string | null
+          grade_level: number
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          student_id: string;
-          teacher_id: string;
-          surah_start: number;
-          ayat_start: number;
-          surah_end: number;
-          ayat_end: number;
-          score_tajwid?: number | null;
-          score_makhraj?: number | null;
-          score_kelancaran?: number | null;
-          predicate?: TahfidzPredicate;
-          record_date?: string;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['tilawah_records']['Insert']>;
-      };
+          created_at?: string
+          description?: string | null
+          grade_level: number
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          grade_level?: number
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      classrooms: {
+        Row: {
+          academic_year_id: string
+          class_id: string
+          created_at: string
+          homeroom_teacher_id: string | null
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year_id: string
+          class_id: string
+          created_at?: string
+          homeroom_teacher_id?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string
+          class_id?: string
+          created_at?: string
+          homeroom_teacher_id?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classrooms_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "classrooms_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "classrooms_homeroom_teacher_id_fkey"
+            columns: ["homeroom_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      grades: {
+        Row: {
+          classroom_id: string
+          created_at: string
+          description: string | null
+          grade_type: string
+          id: string
+          score: number
+          semester_id: string
+          student_id: string
+          subject_id: string
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          classroom_id: string
+          created_at?: string
+          description?: string | null
+          grade_type?: string
+          id?: string
+          score: number
+          semester_id: string
+          student_id: string
+          subject_id: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          classroom_id?: string
+          created_at?: string
+          description?: string | null
+          grade_type?: string
+          id?: string
+          score?: number
+          semester_id?: string
+          student_id?: string
+          subject_id?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grades_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grades_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grades_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grades_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "grades_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       import_batches: {
         Row: {
-          id: string;
-          imported_by: string;
-          entity_type: string;
-          template_version: string;
-          source_file_url: string | null;
-          total_rows: number;
-          success_rows: number;
-          failed_rows: number;
-          errors: Json | null;
-          created_at: string;
-        };
+          created_at: string
+          entity_type: string
+          errors: Json | null
+          failed_rows: number
+          id: string
+          imported_by: string
+          source_file_url: string | null
+          success_rows: number
+          template_version: string
+          total_rows: number
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          imported_by: string;
-          entity_type: string;
-          template_version?: string;
-          source_file_url?: string | null;
-          total_rows?: number;
-          success_rows?: number;
-          failed_rows?: number;
-          errors?: Json | null;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['import_batches']['Insert']>;
-      };
-      payment_settings: {
+          created_at?: string
+          entity_type: string
+          errors?: Json | null
+          failed_rows?: number
+          id?: string
+          imported_by: string
+          source_file_url?: string | null
+          success_rows?: number
+          template_version?: string
+          total_rows?: number
+        }
+        Update: {
+          created_at?: string
+          entity_type?: string
+          errors?: Json | null
+          failed_rows?: number
+          id?: string
+          imported_by?: string
+          source_file_url?: string | null
+          success_rows?: number
+          template_version?: string
+          total_rows?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_batches_imported_by_fkey"
+            columns: ["imported_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      login_attempts: {
         Row: {
-          id: string;
-          provider: string;
-          environment: 'sandbox' | 'production';
-          merchant_id: string | null;
-          client_key: string | null;
-          provider_logo_url: string | null;
-          is_enabled: boolean;
-          is_spp_enabled: boolean;
-          is_iuran_enabled: boolean;
-          is_pendaftaran_semester_enabled: boolean;
-          is_marketplace_enabled: boolean;
-          manual_transfer_enabled: boolean;
-          bank_accounts: Json;
-          manual_instructions: string | null;
-          spmb_bank_account: Json | null;
-          spmb_transfer_instructions: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          attempt_key: string
+          attempted_at: string
+          id: number
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          provider?: string;
-          environment?: 'sandbox' | 'production';
-          merchant_id?: string | null;
-          client_key?: string | null;
-          provider_logo_url?: string | null;
-          is_enabled?: boolean;
-          is_spp_enabled?: boolean;
-          is_iuran_enabled?: boolean;
-          is_pendaftaran_semester_enabled?: boolean;
-          is_marketplace_enabled?: boolean;
-          manual_transfer_enabled?: boolean;
-          bank_accounts?: Json;
-          manual_instructions?: string | null;
-          spmb_bank_account?: Json | null;
-          spmb_transfer_instructions?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['payment_settings']['Insert']>;
-      };
-      marketplace_products: {
-        Row: {
-          id: string;
-          title: string;
-          slug: string;
-          description: string | null;
-          cover_url: string | null;
-          file_url: string | null;
-          file_path: string | null;
-          price: number;
-          is_published: boolean;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          title: string;
-          slug: string;
-          description?: string | null;
-          cover_url?: string | null;
-          file_url?: string | null;
-          file_path?: string | null;
-          price?: number;
-          is_published?: boolean;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['marketplace_products']['Insert']>;
-      };
-      marketplace_orders: {
-        Row: {
-          id: string;
-          parent_id: string;
-          student_id: string | null;
-          status: OrderStatus;
-          total_amount: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          parent_id: string;
-          student_id?: string | null;
-          status?: OrderStatus;
-          total_amount?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['marketplace_orders']['Insert']>;
-      };
+          attempt_key: string
+          attempted_at?: string
+          id?: never
+        }
+        Update: {
+          attempt_key?: string
+          attempted_at?: string
+          id?: never
+        }
+        Relationships: []
+      }
       marketplace_order_items: {
         Row: {
-          id: string;
-          order_id: string;
-          product_id: string;
-          quantity: number;
-          unit_price: number;
-          created_at: string;
-        };
+          created_at: string
+          id: string
+          order_id: string
+          product_id: string
+          quantity: number
+          unit_price: number
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          order_id: string;
-          product_id: string;
-          quantity?: number;
-          unit_price: number;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['marketplace_order_items']['Insert']>;
-      };
+          created_at?: string
+          id?: string
+          order_id: string
+          product_id: string
+          quantity?: number
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          order_id?: string
+          product_id?: string
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_orders: {
+        Row: {
+          created_at: string
+          fulfilled_at: string | null
+          id: string
+          order_number: string | null
+          parent_id: string
+          status: Database["public"]["Enums"]["order_status"]
+          student_id: string | null
+          total_amount: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fulfilled_at?: string | null
+          id?: string
+          order_number?: string | null
+          parent_id: string
+          status?: Database["public"]["Enums"]["order_status"]
+          student_id?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          fulfilled_at?: string | null
+          id?: string
+          order_number?: string | null
+          parent_id?: string
+          status?: Database["public"]["Enums"]["order_status"]
+          student_id?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_orders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "parents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketplace_orders_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketplace_products: {
+        Row: {
+          cover_path: string | null
+          cover_url: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          file_path: string | null
+          file_url: string | null
+          id: string
+          is_published: boolean
+          price: number
+          product_type: string
+          slug: string
+          stock: number | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cover_path?: string | null
+          cover_url?: string | null
+          created_at?: string
+          created_by: string
+          description?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          id?: string
+          is_published?: boolean
+          price?: number
+          product_type?: string
+          slug: string
+          stock?: number | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          cover_path?: string | null
+          cover_url?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          id?: string
+          is_published?: boolean
+          price?: number
+          product_type?: string
+          slug?: string
+          stock?: number | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketplace_products_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      materials: {
+        Row: {
+          classroom_id: string
+          content: string | null
+          created_at: string
+          description: string | null
+          external_url: string | null
+          file_path: string | null
+          file_url: string | null
+          id: string
+          published_at: string | null
+          semester_id: string
+          slug: string | null
+          status: Database["public"]["Enums"]["publish_status"]
+          subject_id: string
+          teacher_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          classroom_id: string
+          content?: string | null
+          created_at?: string
+          description?: string | null
+          external_url?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          id?: string
+          published_at?: string | null
+          semester_id: string
+          slug?: string | null
+          status?: Database["public"]["Enums"]["publish_status"]
+          subject_id: string
+          teacher_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          classroom_id?: string
+          content?: string | null
+          created_at?: string
+          description?: string | null
+          external_url?: string | null
+          file_path?: string | null
+          file_url?: string | null
+          id?: string
+          published_at?: string | null
+          semester_id?: string
+          slug?: string | null
+          status?: Database["public"]["Enums"]["publish_status"]
+          subject_id?: string
+          teacher_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "materials_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "materials_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      news_posts: {
+        Row: {
+          author_id: string
+          content: string
+          cover_path: string | null
+          cover_url: string | null
+          created_at: string
+          excerpt: string | null
+          id: string
+          published_at: string | null
+          slug: string
+          status: Database["public"]["Enums"]["publish_status"]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          content: string
+          cover_path?: string | null
+          cover_url?: string | null
+          created_at?: string
+          excerpt?: string | null
+          id?: string
+          published_at?: string | null
+          slug: string
+          status?: Database["public"]["Enums"]["publish_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          cover_path?: string | null
+          cover_url?: string | null
+          created_at?: string
+          excerpt?: string | null
+          id?: string
+          published_at?: string | null
+          slug?: string
+          status?: Database["public"]["Enums"]["publish_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "news_posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_students: {
+        Row: {
+          created_at: string
+          id: string
+          is_primary: boolean
+          parent_id: string
+          relationship: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_primary?: boolean
+          parent_id: string
+          relationship?: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_primary?: boolean
+          parent_id?: string
+          relationship?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_students_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "parents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parents: {
+        Row: {
+          address: string | null
+          created_at: string
+          id: string
+          occupation: string | null
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          id?: string
+          occupation?: string | null
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          id?: string
+          occupation?: string | null
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parents_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_invoices: {
         Row: {
-          id: string;
-          student_id: string | null;
-          parent_id: string | null;
-          marketplace_order_id: string | null;
-          academic_year_id: string;
-          type: PaymentType;
-          billing_month: number | null;
-          billing_year: number | null;
-          title: string;
-          amount: number;
-          due_date: string | null;
-          reminder_offsets: number[];
-          status: PaymentStatus;
-          notes: string | null;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
+          academic_year_id: string
+          amount: number
+          billing_month: number | null
+          billing_year: number | null
+          created_at: string
+          created_by: string
+          due_date: string | null
+          id: string
+          invoice_number: string | null
+          marketplace_order_id: string | null
+          notes: string | null
+          parent_id: string | null
+          reminder_offsets: number[]
+          status: Database["public"]["Enums"]["payment_status"]
+          student_id: string | null
+          title: string
+          type: Database["public"]["Enums"]["payment_type"]
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          student_id?: string | null;
-          parent_id?: string | null;
-          marketplace_order_id?: string | null;
-          academic_year_id: string;
-          type: PaymentType;
-          billing_month?: number | null;
-          billing_year?: number | null;
-          title: string;
-          amount: number;
-          due_date?: string | null;
-          reminder_offsets?: number[];
-          status?: PaymentStatus;
-          notes?: string | null;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['payment_invoices']['Insert']>;
-      };
-      payment_transactions: {
+          academic_year_id: string
+          amount: number
+          billing_month?: number | null
+          billing_year?: number | null
+          created_at?: string
+          created_by: string
+          due_date?: string | null
+          id?: string
+          invoice_number?: string | null
+          marketplace_order_id?: string | null
+          notes?: string | null
+          parent_id?: string | null
+          reminder_offsets?: number[]
+          status?: Database["public"]["Enums"]["payment_status"]
+          student_id?: string | null
+          title: string
+          type: Database["public"]["Enums"]["payment_type"]
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string
+          amount?: number
+          billing_month?: number | null
+          billing_year?: number | null
+          created_at?: string
+          created_by?: string
+          due_date?: string | null
+          id?: string
+          invoice_number?: string | null
+          marketplace_order_id?: string | null
+          notes?: string | null
+          parent_id?: string | null
+          reminder_offsets?: number[]
+          status?: Database["public"]["Enums"]["payment_status"]
+          student_id?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["payment_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_invoices_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_invoices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_invoices_marketplace_order_id_fkey"
+            columns: ["marketplace_order_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_invoices_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "parents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_invoices_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_proofs: {
         Row: {
-          id: string;
-          invoice_id: string;
-          provider: string;
-          order_id: string;
-          transaction_id: string | null;
-          snap_token: string | null;
-          redirect_url: string | null;
-          gross_amount: number;
-          status: PaymentStatus;
-          paid_at: string | null;
-          payer_bank_name: string | null;
-          payer_bank_account_number: string | null;
-          payer_bank_account_name: string | null;
-          destination_bank_name: string | null;
-          destination_bank_account_number: string | null;
-          destination_bank_account_name: string | null;
-          raw_payload: Json | null;
-          created_at: string;
-          updated_at: string;
-        };
+          amount: number
+          created_at: string
+          file_path: string
+          id: string
+          invoice_id: string
+          notes: string | null
+          parent_id: string
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          sender_bank: string
+          sender_name: string
+          status: string
+          transfer_date: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          invoice_id: string;
-          provider?: string;
-          order_id: string;
-          transaction_id?: string | null;
-          snap_token?: string | null;
-          redirect_url?: string | null;
-          gross_amount: number;
-          status?: PaymentStatus;
-          paid_at?: string | null;
-          payer_bank_name?: string | null;
-          payer_bank_account_number?: string | null;
-          payer_bank_account_name?: string | null;
-          destination_bank_name?: string | null;
-          destination_bank_account_number?: string | null;
-          destination_bank_account_name?: string | null;
-          raw_payload?: Json | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['payment_transactions']['Insert']>;
-      };
+          amount: number
+          created_at?: string
+          file_path: string
+          id?: string
+          invoice_id: string
+          notes?: string | null
+          parent_id: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sender_bank: string
+          sender_name: string
+          status?: string
+          transfer_date: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          file_path?: string
+          id?: string
+          invoice_id?: string
+          notes?: string | null
+          parent_id?: string
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          sender_bank?: string
+          sender_name?: string
+          status?: string
+          transfer_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_proofs_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "payment_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_proofs_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "parents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_proofs_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_receipts: {
         Row: {
-          id: string;
-          invoice_id: string;
-          transaction_id: string;
-          student_id: string | null;
-          class_name: string | null;
-          school_logo_url: string | null;
-          midtrans_logo_url: string | null;
-          paid_at: string;
-          invoice_number: string;
-          student_name: string;
-          amount: number;
-          status: PaymentStatus;
-          payer_bank_name: string | null;
-          payer_bank_account_number: string | null;
-          payer_bank_account_name: string | null;
-          destination_bank_name: string | null;
-          destination_bank_account_number: string | null;
-          destination_bank_account_name: string | null;
-          created_at: string;
-        };
+          amount: number
+          class_name: string | null
+          created_at: string
+          destination_bank_account_name: string | null
+          destination_bank_account_number: string | null
+          destination_bank_name: string | null
+          id: string
+          invoice_id: string
+          invoice_number: string
+          midtrans_logo_url: string | null
+          paid_at: string
+          payer_bank_account_name: string | null
+          payer_bank_account_number: string | null
+          payer_bank_name: string | null
+          school_logo_url: string | null
+          status: Database["public"]["Enums"]["payment_status"]
+          student_id: string | null
+          student_name: string
+          transaction_id: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          invoice_id: string;
-          transaction_id: string;
-          student_id?: string | null;
-          class_name?: string | null;
-          school_logo_url?: string | null;
-          midtrans_logo_url?: string | null;
-          paid_at?: string;
-          invoice_number: string;
-          student_name: string;
-          amount: number;
-          status?: PaymentStatus;
-          payer_bank_name?: string | null;
-          payer_bank_account_number?: string | null;
-          payer_bank_account_name?: string | null;
-          destination_bank_name?: string | null;
-          destination_bank_account_number?: string | null;
-          destination_bank_account_name?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database['public']['Tables']['payment_receipts']['Insert']>;
-      };
-    };
-  };
+          amount: number
+          class_name?: string | null
+          created_at?: string
+          destination_bank_account_name?: string | null
+          destination_bank_account_number?: string | null
+          destination_bank_name?: string | null
+          id?: string
+          invoice_id: string
+          invoice_number: string
+          midtrans_logo_url?: string | null
+          paid_at?: string
+          payer_bank_account_name?: string | null
+          payer_bank_account_number?: string | null
+          payer_bank_name?: string | null
+          school_logo_url?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+          student_id?: string | null
+          student_name: string
+          transaction_id: string
+        }
+        Update: {
+          amount?: number
+          class_name?: string | null
+          created_at?: string
+          destination_bank_account_name?: string | null
+          destination_bank_account_number?: string | null
+          destination_bank_name?: string | null
+          id?: string
+          invoice_id?: string
+          invoice_number?: string
+          midtrans_logo_url?: string | null
+          paid_at?: string
+          payer_bank_account_name?: string | null
+          payer_bank_account_number?: string | null
+          payer_bank_name?: string | null
+          school_logo_url?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+          student_id?: string | null
+          student_name?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "payment_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_receipts_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_receipts_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "payment_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_settings: {
+        Row: {
+          bank_accounts: NonNullable<Json>
+          client_key: string | null
+          created_at: string
+          environment: string
+          id: string
+          is_enabled: boolean
+          is_iuran_enabled: boolean
+          is_marketplace_enabled: boolean
+          is_pendaftaran_semester_enabled: boolean
+          is_spp_enabled: boolean
+          manual_instructions: string | null
+          manual_transfer_enabled: boolean
+          merchant_id: string | null
+          provider: string
+          provider_logo_url: string | null
+          spmb_bank_account: Json | null
+          spmb_transfer_instructions: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bank_accounts?: NonNullable<Json>
+          client_key?: string | null
+          created_at?: string
+          environment?: string
+          id?: string
+          is_enabled?: boolean
+          is_iuran_enabled?: boolean
+          is_marketplace_enabled?: boolean
+          is_pendaftaran_semester_enabled?: boolean
+          is_spp_enabled?: boolean
+          manual_instructions?: string | null
+          manual_transfer_enabled?: boolean
+          merchant_id?: string | null
+          provider?: string
+          provider_logo_url?: string | null
+          spmb_bank_account?: Json | null
+          spmb_transfer_instructions?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bank_accounts?: NonNullable<Json>
+          client_key?: string | null
+          created_at?: string
+          environment?: string
+          id?: string
+          is_enabled?: boolean
+          is_iuran_enabled?: boolean
+          is_marketplace_enabled?: boolean
+          is_pendaftaran_semester_enabled?: boolean
+          is_spp_enabled?: boolean
+          manual_instructions?: string | null
+          manual_transfer_enabled?: boolean
+          merchant_id?: string | null
+          provider?: string
+          provider_logo_url?: string | null
+          spmb_bank_account?: Json | null
+          spmb_transfer_instructions?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_transactions: {
+        Row: {
+          created_at: string
+          destination_bank_account_name: string | null
+          destination_bank_account_number: string | null
+          destination_bank_name: string | null
+          gross_amount: number
+          id: string
+          invoice_id: string
+          order_id: string
+          paid_at: string | null
+          payer_bank_account_name: string | null
+          payer_bank_account_number: string | null
+          payer_bank_name: string | null
+          provider: string
+          raw_payload: Json | null
+          redirect_url: string | null
+          snap_token: string | null
+          status: Database["public"]["Enums"]["payment_status"]
+          transaction_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          destination_bank_account_name?: string | null
+          destination_bank_account_number?: string | null
+          destination_bank_name?: string | null
+          gross_amount: number
+          id?: string
+          invoice_id: string
+          order_id: string
+          paid_at?: string | null
+          payer_bank_account_name?: string | null
+          payer_bank_account_number?: string | null
+          payer_bank_name?: string | null
+          provider?: string
+          raw_payload?: Json | null
+          redirect_url?: string | null
+          snap_token?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+          transaction_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          destination_bank_account_name?: string | null
+          destination_bank_account_number?: string | null
+          destination_bank_name?: string | null
+          gross_amount?: number
+          id?: string
+          invoice_id?: string
+          order_id?: string
+          paid_at?: string | null
+          payer_bank_account_name?: string | null
+          payer_bank_account_number?: string | null
+          payer_bank_name?: string | null
+          provider?: string
+          raw_payload?: Json | null
+          redirect_url?: string | null
+          snap_token?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+          transaction_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "payment_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      permissions: {
+        Row: {
+          code: string
+          description: string | null
+          name: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          description?: string | null
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          code?: string
+          description?: string | null
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      position_permissions: {
+        Row: {
+          created_at: string
+          permission_code: string
+          position_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          permission_code: string
+          position_id: string
+        }
+        Update: {
+          created_at?: string
+          permission_code?: string
+          position_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "position_permissions_permission_code_fkey"
+            columns: ["permission_code"]
+            isOneToOne: false
+            referencedRelation: "permissions"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "position_permissions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      positions: {
+        Row: {
+          category: string
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string | null
+          id: string
+          is_active: boolean
+          login_identifier: string
+          must_change_password: boolean
+          name: string
+          phone: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          id: string
+          is_active?: boolean
+          login_identifier: string
+          must_change_password?: boolean
+          name: string
+          phone?: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          is_active?: boolean
+          login_identifier?: string
+          must_change_password?: boolean
+          name?: string
+          phone?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rate_limit_hits: {
+        Row: {
+          bucket_key: string
+          hit_at: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          bucket_key: string
+          hit_at?: string
+          id?: never
+        }
+        Update: {
+          bucket_key?: string
+          hit_at?: string
+          id?: never
+        }
+        Relationships: []
+      }
+      schedules: {
+        Row: {
+          classroom_id: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          room: string | null
+          start_time: string
+          subject_id: string
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          classroom_id: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          room?: string | null
+          start_time: string
+          subject_id: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          classroom_id?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          room?: string | null
+          start_time?: string
+          subject_id?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedules_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedules_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedules_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_period_settings: {
+        Row: {
+          academic_year_id: string
+          active_month: number
+          active_year: number
+          created_at: string
+          id: string
+          semester_id: string | null
+          teacher_weekend_attendance_enabled: boolean
+          teacher_weekend_attendance_note: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year_id: string
+          active_month: number
+          active_year: number
+          created_at?: string
+          id?: string
+          semester_id?: string | null
+          teacher_weekend_attendance_enabled?: boolean
+          teacher_weekend_attendance_note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string
+          active_month?: number
+          active_year?: number
+          created_at?: string
+          id?: string
+          semester_id?: string | null
+          teacher_weekend_attendance_enabled?: boolean
+          teacher_weekend_attendance_note?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_period_settings_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_period_settings_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      school_settings: {
+        Row: {
+          address: string | null
+          created_at: string
+          email: string | null
+          id: string
+          logo_url: string | null
+          maps_url: string | null
+          phone: string | null
+          school_name: string
+          social_links: Json | null
+          updated_at: string
+          whatsapp: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          logo_url?: string | null
+          maps_url?: string | null
+          phone?: string | null
+          school_name?: string
+          social_links?: Json | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          logo_url?: string | null
+          maps_url?: string | null
+          phone?: string | null
+          school_name?: string
+          social_links?: Json | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
+      semesters: {
+        Row: {
+          academic_year_id: string
+          created_at: string
+          end_date: string
+          id: string
+          is_active: boolean
+          name: string
+          start_date: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year_id: string
+          created_at?: string
+          end_date: string
+          id?: string
+          is_active?: boolean
+          name: string
+          start_date: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string
+          created_at?: string
+          end_date?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          start_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "semesters_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_attendances: {
+        Row: {
+          attendance_date: string
+          classroom_id: string
+          created_at: string
+          id: string
+          notes: string | null
+          recorded_by: string | null
+          schedule_id: string
+          status: Database["public"]["Enums"]["attendance_status"]
+          student_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendance_date: string
+          classroom_id: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recorded_by?: string | null
+          schedule_id: string
+          status?: Database["public"]["Enums"]["attendance_status"]
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          attendance_date?: string
+          classroom_id?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recorded_by?: string | null
+          schedule_id?: string
+          status?: Database["public"]["Enums"]["attendance_status"]
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_attendances_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_attendances_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_attendances_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_attendances_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_registration_applications: {
+        Row: {
+          achievements: string | null
+          address: string | null
+          admin_notes: string | null
+          admission_wave_id: string
+          birth_date: string | null
+          birth_place: string | null
+          child_number: number | null
+          created_at: string
+          father_education: string | null
+          father_name: string | null
+          father_nik: string | null
+          father_occupation: string | null
+          father_phone: string | null
+          gender: string | null
+          hobby: string | null
+          id: string
+          medical_history: string | null
+          mother_education: string | null
+          mother_name: string | null
+          mother_nik: string | null
+          mother_occupation: string | null
+          mother_phone: string | null
+          nickname: string | null
+          nik: string | null
+          nisn: string | null
+          observation_score: number | null
+          parent_address: string | null
+          parent_email: string | null
+          parent_name: string
+          parent_phone: string
+          previous_school: string | null
+          promoted_at: string | null
+          promoted_student_id: string | null
+          registration_number: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          special_needs: string | null
+          status: Database["public"]["Enums"]["registration_status"]
+          student_name: string
+          total_siblings: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          achievements?: string | null
+          address?: string | null
+          admin_notes?: string | null
+          admission_wave_id: string
+          birth_date?: string | null
+          birth_place?: string | null
+          child_number?: number | null
+          created_at?: string
+          father_education?: string | null
+          father_name?: string | null
+          father_nik?: string | null
+          father_occupation?: string | null
+          father_phone?: string | null
+          gender?: string | null
+          hobby?: string | null
+          id?: string
+          medical_history?: string | null
+          mother_education?: string | null
+          mother_name?: string | null
+          mother_nik?: string | null
+          mother_occupation?: string | null
+          mother_phone?: string | null
+          nickname?: string | null
+          nik?: string | null
+          nisn?: string | null
+          observation_score?: number | null
+          parent_address?: string | null
+          parent_email?: string | null
+          parent_name: string
+          parent_phone: string
+          previous_school?: string | null
+          promoted_at?: string | null
+          promoted_student_id?: string | null
+          registration_number: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          special_needs?: string | null
+          status?: Database["public"]["Enums"]["registration_status"]
+          student_name: string
+          total_siblings?: number | null
+          updated_at?: string
+        }
+        Update: {
+          achievements?: string | null
+          address?: string | null
+          admin_notes?: string | null
+          admission_wave_id?: string
+          birth_date?: string | null
+          birth_place?: string | null
+          child_number?: number | null
+          created_at?: string
+          father_education?: string | null
+          father_name?: string | null
+          father_nik?: string | null
+          father_occupation?: string | null
+          father_phone?: string | null
+          gender?: string | null
+          hobby?: string | null
+          id?: string
+          medical_history?: string | null
+          mother_education?: string | null
+          mother_name?: string | null
+          mother_nik?: string | null
+          mother_occupation?: string | null
+          mother_phone?: string | null
+          nickname?: string | null
+          nik?: string | null
+          nisn?: string | null
+          observation_score?: number | null
+          parent_address?: string | null
+          parent_email?: string | null
+          parent_name?: string
+          parent_phone?: string
+          previous_school?: string | null
+          promoted_at?: string | null
+          promoted_student_id?: string | null
+          registration_number?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          special_needs?: string | null
+          status?: Database["public"]["Enums"]["registration_status"]
+          student_name?: string
+          total_siblings?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_registration_applications_admission_wave_id_fkey"
+            columns: ["admission_wave_id"]
+            isOneToOne: false
+            referencedRelation: "admission_waves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_registration_applications_promoted_student_id_fkey"
+            columns: ["promoted_student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_registration_applications_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_registration_documents: {
+        Row: {
+          admin_feedback: string | null
+          application_id: string
+          created_at: string
+          document_type: string
+          file_path: string
+          file_size: number | null
+          file_url: string | null
+          id: string
+          mime_type: string | null
+          original_filename: string | null
+          verification_status: Database["public"]["Enums"]["document_verification_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          admin_feedback?: string | null
+          application_id: string
+          created_at?: string
+          document_type: string
+          file_path: string
+          file_size?: number | null
+          file_url?: string | null
+          id?: string
+          mime_type?: string | null
+          original_filename?: string | null
+          verification_status?: Database["public"]["Enums"]["document_verification_status"]
+        }
+        Update: {
+          admin_feedback?: string | null
+          application_id?: string
+          created_at?: string
+          document_type?: string
+          file_path?: string
+          file_size?: number | null
+          file_url?: string | null
+          id?: string
+          mime_type?: string | null
+          original_filename?: string | null
+          verification_status?: Database["public"]["Enums"]["document_verification_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_registration_documents_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "student_registration_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      students: {
+        Row: {
+          address: string | null
+          birth_date: string | null
+          birth_place: string | null
+          created_at: string
+          gender: string | null
+          id: string
+          is_active: boolean
+          nis: string
+          nisn: string | null
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          birth_date?: string | null
+          birth_place?: string | null
+          created_at?: string
+          gender?: string | null
+          id?: string
+          is_active?: boolean
+          nis: string
+          nisn?: string | null
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          birth_date?: string | null
+          birth_place?: string | null
+          created_at?: string
+          gender?: string | null
+          id?: string
+          is_active?: boolean
+          nis?: string
+          nisn?: string | null
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "students_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subjects: {
+        Row: {
+          code: string | null
+          created_at: string
+          grade_level: number | null
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code?: string | null
+          created_at?: string
+          grade_level?: number | null
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string | null
+          created_at?: string
+          grade_level?: number | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tahfidz_records: {
+        Row: {
+          ayat_end: number
+          ayat_start: number
+          created_at: string
+          id: string
+          notes: string | null
+          pages: number | null
+          predicate: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date: string
+          score_kelancaran: number | null
+          score_makhraj: number | null
+          score_tajwid: number | null
+          student_id: string
+          surah_number: number
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ayat_end: number
+          ayat_start: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          pages?: number | null
+          predicate?: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date?: string
+          score_kelancaran?: number | null
+          score_makhraj?: number | null
+          score_tajwid?: number | null
+          student_id: string
+          surah_number: number
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          ayat_end?: number
+          ayat_start?: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          pages?: number | null
+          predicate?: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date?: string
+          score_kelancaran?: number | null
+          score_makhraj?: number | null
+          score_tajwid?: number | null
+          student_id?: string
+          surah_number?: number
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tahfidz_records_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tahfidz_records_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tahsin_records: {
+        Row: {
+          created_at: string
+          id: string
+          level: string
+          notes: string | null
+          page_end: number
+          page_start: number
+          predicate: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date: string
+          score_kelancaran: number | null
+          score_makhraj: number | null
+          score_tajwid: number | null
+          student_id: string
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          level: string
+          notes?: string | null
+          page_end: number
+          page_start: number
+          predicate?: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date?: string
+          score_kelancaran?: number | null
+          score_makhraj?: number | null
+          score_tajwid?: number | null
+          student_id: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          level?: string
+          notes?: string | null
+          page_end?: number
+          page_start?: number
+          predicate?: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date?: string
+          score_kelancaran?: number | null
+          score_makhraj?: number | null
+          score_tajwid?: number | null
+          student_id?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tahsin_records_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tahsin_records_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tahsin_students: {
+        Row: {
+          assigned_at: string
+          created_at: string
+          ended_at: string | null
+          id: string
+          is_active: boolean
+          student_id: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_at?: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          is_active?: boolean
+          student_id: string
+          teacher_id: string
+        }
+        Update: {
+          assigned_at?: string
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          is_active?: boolean
+          student_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tahsin_students_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tahsin_students_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_attendances: {
+        Row: {
+          attendance_date: string
+          created_at: string
+          id: string
+          notes: string | null
+          recorded_at: string
+          recorded_by: string | null
+          session: string
+          status: Database["public"]["Enums"]["attendance_status"]
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendance_date: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          session: string
+          status?: Database["public"]["Enums"]["attendance_status"]
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          attendance_date?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recorded_at?: string
+          recorded_by?: string | null
+          session?: string
+          status?: Database["public"]["Enums"]["attendance_status"]
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_attendances_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_attendances_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_leave_requests: {
+        Row: {
+          attachment_path: string
+          category: string
+          created_at: string
+          end_date: string
+          id: string
+          reason: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          start_date: string
+          status: string
+          substitute_teacher_id: string
+          teacher_id: string
+          time_zone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attachment_path: string
+          category: string
+          created_at?: string
+          end_date: string
+          id?: string
+          reason: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_date: string
+          status?: string
+          substitute_teacher_id: string
+          teacher_id: string
+          time_zone?: string
+          updated_at?: string
+        }
+        Update: {
+          attachment_path?: string
+          category?: string
+          created_at?: string
+          end_date?: string
+          id?: string
+          reason?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_date?: string
+          status?: string
+          substitute_teacher_id?: string
+          teacher_id?: string
+          time_zone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_leave_requests_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_leave_requests_substitute_teacher_id_fkey"
+            columns: ["substitute_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_leave_requests_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teacher_positions: {
+        Row: {
+          academic_year_id: string | null
+          classroom_id: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          position_id: string
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year_id?: string | null
+          classroom_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          position_id: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string | null
+          classroom_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          position_id?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_positions_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_positions_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_positions_position_id_fkey"
+            columns: ["position_id"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_positions_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teachers: {
+        Row: {
+          bio: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          nuptk: string
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          nuptk: string
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          nuptk?: string
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teachers_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teaching_assignments: {
+        Row: {
+          classroom_id: string
+          created_at: string
+          id: string
+          semester_id: string
+          subject_id: string
+          teacher_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          classroom_id: string
+          created_at?: string
+          id?: string
+          semester_id: string
+          subject_id: string
+          teacher_id: string
+        }
+        Update: {
+          classroom_id?: string
+          created_at?: string
+          id?: string
+          semester_id?: string
+          subject_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teaching_assignments_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teaching_assignments_semester_id_fkey"
+            columns: ["semester_id"]
+            isOneToOne: false
+            referencedRelation: "semesters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teaching_assignments_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teaching_assignments_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tilawah_records: {
+        Row: {
+          ayat_end: number
+          ayat_start: number
+          created_at: string
+          id: string
+          notes: string | null
+          predicate: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date: string
+          score_kelancaran: number | null
+          score_makhraj: number | null
+          score_tajwid: number | null
+          student_id: string
+          surah_end: number
+          surah_start: number
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ayat_end: number
+          ayat_start: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          predicate?: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date?: string
+          score_kelancaran?: number | null
+          score_makhraj?: number | null
+          score_tajwid?: number | null
+          student_id: string
+          surah_end: number
+          surah_start: number
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          ayat_end?: number
+          ayat_start?: number
+          created_at?: string
+          id?: string
+          notes?: string | null
+          predicate?: Database["public"]["Enums"]["tahfidz_predicate"]
+          record_date?: string
+          score_kelancaran?: number | null
+          score_makhraj?: number | null
+          score_tajwid?: number | null
+          student_id?: string
+          surah_end?: number
+          surah_start?: number
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tilawah_records_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tilawah_records_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      _settle_invoice: {
+        Args: {
+          p_invoice_id: string
+          p_payer_bank: string
+          p_payer_name: string
+          p_payload: Json
+          p_provider: string
+        }
+        Returns: string
+      }
+      approve_payment_proof: {
+        Args: { p_notes: string; p_proof_id: string }
+        Returns: undefined
+      }
+      assign_tahsin_student: {
+        Args: { p_replace?: boolean; p_student_id: string }
+        Returns: Json
+      }
+      can_manage_announcements: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      can_manage_teaching_scope: {
+        Args: {
+          p_classroom_id: string
+          p_semester_id: string
+          p_subject_id: string
+          p_teacher_id: string
+        }
+        Returns: boolean
+      }
+      can_record_tahfidz: { Args: { p_student_id: string }; Returns: boolean }
+      cancel_marketplace_order: {
+        Args: { p_order_id: string }
+        Returns: undefined
+      }
+      create_marketplace_order: {
+        Args: { p_items: Json; p_student_id: string }
+        Returns: string
+      }
+      current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_teacher_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_user_role: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
+      generate_registration_number:
+        | { Args: Record<PropertyKey, never>; Returns: string }
+        | { Args: { p_wave_id: string }; Returns: string }
+      get_current_parent_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_current_student_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_my_children_profile_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      has_permission: { Args: { perm: string }; Returns: boolean }
+      has_teacher_position: { Args: { pos_code: string }; Returns: boolean }
+      hit_rate_limit: {
+        Args: { p_key: string; p_max: number; p_window_seconds: number }
+        Returns: boolean
+      }
+      holds_position: { Args: { p_position_id: string }; Returns: boolean }
+      import_csv_batch: {
+        Args: { p_actor: string; p_rows: Json; p_type: string }
+        Returns: string
+      }
+      invoice_recap: {
+        Args: {
+          p_class_id: string
+          p_from: string
+          p_limit: number
+          p_month: string
+          p_offset: number
+          p_q: string
+          p_status: string
+          p_to: string
+          p_today: string
+          p_type: string
+        }
+        Returns: Json
+      }
+      is_admin_or_super: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_finance_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_my_homeroom: { Args: { p_classroom_id: string }; Returns: boolean }
+      is_parent: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_student: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_teacher: { Args: Record<PropertyKey, never>; Returns: boolean }
+      log_audit_event: {
+        Args: {
+          p_action: string
+          p_entity_id?: string
+          p_entity_type: string
+          p_metadata?: Json
+        }
+        Returns: string
+      }
+      normalize_phone: { Args: { p: string }; Returns: string }
+      record_cash_payment: {
+        Args: { p_invoice_id: string; p_notes: string }
+        Returns: undefined
+      }
+      reject_payment_proof: {
+        Args: { p_proof_id: string; p_reason: string }
+        Returns: undefined
+      }
+      submit_payment_proof: {
+        Args: {
+          p_amount: number
+          p_file_path: string
+          p_invoice_id: string
+          p_notes: string
+          p_sender_bank: string
+          p_sender_name: string
+          p_transfer_date: string
+        }
+        Returns: string
+      }
+    }
+    Enums: {
+      admission_wave_status: "draft" | "open" | "closed" | "archived"
+      app_role: "super_admin" | "admin" | "guru" | "murid" | "wali_murid"
+      assignment_status: "draft" | "published" | "closed"
+      attendance_status: "present" | "late" | "absent" | "excused" | "sick"
+      document_verification_status: "pending" | "valid" | "invalid"
+      order_status:
+        | "draft"
+        | "pending_payment"
+        | "paid"
+        | "cancelled"
+        | "fulfilled"
+      payment_status:
+        | "draft"
+        | "unpaid"
+        | "pending"
+        | "paid"
+        | "expired"
+        | "failed"
+        | "cancelled"
+      payment_type:
+        | "spp"
+        | "iuran_ekstrakurikuler"
+        | "pendaftaran_semester_ganjil"
+        | "pendaftaran_semester_genap"
+        | "marketplace"
+        | "lainnya"
+      publish_status: "draft" | "published" | "archived"
+      registration_status:
+        | "draft"
+        | "submitted"
+        | "under_review"
+        | "approved"
+        | "rejected"
+      submission_status: "not_submitted" | "submitted" | "late" | "graded"
+      tahfidz_predicate: "mumtaz" | "jayyid_jiddan" | "jayyid" | "maqbul"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      admission_wave_status: ["draft", "open", "closed", "archived"],
+      app_role: ["super_admin", "admin", "guru", "murid", "wali_murid"],
+      assignment_status: ["draft", "published", "closed"],
+      attendance_status: ["present", "late", "absent", "excused", "sick"],
+      document_verification_status: ["pending", "valid", "invalid"],
+      order_status: [
+        "draft",
+        "pending_payment",
+        "paid",
+        "cancelled",
+        "fulfilled",
+      ],
+      payment_status: [
+        "draft",
+        "unpaid",
+        "pending",
+        "paid",
+        "expired",
+        "failed",
+        "cancelled",
+      ],
+      payment_type: [
+        "spp",
+        "iuran_ekstrakurikuler",
+        "pendaftaran_semester_ganjil",
+        "pendaftaran_semester_genap",
+        "marketplace",
+        "lainnya",
+      ],
+      publish_status: ["draft", "published", "archived"],
+      registration_status: [
+        "draft",
+        "submitted",
+        "under_review",
+        "approved",
+        "rejected",
+      ],
+      submission_status: ["not_submitted", "submitted", "late", "graded"],
+      tahfidz_predicate: ["mumtaz", "jayyid_jiddan", "jayyid", "maqbul"],
+    },
+  },
+} as const

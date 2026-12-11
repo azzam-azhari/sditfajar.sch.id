@@ -1,5 +1,6 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
+import type { Database, Enums } from '@/types/database.types';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type { BankAccount } from '@/validations/payment.schema';
@@ -117,7 +118,7 @@ export const INVOICE_SELECT =
  * mengembalikan daftar kosong, agar kegagalan tidak terbaca sebagai "belum ada tagihan".
  */
 export async function getInvoices(
-  filter?: { studentIds?: string[]; status?: string },
+  filter?: { studentIds?: string[]; status?: Enums<'payment_status'> },
   options?: { throwOnError?: boolean }
 ): Promise<InvoiceRow[]> {
   const supabase = await createClient();
@@ -199,7 +200,9 @@ export async function getInvoiceRecap(
   page: { page: number; pageSize: number } | null
 ): Promise<InvoiceRecapResult> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('invoice_recap', {
+  // Parameter opsional dikirim null (artinya "tanpa filter" di SQL); tipe hasil generate
+  // menganggap semua argumen fungsi wajib bertipe non-null.
+  const args = {
     p_q: f.q.trim().slice(0, 100),
     p_status: f.status,
     p_type: f.type || 'all',
@@ -210,9 +213,13 @@ export async function getInvoiceRecap(
     p_today: today,
     p_limit: page ? page.pageSize : null,
     p_offset: page ? (Math.max(1, page.page) - 1) * page.pageSize : 0,
-  });
+  };
+  const { data, error } = await supabase.rpc(
+    'invoice_recap',
+    args as Database['public']['Functions']['invoice_recap']['Args']
+  );
   if (error) throw new Error(`Gagal memuat rekap tagihan: ${error.message}`);
-  const r = data as RecapRpcResult;
+  const r = data as unknown as RecapRpcResult;
   const n = (v: number | string) => Number(v);
   return {
     total: n(r.total),

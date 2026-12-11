@@ -4,6 +4,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/auth-helpers';
 import { createAdminClient } from '@/lib/supabase/admin';
+import type { Json } from '@/types/database.types';
 import type { ActionError } from '@/types/action.types';
 
 /** Helper bersama untuk Server Actions (validasi, error database, audit, revalidasi). */
@@ -66,6 +67,6 @@ export async function writeAudit(
   // sehingga isi audit tidak bisa dipalsukan. actor_id selalu dari sesi, bukan dari input.
   const { error } = await createAdminClient()
     .from('audit_logs')
-    .insert({ actor_id: user.id, action, entity_type: entityType, entity_id: entityId, metadata });
+    .insert({ actor_id: user.id, action, entity_type: entityType, entity_id: entityId, metadata: metadata as Json });
   if (error) console.warn('[Action] Gagal menulis audit log:', error.message);
 }
