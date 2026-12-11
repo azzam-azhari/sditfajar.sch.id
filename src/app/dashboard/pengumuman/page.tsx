@@ -9,9 +9,11 @@ import { AnnouncementManager, type AnnouncementRow } from './_components/announc
 
 export const instant = false;
 
-export default async function PengumumanPage(props: { searchParams: Promise<{ anak?: string }> }) {
+const PAGE_SIZE = 20;
+
+export default async function PengumumanPage(props: { searchParams: Promise<{ anak?: string; page?: string }> }) {
   const { user, profile } = await requireRole(['super_admin', 'admin', 'guru', 'murid', 'wali_murid']);
-  const { anak } = await props.searchParams;
+  const { anak, page: pageParam } = await props.searchParams;
   const supabase = await createClient();
 
   let isManager = profile.role === 'super_admin' || profile.role === 'admin';
@@ -21,11 +23,17 @@ export default async function PengumumanPage(props: { searchParams: Promise<{ an
   }
 
   if (isManager) {
-    const [{ data: rows }, { data: classrooms }, { data: students }] = await Promise.all([
+    const page = Math.max(1, parseInt(pageParam || '1', 10) || 1);
+    const from = (page - 1) * PAGE_SIZE;
+    const [{ data: rows, count, error }, { data: classrooms }, { data: students }] = await Promise.all([
       supabase
         .from('announcements')
-        .select('id, title, content, target_type, target_role, classroom_id, student_id, status, published_at, created_at, created_by, classrooms(name), students(nis, profiles(name)), profiles(name)')
-        .order('created_at', { ascending: false }),
+        .select(
+          'id, title, content, target_type, target_role, classroom_id, student_id, status, published_at, created_at, created_by, classrooms(name), students(nis, profiles(name)), profiles(name)',
+          { count: 'exact' }
+        )
+        .order('created_at', { ascending: false })
+        .range(from, from + PAGE_SIZE - 1),
       supabase
         .from('classrooms')
         .select('id, name, academic_years!inner(is_active)')
@@ -33,6 +41,7 @@ export default async function PengumumanPage(props: { searchParams: Promise<{ an
         .order('name'),
       supabase.from('students').select('id, nis, profiles(name)').eq('is_active', true).order('nis'),
     ]);
+    if (error) throw new Error(`Gagal memuat pengumuman: ${error.message}`);
 
     return (
       <div className="space-y-6">
@@ -44,6 +53,7 @@ export default async function PengumumanPage(props: { searchParams: Promise<{ an
           currentUserId={user.id}
           canManageAll={profile.role === 'super_admin' || profile.role === 'admin'}
           rows={(rows ?? []) as unknown as AnnouncementRow[]}
+          pagination={{ page, pageSize: PAGE_SIZE, total: count ?? 0 }}
           classrooms={(classrooms ?? []).map((c) => ({ id: c.id as string, name: c.name as string }))}
           students={((students ?? []) as unknown as { id: string; nis: string; profiles: { name: string } | null }[]).map((s) => ({
             id: s.id,
