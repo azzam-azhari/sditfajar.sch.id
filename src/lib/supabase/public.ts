@@ -1,5 +1,6 @@
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { publicEnv } from '@/lib/env';
+import type { Database } from '@/types/database.types';
 
 /**
  * Stateless Supabase client for public data fetching.
@@ -9,7 +10,7 @@ import { publicEnv } from '@/lib/env';
 export function createPublicClient() {
   const { supabaseUrl, supabaseAnonKey } = publicEnv();
 
-  return createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+  return createSupabaseClient<Database>(supabaseUrl, supabaseAnonKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

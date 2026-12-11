@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { Constants } from '@/types/database.types';
 import { requirePermission, requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -80,8 +81,9 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
     `, { count: 'exact' });
 
   // Filter Status
-  if (searchParams.status && searchParams.status !== 'all') {
-    query = query.eq('status', searchParams.status);
+  const status = Constants.public.Enums.registration_status.find((s) => s === searchParams.status);
+  if (status) {
+    query = query.eq('status', status);
   }
 
   // Filter Gelombang

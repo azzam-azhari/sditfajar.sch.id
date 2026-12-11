@@ -1,5 +1,6 @@
 'use server';
 
+import type { Json } from '@/types/database.types';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
@@ -410,7 +411,7 @@ export async function commitCsvBatchAction(
     const { data: batchId, error: rpcError } = await adminClient.rpc('import_csv_batch', {
       p_type: type,
       p_actor: currentUser.id,
-      p_rows: rpcRows,
+      p_rows: rpcRows as Json,
     });
     if (rpcError) throw new Error(rpcError.message);
 

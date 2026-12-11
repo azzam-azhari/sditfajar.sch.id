@@ -645,11 +645,13 @@ export async function getLmsFileUrlAction(input: LmsFileRequest): Promise<Action
   await requireUser();
   const parsed = lmsFileRequestSchema.safeParse(input);
   if (!parsed.success) return { success: false, error: 'Permintaan berkas tidak valid.', code: 'VALIDATION_ERROR' };
-  const table = {
-    material: 'materials',
-    assignment: 'assignments',
-    submission: 'assignment_submissions',
-  }[parsed.data.kind];
+  const table = (
+    {
+      material: 'materials',
+      assignment: 'assignments',
+      submission: 'assignment_submissions',
+    } as const
+  )[parsed.data.kind];
 
   const supabase = await createClient();
   const columns = parsed.data.kind === 'submission' ? 'file_path, assignment_id, student_id' : 'file_path';

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { TablePagination } from '@/components/common/table-pagination';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
@@ -59,12 +60,15 @@ export function AnnouncementManager({
   currentUserId,
   canManageAll,
   rows,
+  pagination,
   classrooms,
   students,
 }: {
   currentUserId: string;
   canManageAll: boolean;
+  /** Satu halaman pengumuman (terbaru dulu). */
   rows: AnnouncementRow[];
+  pagination: { page: number; pageSize: number; total: number };
   classrooms: { id: string; name: string }[];
   students: { id: string; label: string }[];
 }) {
@@ -175,6 +179,7 @@ export function AnnouncementManager({
           },
         ]}
       />
+      <TablePagination page={pagination.page} pageSize={pagination.pageSize} total={pagination.total} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl">
