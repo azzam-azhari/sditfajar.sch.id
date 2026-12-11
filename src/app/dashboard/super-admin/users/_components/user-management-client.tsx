@@ -1,6 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { debounce, parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
+import { TablePagination } from '@/components/common/table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,14 +62,25 @@ interface UserProfileItem {
   created_at: string;
 }
 
-export function UserManagementClient({
-  initialUsers,
-}: {
-  initialUsers: UserProfileItem[];
-}) {
-  const [users, setUsers] = React.useState<UserProfileItem[]>(initialUsers);
-  const [search, setSearch] = React.useState('');
-  const [selectedRole, setSelectedRole] = React.useState<string>('all');
+interface UserManagementClientProps {
+  /** Satu halaman pengguna yang sudah difilter di server. */
+  users: UserProfileItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  filters: { q: string; role: string };
+}
+
+export function UserManagementClient({ users, total, page, pageSize, filters }: UserManagementClientProps) {
+  const router = useRouter();
+  // Filter di URL (?q=&role=&page=); shallow:false membuat server memuat ulang halaman sesuai filter.
+  const [isLoading, startLoading] = React.useTransition();
+  const [, setQuery] = useQueryStates(
+    { q: parseAsString, role: parseAsString, page: parseAsInteger },
+    { history: 'replace', shallow: false, startTransition: startLoading }
+  );
+  const [search, setSearch] = React.useState(filters.q);
+  const selectedRole = filters.role;
   const [isPending, startTransition] = React.useTransition();
 
   // State Dialog Tambah Staf
@@ -81,17 +95,6 @@ export function UserManagementClient({
   const [resetResult, setResetResult] = React.useState<{ name: string; password: string } | null>(null);
 
   // Filter users
-  const filteredUsers = React.useMemo(() => {
-    return users.filter((u) => {
-      const matchSearch =
-        u.name.toLowerCase().includes(search.toLowerCase()) ||
-        u.login_identifier.toLowerCase().includes(search.toLowerCase()) ||
-        (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
-
-      const matchRole = selectedRole === 'all' || u.role === selectedRole;
-      return matchSearch && matchRole;
-    });
-  }, [users, search, selectedRole]);
 
   // Handler Toggle Status Aktif
   const handleToggleStatus = (target: UserProfileItem) => {
@@ -104,9 +107,7 @@ export function UserManagementClient({
       const res = await toggleUserActiveStatusAction(target.id, !target.is_active);
       if (res.success) {
         toast.success(res.message);
-        setUsers((prev) =>
-          prev.map((u) => (u.id === target.id ? { ...u, is_active: !target.is_active } : u))
-        );
+        router.refresh();
       } else {
         toast.error(res.error);
       }
@@ -278,7 +279,10 @@ export function UserManagementClient({
             <Input
               placeholder="Cari nama, login ID, atau email..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setQuery({ q: e.target.value || null, page: null }, { limitUrlUpdates: debounce(300) });
+              }}
               className="pl-8 text-xs h-9"
             />
           </div>
@@ -293,7 +297,7 @@ export function UserManagementClient({
                   key={option.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setSelectedRole(option.value)}
+                  onClick={() => setQuery({ role: option.value === 'all' ? null : option.value, page: null })}
                   className={cn(
                     'flex h-full shrink-0 items-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
                     'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
@@ -318,11 +322,14 @@ export function UserManagementClient({
       </div>
 
       {/* Tabel Data Pengguna */}
-      <ZebraDataTable
-        data={filteredUsers}
-        columns={columns}
-        emptyText="Tidak ada data pengguna yang sesuai dengan filter pencarian."
-      />
+      <div className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')} aria-busy={isLoading}>
+        <ZebraDataTable
+          data={users}
+          columns={columns}
+          emptyText="Tidak ada data pengguna yang sesuai dengan filter pencarian."
+        />
+        <TablePagination page={page} pageSize={pageSize} total={total} />
+      </div>
 
       {/* Dialog Tambah Staf Baru */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
