@@ -1,6 +1,8 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { TablePagination } from '@/components/common/table-pagination';
+import { TableSearch } from '@/components/common/table-search';
 import { Badge } from '@/components/ui/badge';
 import { LinkChildDialog, type StudentOption } from './_components/link-child-dialog';
 import { UnlinkChildButton } from './_components/unlink-child-button';
@@ -31,12 +33,29 @@ interface ParentItem {
 
 export const instant = false;
 
-export default async function AdminWaliMuridPage() {
+const PAGE_SIZE = 20;
+
+export default async function AdminWaliMuridPage(props: { searchParams: Promise<{ q?: string; page?: string }> }) {
   await requireRole(['admin', 'super_admin']);
+  const params = await props.searchParams;
+  const page = Math.max(1, parseInt(params.page || '1', 10) || 1);
+  // Buang karakter sintaks filter PostgREST sebelum dirangkai ke .or() (pola admin/spmb).
+  const search = (params.q ?? '').trim().replace(/[^\p{L}\p{N}\s@.+_-]/gu, '').slice(0, 100);
   const supabase = await createClient();
 
-  const [{ data: parents }, { data: studentRows }] = await Promise.all([
-    supabase
+  // Nama & nomor WhatsApp ada di profiles: cari profil wali yang cocok lebih dulu (pola admin/siswa).
+  const matchedProfileIds = search
+    ? ((
+        await supabase
+          .from('profiles')
+          .select('id')
+          .eq('role', 'wali_murid')
+          .or([`name.ilike."%${search}%"`, `phone.ilike."%${search}%"`, `login_identifier.ilike."%${search}%"`].join(','))
+          .limit(200)
+      ).data ?? []).map((p) => p.id)
+    : null;
+
+  let parentQuery = supabase
     .from('parents')
     .select(`
       id,
@@ -60,14 +79,22 @@ export default async function AdminWaliMuridPage() {
           )
         )
       )
-    `)
-    .order('created_at', { ascending: false }),
+    `, { count: 'exact' });
+  if (matchedProfileIds) parentQuery = parentQuery.in('profile_id', matchedProfileIds);
+  const from = (page - 1) * PAGE_SIZE;
+
+  const [{ data: parents, count, error }, { data: studentRows }] = await Promise.all([
+    matchedProfileIds && matchedProfileIds.length === 0
+      ? Promise.resolve({ data: [], count: 0, error: null })
+      : parentQuery.order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1),
     // Daftar murid aktif untuk dialog "Tautkan Anak".
     supabase
       .from('students')
       .select('id, nis, profiles(name), class_students(status, classrooms(name))')
       .eq('is_active', true),
   ]);
+
+  if (error) throw new Error(`Gagal memuat data wali murid: ${error.message}`);
 
   type StudentRow = {
     id: string;
@@ -168,11 +195,15 @@ export default async function AdminWaliMuridPage() {
         </p>
       </div>
 
-      <ZebraDataTable
-        data={(parents as unknown as ParentItem[]) || []}
-        columns={columns}
-        emptyText="Belum ada data wali murid terdaftar."
-      />
+      <div className="space-y-3">
+        <TableSearch defaultValue={params.q ?? ''} placeholder="Cari nama atau nomor WhatsApp wali..." />
+        <ZebraDataTable
+          data={(parents as unknown as ParentItem[]) || []}
+          columns={columns}
+          emptyText={search ? 'Tidak ada wali murid yang cocok dengan pencarian.' : 'Belum ada data wali murid terdaftar.'}
+        />
+        <TablePagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} />
+      </div>
     </div>
   );
 }
