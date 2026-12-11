@@ -73,6 +73,20 @@ export function validateFileServer(
 }
 
 /**
+ * true bila path berkas berada di folder milik baris yang sedang dibuka (mis. `<invoice_id>/`).
+ * Kolom file_path bisa diisi pengguna, jadi path ini wajib dicek sebelum di-sign dengan admin
+ * client; tanpanya pengguna bisa mengarahkan baris miliknya ke berkas orang lain.
+ */
+export function isPathInFolder(path: string, folder: string): boolean {
+  const prefix = folder.endsWith('/') ? folder : `${folder}/`;
+  return (
+    path.startsWith(prefix) &&
+    path.length > prefix.length &&
+    !path.split('/').some((part) => part === '' || part === '.' || part === '..')
+  );
+}
+
+/**
  * Pembuatan Signed URL berumur pendek untuk akses file privat (default 5 menit / 300 detik)
  */
 export async function createSignedUrl(

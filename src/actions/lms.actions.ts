@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
+import { createAdminSignedUrl, deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
 import { jakartaIsoDow, jakartaToday } from '@/lib/date';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
@@ -652,8 +652,24 @@ export async function getLmsFileUrlAction(input: LmsFileRequest): Promise<Action
   }[parsed.data.kind];
 
   const supabase = await createClient();
-  const { data } = await supabase.from(table).select('file_path').eq('id', parsed.data.id).maybeSingle();
+  const columns = parsed.data.kind === 'submission' ? 'file_path, assignment_id, student_id' : 'file_path';
+  const { data } = await supabase.from(table).select(columns).eq('id', parsed.data.id).maybeSingle<{
+    file_path: string | null;
+    assignment_id?: string;
+    student_id?: string;
+  }>();
   if (!data?.file_path) return { success: false, error: 'Berkas tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
+  // Murid dapat mengubah file_path pengumpulannya sendiri, jadi path harus berada di folder
+  // pengumpulan miliknya. Materi/tugas (ditulis guru) cukup dibatasi ke foldernya masing-masing.
+  const folder =
+    parsed.data.kind === 'submission'
+      ? `submissions/${data.assignment_id}/${data.student_id}`
+      : parsed.data.kind === 'material'
+        ? 'materials'
+        : 'assignments';
+  if (!isPathInFolder(data.file_path, folder)) {
+    return { success: false, error: 'Berkas tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
+  }
   try {
     const url = await createAdminSignedUrl('lms-files', data.file_path, 300);
     return { success: true, data: { url } };

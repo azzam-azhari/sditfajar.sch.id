@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
-import { createAdminSignedUrl } from '@/lib/supabase/storage';
+import { createAdminSignedUrl, isPathInFolder } from '@/lib/supabase/storage';
 import { allowRequest, getClientIp, rateLimitedError } from '@/lib/rate-limit';
 import {
   publicRegistrationSchema,
@@ -462,9 +462,12 @@ export async function getRegistrationDocumentSignedUrlAction(
   filePath: string
 ): Promise<ActionResult<{ signedUrl: string }>> {
   await requirePermission('spmb.kelola');
+  if (typeof filePath !== 'string' || !isPathInFolder(filePath, 'applications')) {
+    return { success: false, error: 'Berkas tidak valid.', code: 'VALIDATION_ERROR' };
+  }
 
   try {
-    const signedUrl = await createAdminSignedUrl('registration-files', filePath, 3600);
+    const signedUrl = await createAdminSignedUrl('registration-files', filePath, 300);
     return { success: true, data: { signedUrl } };
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : 'Gagal memuat dokumen pendaftaran.';
