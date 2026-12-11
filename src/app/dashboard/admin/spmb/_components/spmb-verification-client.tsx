@@ -45,7 +45,6 @@ import {
   Calendar,
   User,
   ShieldCheck,
-  Download,
   Loader2,
   ImageIcon,
 } from 'lucide-react';
@@ -137,7 +136,6 @@ interface SpmbVerificationClientProps {
   waves: { id: string; title: string; wave_number: number }[];
   classrooms: { id: string; name: string }[];
   totalCount: number;
-  currentPage: number;
   pageSize: number;
 }
 
@@ -166,7 +164,6 @@ export function SpmbVerificationClient({
   waves,
   classrooms,
   totalCount,
-  currentPage: _currentPage,
   pageSize,
 }: SpmbVerificationClientProps) {
   // 1. URL State via nuqs (shallow: false untuk memicu fetch RSC)
@@ -708,6 +705,8 @@ export function SpmbVerificationClient({
                                 title="Klik untuk membuka preview gambar di tab baru"
                                 className="group relative size-16 shrink-0 rounded-lg overflow-hidden border border-border/80 bg-background/80 shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary/50"
                               >
+                                {/* Signed URL privat berumur pendek: sengaja tidak lewat optimizer next/image. */}
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={previewUrl}
                                   alt={doc.original_filename || 'Dokumen Persyaratan'}

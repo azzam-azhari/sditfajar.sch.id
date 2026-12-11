@@ -25,7 +25,7 @@ export function dashboardCsp(nonce: string, isDev = process.env.NODE_ENV === 'de
     "default-src 'self'",
     // 'unsafe-eval' hanya di dev: React memakai eval untuk stack error server di browser.
     `script-src 'self' 'nonce-${nonce}' '${NEXT_THEMES_SCRIPT_HASHES[isDev ? 'development' : 'production']}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
-    // Atribut style inline (Radix, sonner, recharts) tidak bisa memakai nonce.
+    // Atribut style inline (Radix, sonner) tidak bisa memakai nonce.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
     "font-src 'self'",

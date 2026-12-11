@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
@@ -139,7 +139,7 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
     handleSubmit,
     trigger,
     setValue,
-    watch,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<PublicRegistrationInput>({
     resolver: zodResolver(publicRegistrationSchema),
@@ -168,10 +168,11 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
     setValue("form_started_at", Date.now());
   }, [setValue]);
 
-  const birthDate = watch("birth_date");
-  const gender = watch("gender");
-  const fatherEducation = watch("father_education");
-  const motherEducation = watch("mother_education");
+  // useWatch (bukan watch) agar kompatibel dengan React Compiler.
+  const [birthDate, gender, fatherEducation, motherEducation] = useWatch({
+    control,
+    name: ["birth_date", "gender", "father_education", "mother_education"],
+  });
 
   const goToStep = async (target: number) => {
     if (!isOpen) return;
