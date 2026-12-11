@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
@@ -82,13 +83,7 @@ export async function createNewsAction(
     };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'create_news_post',
-    entity_type: 'news_posts',
-    entity_id: data.id,
-    metadata: { title: parsed.data.title, status: parsed.data.status },
-  });
+  await writeAudit('create_news_post', 'news_posts', data.id, { title: parsed.data.title, status: parsed.data.status });
 
   updateTag('news');
   revalidatePath('/dashboard/admin/berita');
@@ -101,7 +96,9 @@ export async function updateNewsAction(
   input: NewsPostInput,
   coverChange: CoverChange = { file: null, remove: false }
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const parsed = newsPostSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -150,13 +147,7 @@ export async function updateNewsAction(
   }
   if ('cover_path' in coverValues) await removeNewsCover(current.cover_path);
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_news_post',
-    entity_type: 'news_posts',
-    entity_id: id,
-    metadata: { title: parsed.data.title, status: parsed.data.status },
-  });
+  await writeAudit('update_news_post', 'news_posts', id, { title: parsed.data.title, status: parsed.data.status });
 
   updateTag('news');
   updateTag(`news:${parsed.data.slug}`);
@@ -167,7 +158,9 @@ export async function updateNewsAction(
 }
 
 export async function deleteNewsAction(id: string): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   const { data: current } = await supabase.from('news_posts').select('cover_path').eq('id', id).maybeSingle();
@@ -177,12 +170,7 @@ export async function deleteNewsAction(id: string): Promise<ActionResult<void>> 
   }
   await removeNewsCover(current?.cover_path);
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'delete_news_post',
-    entity_type: 'news_posts',
-    entity_id: id,
-  });
+  await writeAudit('delete_news_post', 'news_posts', id);
 
   updateTag('news');
   revalidatePath('/dashboard/admin/berita');

@@ -6,6 +6,43 @@ import {
   FORBIDDEN_FILE_EXTENSIONS,
 } from '@/types/storage.types';
 
+/** Jenis isi berkas menurut byte awalnya (magic bytes), bukan menurut nama/MIME kiriman klien. */
+export type FileKind = 'pdf' | 'jpeg' | 'png' | 'webp' | 'zip' | 'ole';
+
+const startsWith = (b: Uint8Array, sig: number[], offset = 0) =>
+  b.length >= offset + sig.length && sig.every((byte, i) => b[offset + i] === byte);
+
+export function detectFileKind(b: Uint8Array): FileKind | null {
+  if (startsWith(b, [0x25, 0x50, 0x44, 0x46])) return 'pdf'; // %PDF
+  if (startsWith(b, [0xff, 0xd8, 0xff])) return 'jpeg';
+  if (startsWith(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'png';
+  if (startsWith(b, [0x52, 0x49, 0x46, 0x46]) && startsWith(b, [0x57, 0x45, 0x42, 0x50], 8)) return 'webp'; // RIFF....WEBP
+  if (startsWith(b, [0x50, 0x4b, 0x03, 0x04])) return 'zip'; // docx/pptx/xlsx/epub
+  if (startsWith(b, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) return 'ole'; // doc/ppt/xls lama
+  return null;
+}
+
+/** Isi berkas yang wajib cocok untuk setiap MIME yang diizinkan bucket. */
+const MIME_FILE_KIND: Record<string, FileKind> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpeg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/epub+zip': 'zip',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'zip',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'zip',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'zip',
+  'application/msword': 'ole',
+  'application/vnd.ms-powerpoint': 'ole',
+  'application/vnd.ms-excel': 'ole',
+};
+
+/** true bila byte awal berkas sesuai dengan MIME yang diklaim. */
+export function contentMatchesMime(bytes: Uint8Array, mimeType: string): boolean {
+  const expected = MIME_FILE_KIND[mimeType];
+  return expected !== undefined && detectFileKind(bytes) === expected;
+}
+
 export interface FileValidationResult {
   valid: boolean;
   error?: string;
@@ -73,6 +110,20 @@ export function validateFileServer(
 }
 
 /**
+ * true bila path berkas berada di folder milik baris yang sedang dibuka (mis. `<invoice_id>/`).
+ * Kolom file_path bisa diisi pengguna, jadi path ini wajib dicek sebelum di-sign dengan admin
+ * client; tanpanya pengguna bisa mengarahkan baris miliknya ke berkas orang lain.
+ */
+export function isPathInFolder(path: string, folder: string): boolean {
+  const prefix = folder.endsWith('/') ? folder : `${folder}/`;
+  return (
+    path.startsWith(prefix) &&
+    path.length > prefix.length &&
+    !path.split('/').some((part) => part === '' || part === '.' || part === '..')
+  );
+}
+
+/**
  * Pembuatan Signed URL berumur pendek untuk akses file privat (default 5 menit / 300 detik)
  */
 export async function createSignedUrl(
@@ -125,19 +176,25 @@ export async function uploadStorageFile(
   fileBody: ArrayBuffer | Buffer,
   filename: string,
   mimeType: string,
-  sizeBytes: number
+  sizeBytes: number,
+  /** Timpa berkas di path yang sama. Hanya untuk path tetap (mis. logo sekolah); path unik tidak perlu. */
+  options: { upsert?: boolean } = {}
 ): Promise<{ path: string; publicUrl?: string }> {
-  // 1. Validasi server
+  // 1. Validasi server: nama/MIME/ukuran, lalu isi berkas (MIME dari klien bisa dipalsukan)
   const validation = validateFileServer(filename, mimeType, sizeBytes, bucket);
   if (!validation.valid) {
     throw new Error(validation.error);
+  }
+  const bytes = fileBody instanceof Uint8Array ? fileBody : new Uint8Array(fileBody);
+  if (!contentMatchesMime(bytes.subarray(0, 16), mimeType)) {
+    throw new Error('Isi berkas tidak sesuai dengan formatnya. Pastikan berkas tidak rusak atau diganti ekstensinya.');
   }
 
   // 2. Eksekusi upload via admin client
   const adminSupabase = createAdminClient();
   const { error } = await adminSupabase.storage.from(bucket).upload(path, fileBody, {
     contentType: mimeType,
-    upsert: true,
+    upsert: options.upsert ?? false,
   });
 
   if (error) {

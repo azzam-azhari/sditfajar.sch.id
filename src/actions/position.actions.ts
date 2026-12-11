@@ -24,13 +24,49 @@ import {
 
 const PAGE_PATHS = ['/dashboard/admin/guru', '/dashboard/admin/jabatan', '/dashboard/admin/rombel'];
 
-async function requirePositionManager(): Promise<{ ok: true } | ActionError> {
+type PositionManager = { ok: true; isAdmin: boolean; ownTeacherId: string | null };
+
+async function requirePositionManager(): Promise<PositionManager | ActionError> {
   const { profile } = await requireUser();
   const permissions = await getPermissionsForProfile(profile.id, profile.role);
   if (!permissions.includes('jabatan.kelola')) {
     return { success: false, error: 'Anda tidak memiliki hak akses Kelola Jabatan.', code: 'FORBIDDEN' };
   }
-  return { ok: true };
+  const isAdmin = profile.role === 'admin' || profile.role === 'super_admin';
+  if (isAdmin) return { ok: true, isAdmin, ownTeacherId: null };
+  const { data: teacher } = await (await createClient())
+    .from('teachers')
+    .select('id')
+    .eq('profile_id', profile.id)
+    .maybeSingle();
+  return { ok: true, isAdmin, ownTeacherId: teacher?.id ?? null };
+}
+
+/*
+ * Guru ber-jabatan.kelola tidak boleh mengubah jabatan yang ia pegang sendiri maupun
+ * penugasan jabatannya sendiri; jika boleh, ia bisa menambah hak akses apa pun ke dirinya.
+ * RLS (migration 030) menegakkan aturan yang sama; cek di sini memberi pesan yang jelas dan
+ * melindungi sinkronisasi wali kelas yang memakai service role.
+ */
+const SELF_ESCALATION_ERROR: ActionError = {
+  success: false,
+  error: 'Jabatan yang Anda pegang dan penugasan jabatan Anda sendiri hanya dapat diubah oleh admin.',
+  code: 'FORBIDDEN',
+};
+
+async function holdsPosition(manager: PositionManager, positionId: string): Promise<boolean> {
+  if (manager.isAdmin) return false;
+  if (!manager.ownTeacherId) return false;
+  const { count } = await (await createClient())
+    .from('teacher_positions')
+    .select('id', { count: 'exact', head: true })
+    .eq('teacher_id', manager.ownTeacherId)
+    .eq('position_id', positionId);
+  return (count ?? 0) > 0;
+}
+
+function isOwnAssignment(manager: PositionManager, teacherId: string): boolean {
+  return !manager.isAdmin && manager.ownTeacherId === teacherId;
 }
 
 function revalidatePositions() {
@@ -99,6 +135,7 @@ export async function updatePositionAction(input: UpdatePositionInput): Promise<
   const parsed = updatePositionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const { id, permissions, ...values } = parsed.data;
+  if (await holdsPosition(guard, id)) return SELF_ESCALATION_ERROR;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -128,6 +165,7 @@ export async function togglePositionStatusAction(id: string, isActive: boolean):
   if (!parsed.success || typeof isActive !== 'boolean') {
     return { success: false, error: 'Data tidak valid.', code: 'VALIDATION_ERROR' };
   }
+  if (await holdsPosition(guard, id)) return SELF_ESCALATION_ERROR;
 
   const supabase = await createClient();
   const { data, error } = await supabase.from('positions').update({ is_active: isActive }).eq('id', id).select('id');
@@ -177,6 +215,7 @@ export async function assignTeacherPositionAction(
   if ('success' in guard) return guard;
   const parsed = assignTeacherPositionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
+  if (isOwnAssignment(guard, parsed.data.teacher_id)) return SELF_ESCALATION_ERROR;
   const supabase = await createClient();
   const { data: position, error: positionError } = await supabase
     .from('positions')
@@ -277,6 +316,10 @@ export async function toggleTeacherPositionAction(
   }
 
   const supabase = await createClient();
+  if (!guard.isAdmin) {
+    const { data: target } = await supabase.from('teacher_positions').select('teacher_id').eq('id', assignmentId).maybeSingle();
+    if (target && isOwnAssignment(guard, target.teacher_id)) return SELF_ESCALATION_ERROR;
+  }
   const { data, error } = await supabase
     .from('teacher_positions')
     .update({ is_active: isActive })

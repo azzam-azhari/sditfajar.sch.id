@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { revalidatePath, updateTag } from 'next/cache';
 import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
+import { createAdminSignedUrl, deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
 import { PAYMENT_SETTINGS_TAG, getInvoiceRecap, getPaymentSettings, isPayable } from '@/lib/data/payment';
 import { jakartaToday } from '@/lib/date';
@@ -192,8 +192,11 @@ export async function getPaymentProofUrlAction(proofId: string): Promise<ActionR
   await requireUser();
   if (!uuid.safeParse(proofId).success) return { success: false, error: 'Bukti tidak valid.', code: 'VALIDATION_ERROR' };
   const supabase = await createClient();
-  const { data } = await supabase.from('payment_proofs').select('file_path').eq('id', proofId).maybeSingle();
-  if (!data?.file_path) return { success: false, error: 'Bukti tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
+  const { data } = await supabase.from('payment_proofs').select('file_path, invoice_id').eq('id', proofId).maybeSingle();
+  // file_path dikirim wali ke RPC submit_payment_proof, jadi harus berada di folder tagihannya sendiri.
+  if (!data?.file_path || !isPathInFolder(data.file_path, data.invoice_id)) {
+    return { success: false, error: 'Bukti tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
+  }
   try {
     return { success: true, data: { url: await createAdminSignedUrl('payment-files', data.file_path, 300) } };
   } catch {

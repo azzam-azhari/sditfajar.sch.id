@@ -10,6 +10,7 @@ export const RATE_LIMITS = {
   paymentProof: { max: 10, windowSeconds: 60 * 60 }, // 10 unggahan bukti / jam / wali
   assignmentSubmit: { max: 30, windowSeconds: 60 * 60 }, // 30 pengumpulan / jam / murid
   leaveRequest: { max: 10, windowSeconds: 60 * 60 }, // 10 pengajuan perizinan / jam / guru
+  forcedPasswordChange: { max: 5, windowSeconds: 15 * 60 }, // 5 ganti password wajib / 15 menit / akun
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

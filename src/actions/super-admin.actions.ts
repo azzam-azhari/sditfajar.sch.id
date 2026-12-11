@@ -2,7 +2,7 @@
 
 import { createStaffUser, generateTemporaryPassword } from '@/lib/actions/staff-user';
 import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
-import { writeAudit } from '@/lib/actions/helpers';
+import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -21,7 +21,7 @@ import {
 export async function updateSchoolSettingsAction(
   input: SchoolSettingsInput
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['super_admin']);
+  await requireRole(['super_admin']);
   const parsed = schoolSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -66,12 +66,7 @@ export async function updateSchoolSettingsAction(
     }
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_school_settings',
-    entity_type: 'school_settings',
-    metadata: parsed.data,
-  });
+  await writeAudit('update_school_settings', 'school_settings', null, parsed.data);
 
   revalidatePath('/dashboard/super-admin/settings');
   revalidatePath('/kontak');
@@ -102,7 +97,9 @@ export async function updateSchoolLogoAction(file: File | null): Promise<ActionR
   }
   let publicUrl: string;
   try {
-    const res = await uploadStorageFile('images', SCHOOL_LOGO_PATH, await file.arrayBuffer(), file.name, file.type, file.size);
+    const res = await uploadStorageFile('images', SCHOOL_LOGO_PATH, await file.arrayBuffer(), file.name, file.type, file.size, {
+      upsert: true,
+    });
     publicUrl = `${res.publicUrl}?v=${Date.now()}`;
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah logo.', code: 'VALIDATION_ERROR' };
@@ -130,6 +127,8 @@ export async function toggleUserActiveStatusAction(
   isActive: boolean
 ): Promise<ActionResult<void>> {
   const { user: currentUser } = await requireRole(['super_admin']);
+  const invalidId = invalidIdError(targetUserId);
+  if (invalidId) return invalidId;
 
   // Jangan izinkan super admin menonaktifkan akun sendiri
   if (currentUser.id === targetUserId) {
@@ -203,6 +202,8 @@ export async function resetUserPasswordAction(
   targetUserId: string
 ): Promise<ActionResult<{ temporaryPassword: string }>> {
   const { user: currentUser } = await requireRole(['super_admin']);
+  const invalidId = invalidIdError(targetUserId);
+  if (invalidId) return invalidId;
   const adminClient = createAdminClient();
 
   const { data: targetProfile, error: targetError } = await adminClient
@@ -213,6 +214,16 @@ export async function resetUserPasswordAction(
 
   if (targetError || !targetProfile) {
     return { success: false, error: 'Profil pengguna tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+
+  // Sama seperti toggleUserActiveStatusAction: akun Super Admin (termasuk milik sendiri)
+  // tidak bisa di-reset dari sini, agar satu akun super admin tidak bisa mengambil alih yang lain.
+  if (targetProfile.role === 'super_admin') {
+    return {
+      success: false,
+      error: 'Password akun Super Admin tidak dapat di-reset dari sini. Gunakan menu Ganti Password.',
+      code: 'FORBIDDEN',
+    };
   }
 
   // Tentukan password reset bawaan yang aman

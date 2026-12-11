@@ -16,8 +16,9 @@ import { Profile } from '@/types/auth.types';
 import { ROLE_DASHBOARD_PATH, UserRole } from '@/constants/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { getClientIp } from '@/lib/rate-limit';
+import { allowRequest, getClientIp, rateLimitedError } from '@/lib/rate-limit';
 import { looksLikePhone, normalizePhone } from '@/lib/phone';
+import { publicEnv } from '@/lib/env';
 
 const LOGIN_WINDOW_MINUTES = 15;
 const MAX_FAILURES_PER_IDENTIFIER = 5;
@@ -262,8 +263,8 @@ export async function updatePasswordAction(input: UpdatePasswordInput): Promise<
     // Verifikasi password lama dengan client terpisah tanpa cookie/sesi tersimpan,
     // agar sesi aktif pengguna tidak tersentuh.
     const verifier = createStatelessClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      publicEnv().supabaseUrl,
+      publicEnv().supabaseAnonKey,
       { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
     );
     const { error: verifyError } = await verifier.auth.signInWithPassword({
@@ -344,6 +345,24 @@ export async function changePasswordAction(
       };
     }
 
+    // Aksi ini tidak meminta password lama, jadi hanya untuk akun yang memang wajib
+    // ganti password (login pertama / setelah reset). Ganti password biasa memakai
+    // updatePasswordAction yang memverifikasi password lama.
+    const adminSupabase = createAdminClient();
+    const { data: currentProfile } = await adminSupabase
+      .from('profiles')
+      .select('must_change_password')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (!currentProfile?.must_change_password) {
+      return {
+        success: false,
+        error: 'Gunakan menu Ganti Password di dashboard; password lama wajib diisi.',
+        code: 'FORBIDDEN',
+      };
+    }
+    if (!(await allowRequest('forcedPasswordChange', user.id))) return rateLimitedError();
+
     // 1. Update password di Supabase Auth
     const { error: updateAuthError } = await serverSupabase.auth.updateUser({
       password: newPassword,
@@ -357,8 +376,10 @@ export async function changePasswordAction(
       };
     }
 
+    // Keluarkan sesi di perangkat lain; sesi saat ini tetap aktif.
+    await serverSupabase.auth.signOut({ scope: 'others' });
+
     // 2. Set must_change_password = false di tabel profiles via admin client
-    const adminSupabase = createAdminClient();
     const { data: updatedProfile, error: updateProfileError } = await adminSupabase
       .from('profiles')
       .update({

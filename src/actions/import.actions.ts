@@ -55,6 +55,25 @@ function parseCsvString(csvText: string): { headers: string[]; rows: Record<stri
 
 export type ImportCsvRow = StudentCsvRow | TeacherCsvRow | ParentCsvRow;
 
+/** Batas satu kali import: cukup untuk satu angkatan/sekolah, mencegah payload raksasa. */
+const MAX_IMPORT_ROWS = 1000;
+const MAX_CSV_CHARS = 2 * 1024 * 1024; // ~2 MB teks
+const IMPORT_TYPES = ['siswa', 'guru', 'wali_murid'] as const;
+
+function importLimitError(type: unknown, rowCount: number): ActionResult<never> | null {
+  if (!IMPORT_TYPES.includes(type as (typeof IMPORT_TYPES)[number])) {
+    return { success: false, error: 'Jenis import tidak valid.', code: 'VALIDATION_ERROR' };
+  }
+  if (rowCount > MAX_IMPORT_ROWS) {
+    return {
+      success: false,
+      error: `Maksimal ${MAX_IMPORT_ROWS} baris per import. Pecah berkas CSV menjadi beberapa bagian.`,
+      code: 'VALIDATION_ERROR',
+    };
+  }
+  return null;
+}
+
 /**
  * 1. PARSE & VALIDASI BARIS DEMI BARIS CSV
  */
@@ -63,8 +82,13 @@ export async function validateCsvDataAction(
   csvText: string
 ): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
   await requireRole(['super_admin']);
+  if (typeof csvText !== 'string' || csvText.length > MAX_CSV_CHARS) {
+    return { success: false, error: 'Berkas CSV terlalu besar (maksimal 2 MB).', code: 'VALIDATION_ERROR' };
+  }
 
   const { rows } = parseCsvString(csvText);
+  const limitError = importLimitError(type, rows.length);
+  if (limitError) return limitError;
 
   if (rows.length === 0) {
     return {
@@ -276,6 +300,8 @@ export async function commitCsvBatchAction(
   if (!Array.isArray(rows) || rows.length === 0) {
     return { success: false, error: 'Tidak ada data valid yang dapat dieksekusi.', code: 'VALIDATION_ERROR' };
   }
+  const limitError = importLimitError(type, rows.length);
+  if (limitError) return limitError;
 
   // 1. Validasi ulang di server
   const schema =

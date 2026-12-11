@@ -269,7 +269,7 @@ export function MarketplaceAdmin({ products, orders }: { products: ProductRow[];
           <form onSubmit={submit} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-sm">{form.id ? 'Ubah Produk' : 'Produk Baru'}</DialogTitle>
-              <DialogDescription className="text-xs">Cover: JPG/PNG/WebP maks. 5 MB. Berkas digital: PDF/EPUB maks. 50 MB.</DialogDescription>
+              <DialogDescription className="text-xs">Cover: JPG/PNG/WebP maks. 5 MB. Berkas digital: PDF/EPUB maks. 10 MB.</DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
               <Label htmlFor="p-title" className="text-xs">Nama produk</Label>

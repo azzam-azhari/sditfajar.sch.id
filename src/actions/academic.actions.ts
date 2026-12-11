@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
@@ -29,7 +30,7 @@ import {
 export async function createAcademicYearAction(
   input: AcademicYearInput
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   const parsed = academicYearSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -63,13 +64,7 @@ export async function createAcademicYearAction(
   }
 
   // Audit log
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'create_academic_year',
-    entity_type: 'academic_years',
-    entity_id: data.id,
-    metadata: { name: parsed.data.name },
-  });
+  await writeAudit('create_academic_year', 'academic_years', data.id, { name: parsed.data.name });
 
   updateTag(ACADEMIC_PERIOD_TAG);
   revalidatePath('/dashboard/admin/tahun-ajaran');
@@ -77,7 +72,7 @@ export async function createAcademicYearAction(
 }
 
 export async function setActiveAcademicYearAction(id: string): Promise<ActionResult<null>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
     return { success: false, error: 'Tahun ajaran tidak valid.', code: 'VALIDATION_ERROR' };
   }
@@ -95,13 +90,7 @@ export async function setActiveAcademicYearAction(id: string): Promise<ActionRes
   const { error } = await supabase.from('academic_years').update({ is_active: true }).eq('id', id);
   if (error) return { success: false, error: error.message, code: 'SERVER_ERROR' };
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'activate_academic_year',
-    entity_type: 'academic_years',
-    entity_id: id,
-    metadata: { name: year.name },
-  });
+  await writeAudit('activate_academic_year', 'academic_years', id, { name: year.name });
 
   updateTag(ACADEMIC_PERIOD_TAG);
   revalidatePath('/dashboard', 'layout');
@@ -111,7 +100,7 @@ export async function setActiveAcademicYearAction(id: string): Promise<ActionRes
 export async function createSemesterAction(
   input: SemesterInput
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   const parsed = semesterSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -148,13 +137,7 @@ export async function createSemesterAction(
     return { success: false, error: error?.message || 'Gagal menambahkan semester.', code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'create_semester',
-    entity_type: 'semesters',
-    entity_id: data.id,
-    metadata: { name: parsed.data.name },
-  });
+  await writeAudit('create_semester', 'semesters', data.id, { name: parsed.data.name });
 
   updateTag(ACADEMIC_PERIOD_TAG);
   revalidatePath('/dashboard/admin/tahun-ajaran');
@@ -164,7 +147,7 @@ export async function createSemesterAction(
 export async function updateSchoolPeriodSettingsAction(
   input: SchoolPeriodSettingsInput
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   const parsed = schoolPeriodSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -207,12 +190,7 @@ export async function updateSchoolPeriodSettingsAction(
     }
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_school_period_settings',
-    entity_type: 'school_period_settings',
-    metadata: parsed.data,
-  });
+  await writeAudit('update_school_period_settings', 'school_period_settings', null, parsed.data);
 
   revalidatePath('/dashboard/admin/tahun-ajaran');
   return { success: true, data: undefined, message: 'Pengaturan periode aktif operasional berhasil disimpan.' };
@@ -227,7 +205,7 @@ export async function updateSchoolPeriodSettingsAction(
 export async function createClassroomAction(
   input: ClassroomInput
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   const parsed = classroomSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -254,13 +232,7 @@ export async function createClassroomAction(
     return { success: false, error: error?.message || 'Gagal membuat rombel.', code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'create_classroom',
-    entity_type: 'classrooms',
-    entity_id: data.id,
-    metadata: { name: parsed.data.name },
-  });
+  await writeAudit('create_classroom', 'classrooms', data.id, { name: parsed.data.name });
 
   revalidatePath('/dashboard/admin/rombel');
   revalidatePath('/dashboard/admin/guru');
@@ -271,7 +243,9 @@ export async function updateClassroomAction(
   id: string,
   input: Partial<ClassroomInput>
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const parsed = classroomSchema.partial().safeParse(input);
   if (!parsed.success) {
     return {
@@ -316,13 +290,7 @@ export async function updateClassroomAction(
     if (syncError) return syncError;
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_classroom',
-    entity_type: 'classrooms',
-    entity_id: id,
-    metadata: input,
-  });
+  await writeAudit('update_classroom', 'classrooms', id, input);
 
   revalidatePath('/dashboard/admin/rombel');
   revalidatePath('/dashboard/admin/guru');
@@ -330,7 +298,9 @@ export async function updateClassroomAction(
 }
 
 export async function deleteClassroomAction(id: string): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   // FK ke classrooms memakai ON DELETE CASCADE: tolak hapus bila masih ada data terkait
@@ -377,13 +347,7 @@ export async function deleteClassroomAction(id: string): Promise<ActionResult<vo
     return { success: false, error: 'Rombel tidak ditemukan.', code: 'NOT_FOUND' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'delete_classroom',
-    entity_type: 'classrooms',
-    entity_id: id,
-    metadata: { name: data.name },
-  });
+  await writeAudit('delete_classroom', 'classrooms', id, { name: data.name });
 
   revalidatePath('/dashboard/admin/rombel');
   return { success: true, data: undefined, message: 'Rombel berhasil dihapus.' };
@@ -395,7 +359,7 @@ export async function deleteClassroomAction(id: string): Promise<ActionResult<vo
 export async function createSubjectAction(
   input: SubjectInput
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   const parsed = subjectSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -422,13 +386,7 @@ export async function createSubjectAction(
     return { success: false, error: error?.message || 'Gagal menambahkan mata pelajaran.', code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'create_subject',
-    entity_type: 'subjects',
-    entity_id: data.id,
-    metadata: { name: parsed.data.name },
-  });
+  await writeAudit('create_subject', 'subjects', data.id, { name: parsed.data.name });
 
   revalidatePath('/dashboard/admin/mapel');
   return { success: true, data: { id: data.id }, message: 'Mata pelajaran berhasil ditambahkan.' };
@@ -439,6 +397,8 @@ export async function toggleSubjectStatusAction(
   isActive: boolean
 ): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   const { error } = await supabase.from('subjects').update({ is_active: isActive }).eq('id', id);
@@ -456,7 +416,7 @@ export async function toggleSubjectStatusAction(
 export async function createTeachingAssignmentAction(
   input: TeachingAssignmentInput
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
   const parsed = teachingAssignmentSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -483,13 +443,7 @@ export async function createTeachingAssignmentAction(
     return { success: false, error: error?.message || 'Gagal menetapkan penugasan mengajar.', code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'create_teaching_assignment',
-    entity_type: 'teaching_assignments',
-    entity_id: data.id,
-    metadata: parsed.data,
-  });
+  await writeAudit('create_teaching_assignment', 'teaching_assignments', data.id, parsed.data);
 
   revalidatePath('/dashboard/admin/penugasan');
   return { success: true, data: { id: data.id }, message: 'Penugasan mengajar guru berhasil ditetapkan.' };
@@ -498,7 +452,9 @@ export async function createTeachingAssignmentAction(
 export async function deleteTeachingAssignmentAction(
   id: string
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   const { error } = await supabase.from('teaching_assignments').delete().eq('id', id);
@@ -506,12 +462,7 @@ export async function deleteTeachingAssignmentAction(
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'delete_teaching_assignment',
-    entity_type: 'teaching_assignments',
-    entity_id: id,
-  });
+  await writeAudit('delete_teaching_assignment', 'teaching_assignments', id);
 
   revalidatePath('/dashboard/admin/penugasan');
   return { success: true, data: undefined, message: 'Penugasan mengajar berhasil dihapus.' };
@@ -524,7 +475,9 @@ export async function updateStudentBiodataAction(
   studentId: string,
   input: StudentBiodataInput
 ): Promise<ActionResult<void>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(studentId);
+  if (invalidId) return invalidId;
   const parsed = studentBiodataSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -553,13 +506,7 @@ export async function updateStudentBiodataAction(
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
   }
 
-  await supabase.from('audit_logs').insert({
-    actor_id: user.id,
-    action: 'update_student_biodata',
-    entity_type: 'students',
-    entity_id: studentId,
-    metadata: parsed.data,
-  });
+  await writeAudit('update_student_biodata', 'students', studentId, parsed.data);
 
   revalidatePath('/dashboard/admin/siswa');
   return { success: true, data: undefined, message: 'Biodata murid berhasil diperbarui.' };
