@@ -215,6 +215,16 @@ export async function resetUserPasswordAction(
     return { success: false, error: 'Profil pengguna tidak ditemukan.', code: 'NOT_FOUND' };
   }
 
+  // Sama seperti toggleUserActiveStatusAction: akun Super Admin (termasuk milik sendiri)
+  // tidak bisa di-reset dari sini, agar satu akun super admin tidak bisa mengambil alih yang lain.
+  if (targetProfile.role === 'super_admin') {
+    return {
+      success: false,
+      error: 'Password akun Super Admin tidak dapat di-reset dari sini. Gunakan menu Ganti Password.',
+      code: 'FORBIDDEN',
+    };
+  }
+
   // Tentukan password reset bawaan yang aman
   const temporaryPassword = generateTemporaryPassword();
 

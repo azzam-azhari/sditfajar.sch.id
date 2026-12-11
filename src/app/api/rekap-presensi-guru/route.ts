@@ -37,6 +37,9 @@ function addSheet(
 export async function GET(request: NextRequest) {
   const profile = await getCurrentProfile();
   if (!profile || !profile.is_active) return new NextResponse('Silakan login terlebih dahulu.', { status: 401 });
+  if (profile.must_change_password) {
+    return new NextResponse('Ganti password Anda terlebih dahulu.', { status: 403 });
+  }
 
   const permissions = await getPermissionsForProfile(profile.id, profile.role);
   if (!permissions.includes('laporan.lihat_semua')) {
