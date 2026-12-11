@@ -48,6 +48,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 29 | `029_audit_logs_no_client_insert.sql` | Keamanan: hapus policy insert `audit_logs` untuk `authenticated` agar audit tidak bisa dipalsukan. Audit kini ditulis `writeAudit()` (service role) dan fungsi SECURITY DEFINER. **Jalankan setelah kode writeAudit service role ter-deploy**. Aman diulang |
 | 30 | `030_position_no_self_escalation.sql` | Keamanan: guru ber-`jabatan.kelola` tidak bisa mengubah jabatan yang ia pegang atau penugasan jabatannya sendiri (mencegah menaikkan hak akses sendiri). Admin/super admin tidak berubah. Aman diulang |
 | 32 | `032_recap_functions.sql` | Performa: fungsi `tahfidz_recap`, `quran_latest_records`, dan `principal_class_recap` (SECURITY INVOKER, RLS tetap berlaku) agar halaman Tahfidz guru dan panel kepala sekolah tidak memuat seluruh riwayat untuk dihitung di aplikasi. Wajib dijalankan sebelum deploy kode yang memanggilnya. Aman diulang |
+| 33 | `033_split_write_policies.sql` | Performa: policy tulis `FOR ALL` di 32 tabel dipecah menjadi INSERT/UPDATE/DELETE dan policy SELECT ganda digabung, sehingga tiap baca hanya dicek satu policy. Hak akses tidak berubah (lihat komentar di file). Aman diulang |
 
 ### Seed demo (opsional — jangan di produksi)
 
