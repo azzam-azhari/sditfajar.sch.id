@@ -392,6 +392,103 @@ export async function createSubjectAction(
   return { success: true, data: { id: data.id }, message: 'Mata pelajaran berhasil ditambahkan.' };
 }
 
+export async function updateSubjectAction(
+  id: string,
+  input: SubjectInput
+): Promise<ActionResult<void>> {
+  const { user } = await requireRole(['admin', 'super_admin']);
+  const parsed = subjectSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: 'Data mata pelajaran tidak valid.',
+      fieldErrors: parsed.error.flatten().fieldErrors,
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('subjects')
+    .update({
+      name: parsed.data.name,
+      code: parsed.data.code || null,
+      grade_level: parsed.data.grade_level || null,
+      is_active: parsed.data.is_active,
+    })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
+
+  if (error) {
+    return { success: false, error: error.message, code: 'SERVER_ERROR' };
+  }
+  if (!data) {
+    return { success: false, error: 'Mata pelajaran tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+
+  await supabase.from('audit_logs').insert({
+    actor_id: user.id,
+    action: 'update_subject',
+    entity_type: 'subjects',
+    entity_id: id,
+    metadata: parsed.data,
+  });
+
+  revalidatePath('/dashboard/admin/mapel');
+  return { success: true, data: undefined, message: 'Mata pelajaran berhasil diperbarui.' };
+}
+
+export async function deleteSubjectAction(id: string): Promise<ActionResult<void>> {
+  const { user } = await requireRole(['admin', 'super_admin']);
+  const supabase = await createClient();
+
+  // FK ke subjects memakai ON DELETE CASCADE: tolak hapus bila mapel sudah dipakai
+  // agar penugasan, jadwal, materi, tugas, dan nilai tidak ikut terhapus.
+  const dependents = ['teaching_assignments', 'schedules', 'materials', 'assignments', 'grades'] as const;
+  const counts = await Promise.all(
+    dependents.map((table) =>
+      supabase.from(table).select('id', { count: 'exact', head: true }).eq('subject_id', id)
+    )
+  );
+  const failed = counts.find((r) => r.error);
+  if (failed?.error) {
+    return { success: false, error: failed.error.message, code: 'SERVER_ERROR' };
+  }
+  if (counts.some((r) => (r.count ?? 0) > 0)) {
+    return {
+      success: false,
+      error: 'Mapel masih dipakai (penugasan, jadwal, materi, tugas, atau nilai). Nonaktifkan mapel sebagai gantinya.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
+  const { data, error } = await supabase
+    .from('subjects')
+    .delete()
+    .eq('id', id)
+    .select('name')
+    .maybeSingle();
+
+  if (error) {
+    return { success: false, error: error.message, code: 'SERVER_ERROR' };
+  }
+  if (!data) {
+    return { success: false, error: 'Mata pelajaran tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+
+  await supabase.from('audit_logs').insert({
+    actor_id: user.id,
+    action: 'delete_subject',
+    entity_type: 'subjects',
+    entity_id: id,
+    metadata: { name: data.name },
+  });
+
+  revalidatePath('/dashboard/admin/mapel');
+  return { success: true, data: undefined, message: 'Mata pelajaran berhasil dihapus.' };
+}
+
 export async function toggleSubjectStatusAction(
   id: string,
   isActive: boolean

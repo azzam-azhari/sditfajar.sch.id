@@ -8,10 +8,22 @@ export default async function AdminMapelPage() {
   await requireRole(['admin', 'super_admin']);
   const supabase = await createClient();
 
-  const { data: subjects } = await supabase
-    .from('subjects')
-    .select('*')
-    .order('name');
+  const [{ data: subjects }, { data: classrooms }] = await Promise.all([
+    supabase.from('subjects').select('*').order('name'),
+    // Opsi filter = rombel aktif di tahun ajaran aktif, sama seperti halaman Rombel & Kelas.
+    supabase
+      .from('classrooms')
+      .select('id, name, classes!inner(grade_level), academic_years!inner(is_active)')
+      .eq('academic_years.is_active', true)
+      .eq('is_active', true)
+      .order('name'),
+  ]);
+
+  const rombelOptions = (classrooms ?? []).map((c) => ({
+    id: c.id as string,
+    name: c.name as string,
+    grade_level: (c.classes as unknown as { grade_level: number }).grade_level,
+  }));
 
   return (
     <div className="space-y-6">
@@ -24,7 +36,7 @@ export default async function AdminMapelPage() {
         </p>
       </div>
 
-      <MapelClient initialSubjects={subjects || []} />
+      <MapelClient initialSubjects={subjects || []} rombels={rombelOptions} />
     </div>
   );
 }
