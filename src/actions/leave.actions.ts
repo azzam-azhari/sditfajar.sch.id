@@ -6,7 +6,7 @@ import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
-import { dbError, validationError, writeAudit } from '@/lib/actions/helpers';
+import { dbError, validationError, writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import type { ActionError, ActionResult } from '@/types/action.types';
 import {
   leaveRequestSchema,
@@ -150,6 +150,8 @@ export async function reviewLeaveRequestAction(input: ReviewLeaveInput): Promise
 export async function cancelLeaveRequestAction(id: string): Promise<ActionResult<void>> {
   const teacher = await requireTeacher();
   if ('success' in teacher) return teacher;
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -170,6 +172,8 @@ export async function cancelLeaveRequestAction(id: string): Promise<ActionResult
 /** Akses dibuktikan dengan membaca baris lewat client ber-RLS (pemilik atau penyetuju). */
 export async function getLeaveAttachmentUrlAction(id: string): Promise<ActionResult<{ url: string }>> {
   await requireRole(['guru']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
   const { data } = await supabase.from('teacher_leave_requests').select('attachment_path').eq('id', id).maybeSingle();
   if (!data?.attachment_path) return { success: false, error: 'Lampiran tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };

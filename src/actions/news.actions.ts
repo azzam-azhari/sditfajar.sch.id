@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { writeAudit } from '@/lib/actions/helpers';
+import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
@@ -97,6 +97,8 @@ export async function updateNewsAction(
   coverChange: CoverChange = { file: null, remove: false }
 ): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const parsed = newsPostSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -157,6 +159,8 @@ export async function updateNewsAction(
 
 export async function deleteNewsAction(id: string): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   const { data: current } = await supabase.from('news_posts').select('cover_path').eq('id', id).maybeSingle();

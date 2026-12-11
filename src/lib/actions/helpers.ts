@@ -1,11 +1,24 @@
 import 'server-only';
 import { revalidatePath } from 'next/cache';
 import type { PostgrestError } from '@supabase/supabase-js';
+import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/auth-helpers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionError } from '@/types/action.types';
 
 /** Helper bersama untuk Server Actions (validasi, error database, audit, revalidasi). */
+
+const idSchema = z.guid();
+
+/**
+ * Server Action bisa dipanggil langsung dengan argumen apa pun, jadi ID dari klien dicek
+ * formatnya sebelum dipakai di query. Mengembalikan ActionError bila ada yang bukan UUID.
+ */
+export function invalidIdError(...ids: unknown[]): ActionError | null {
+  return ids.every((id) => idSchema.safeParse(id).success)
+    ? null
+    : { success: false, error: 'ID data tidak valid.', code: 'VALIDATION_ERROR' };
+}
 
 export function validationError(fieldErrors: Record<string, string[] | undefined>): ActionError {
   const normalized = Object.fromEntries(

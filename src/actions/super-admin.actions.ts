@@ -2,7 +2,7 @@
 
 import { createStaffUser, generateTemporaryPassword } from '@/lib/actions/staff-user';
 import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
-import { writeAudit } from '@/lib/actions/helpers';
+import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -127,6 +127,8 @@ export async function toggleUserActiveStatusAction(
   isActive: boolean
 ): Promise<ActionResult<void>> {
   const { user: currentUser } = await requireRole(['super_admin']);
+  const invalidId = invalidIdError(targetUserId);
+  if (invalidId) return invalidId;
 
   // Jangan izinkan super admin menonaktifkan akun sendiri
   if (currentUser.id === targetUserId) {
@@ -200,6 +202,8 @@ export async function resetUserPasswordAction(
   targetUserId: string
 ): Promise<ActionResult<{ temporaryPassword: string }>> {
   const { user: currentUser } = await requireRole(['super_admin']);
+  const invalidId = invalidIdError(targetUserId);
+  if (invalidId) return invalidId;
   const adminClient = createAdminClient();
 
   const { data: targetProfile, error: targetError } = await adminClient

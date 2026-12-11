@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { writeAudit } from '@/lib/actions/helpers';
+import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
@@ -244,6 +244,8 @@ export async function updateClassroomAction(
   input: Partial<ClassroomInput>
 ): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const parsed = classroomSchema.partial().safeParse(input);
   if (!parsed.success) {
     return {
@@ -297,6 +299,8 @@ export async function updateClassroomAction(
 
 export async function deleteClassroomAction(id: string): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   // FK ke classrooms memakai ON DELETE CASCADE: tolak hapus bila masih ada data terkait
@@ -393,6 +397,8 @@ export async function toggleSubjectStatusAction(
   isActive: boolean
 ): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   const { error } = await supabase.from('subjects').update({ is_active: isActive }).eq('id', id);
@@ -447,6 +453,8 @@ export async function deleteTeachingAssignmentAction(
   id: string
 ): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(id);
+  if (invalidId) return invalidId;
   const supabase = await createClient();
 
   const { error } = await supabase.from('teaching_assignments').delete().eq('id', id);
@@ -468,6 +476,8 @@ export async function updateStudentBiodataAction(
   input: StudentBiodataInput
 ): Promise<ActionResult<void>> {
   await requireRole(['admin', 'super_admin']);
+  const invalidId = invalidIdError(studentId);
+  if (invalidId) return invalidId;
   const parsed = studentBiodataSchema.safeParse(input);
   if (!parsed.success) {
     return {
