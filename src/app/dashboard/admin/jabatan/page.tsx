@@ -7,7 +7,9 @@ export const instant = false;
 export default async function AdminJabatanPage() {
   // Admin & super admin selalu boleh; guru hanya bila jabatannya punya permission jabatan.kelola.
   await requireRole(['admin', 'super_admin', 'guru']);
-  await requirePermission('jabatan.kelola');
+  const { profile } = await requirePermission('jabatan.kelola');
+  // Hak akses jabatan hanya diatur super admin (lihat position.actions.ts & migrasi 031).
+  const canManagePermissions = profile.role === 'super_admin';
   const supabase = await createClient();
 
   const [{ data: positions }, { data: permissions }, { data: holders }] = await Promise.all([
@@ -15,7 +17,9 @@ export default async function AdminJabatanPage() {
       .from('positions')
       .select('id, code, name, category, description, is_active, position_permissions ( permission_code )')
       .order('name'),
-    supabase.from('permissions').select('code, name, description').order('sort_order'),
+    canManagePermissions
+      ? supabase.from('permissions').select('code, name, description').order('sort_order')
+      : Promise.resolve({ data: [] }),
     supabase.from('teacher_positions').select('position_id, teachers!inner ( id )').eq('is_active', true),
   ]);
 
@@ -35,7 +39,9 @@ export default async function AdminJabatanPage() {
       <div>
         <h1 className="text-xl font-bold tracking-tight text-foreground">Jabatan</h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Jabatan tambahan untuk guru beserta hak aksesnya. Satu guru boleh memegang lebih dari satu jabatan.
+          {canManagePermissions
+            ? 'Jabatan tambahan untuk guru beserta hak aksesnya. Satu guru boleh memegang lebih dari satu jabatan.'
+            : 'Jabatan tambahan untuk guru. Satu guru boleh memegang lebih dari satu jabatan. Hak akses jabatan diatur oleh super admin.'}
         </p>
       </div>
 
@@ -43,6 +49,7 @@ export default async function AdminJabatanPage() {
         positions={(positions as unknown as PositionItem[]) ?? []}
         permissions={(permissions as PermissionOption[] | null) ?? []}
         holderCounts={holderCounts}
+        canManagePermissions={canManagePermissions}
       />
     </div>
   );

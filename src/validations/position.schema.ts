@@ -18,7 +18,8 @@ const positionFields = {
   category: z.enum(POSITION_CATEGORIES, 'Kategori jabatan tidak valid.'),
   description: z.string().trim().max(300, 'Deskripsi maksimal 300 karakter.').optional().nullable(),
   is_active: z.boolean(),
-  permissions: z.array(z.enum(PERMISSIONS, 'Hak akses tidak dikenal.')).max(PERMISSIONS.length),
+  /** Hanya super admin yang boleh mengirim ini; bila tidak dikirim, hak akses jabatan tidak diubah. */
+  permissions: z.array(z.enum(PERMISSIONS, 'Hak akses tidak dikenal.')).max(PERMISSIONS.length).optional(),
 };
 
 export const createPositionSchema = z.object({
