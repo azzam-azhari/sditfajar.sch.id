@@ -30,7 +30,7 @@ export function AcademicYearSelect({ years }: { years: AcademicYearOption[] }) {
 
   return (
     <Select value={activeId} onValueChange={handleChange} disabled={pending}>
-      <SelectTrigger className="h-9 w-36 text-xs" aria-label="Tahun ajaran aktif">
+      <SelectTrigger className="w-36 text-xs" aria-label="Tahun ajaran aktif">
         <SelectValue placeholder="Tahun ajaran" />
       </SelectTrigger>
       <SelectContent>
