@@ -3,6 +3,10 @@ import { cn } from "@/lib/utils";
 
 export interface ZebraColumn<T> {
   header: string;
+  /** Isi kustom sel header tabel (mis. menu urut/filter). `header` tetap dipakai sebagai label kartu. */
+  headerContent?: React.ReactNode;
+  /** Arah urutan kolom ini bila sedang diurutkan; dipasang sebagai aria-sort. */
+  sortDirection?: "ascending" | "descending";
   accessorKey?: keyof T;
   cell?: (item: T, index: number) => React.ReactNode;
   isMono?: boolean;
@@ -64,6 +68,7 @@ export function ZebraDataTable<T>({
               <th
                 key={idx}
                 scope="col"
+                aria-sort={col.sortDirection}
                 className={cn(
                   "py-3 px-4 font-semibold text-xs",
                   col.align === "right" && "text-right",
@@ -71,7 +76,7 @@ export function ZebraDataTable<T>({
                   col.headerClassName
                 )}
               >
-                {col.header}
+                {col.headerContent ?? col.header}
               </th>
             ))}
           </tr>

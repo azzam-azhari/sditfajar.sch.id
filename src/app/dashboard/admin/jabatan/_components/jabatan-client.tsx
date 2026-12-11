@@ -62,6 +62,8 @@ interface Props {
   permissions: PermissionOption[];
   /** Jumlah guru pemegang aktif per id jabatan. */
   holderCounts: Record<string, number>;
+  /** Hanya super admin yang boleh mengatur hak akses jabatan. */
+  canManagePermissions: boolean;
 }
 
 type PositionForm = {
@@ -92,7 +94,7 @@ function positionPermissions(position: PositionItem): Permission[] {
   return (position.position_permissions ?? []).map((pp) => pp.permission_code).filter(isPermission);
 }
 
-export function JabatanClient({ positions, permissions, holderCounts }: Props) {
+export function JabatanClient({ positions, permissions, holderCounts, canManagePermissions }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
 
@@ -134,7 +136,8 @@ export function JabatanClient({ positions, permissions, holderCounts }: Props) {
       category: form.category as (typeof POSITION_CATEGORIES)[number],
       description: form.description || null,
       is_active: form.is_active,
-      permissions: form.permissions,
+      // Selain super admin, hak akses tidak dikirim sehingga tidak diubah server.
+      ...(canManagePermissions ? { permissions: form.permissions } : {}),
     };
     run(
       () => (form.id ? updatePositionAction({ id: form.id, ...payload }) : createPositionAction({ code: form.code, ...payload })),
@@ -215,7 +218,7 @@ export function JabatanClient({ positions, permissions, holderCounts }: Props) {
             <DropdownMenuLabel>Aksi Jabatan</DropdownMenuLabel>
             <DropdownMenuItem className="cursor-pointer" onClick={() => openEdit(item)}>
               <Pencil className="size-3.5 mr-2" />
-              Edit & Hak Akses
+              {canManagePermissions ? 'Edit & Hak Akses' : 'Edit Jabatan'}
             </DropdownMenuItem>
             <DropdownMenuItem
               className="cursor-pointer"
@@ -267,7 +270,9 @@ export function JabatanClient({ positions, permissions, holderCounts }: Props) {
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">{form?.id ? 'Edit Jabatan' : 'Buat Jabatan Baru'}</DialogTitle>
             <DialogDescription className="text-xs">
-              Hak akses menentukan menu dan data yang bisa dibuka guru pemegang jabatan ini.
+              {canManagePermissions
+                ? 'Hak akses menentukan menu dan data yang bisa dibuka guru pemegang jabatan ini.'
+                : 'Hak akses jabatan diatur oleh super admin.'}
             </DialogDescription>
           </DialogHeader>
           {form && (
@@ -327,6 +332,7 @@ export function JabatanClient({ positions, permissions, holderCounts }: Props) {
                 />
               </div>
 
+              {canManagePermissions && (
               <fieldset className="space-y-2">
                 <legend className="text-xs font-medium mb-1">Hak Akses</legend>
                 {permissions.filter((p) => isPermission(p.code)).map((permission) => {
@@ -351,6 +357,7 @@ export function JabatanClient({ positions, permissions, holderCounts }: Props) {
                   );
                 })}
               </fieldset>
+              )}
 
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked === true })} />

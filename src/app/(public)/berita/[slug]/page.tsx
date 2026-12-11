@@ -42,16 +42,6 @@ function summarize(text: string, max = 158): string {
   return text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, "")}…`;
 }
 
-function initials(name: string): string {
-  return name
-    .replace(/\(.*?\)/g, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join("");
-}
-
 export default async function DetailBeritaPage({ params }: DetailBeritaPageProps) {
   const { slug } = await params;
   const [article, allNews] = await Promise.all([getPublicNewsBySlug(slug), getPublicNewsList()]);
@@ -113,12 +103,9 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
               {article.title}
             </h1>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted-foreground">
-              <div className="flex items-center gap-2.5">
-                <span className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {initials(article.author) || "SF"}
-                </span>
-                <span className="font-medium text-foreground">{article.author}</span>
-              </div>
+              <span>
+                Penulis: <span className="font-medium text-foreground">{article.author}</span>
+              </span>
               <span className="flex items-center gap-1.5">
                 <Calendar className="h-4 w-4" />
                 {article.date}

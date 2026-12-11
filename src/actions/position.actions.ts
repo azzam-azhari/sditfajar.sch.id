@@ -18,13 +18,21 @@ import {
 
 /**
  * CRUD jabatan guru, hak akses jabatan, dan penugasan jabatan ke guru.
- * Boleh: super admin, admin, dan guru yang jabatannya punya permission jabatan.kelola.
- * RLS (has_permission('jabatan.kelola')) menegakkan aturan yang sama di database.
+ * Jabatan & penugasan: super admin, admin, dan guru yang jabatannya punya permission jabatan.kelola
+ * (RLS has_permission('jabatan.kelola')).
+ * Hak akses jabatan (position_permissions): hanya super admin (RLS is_super_admin()), agar
+ * pemegang jabatan.kelola tidak bisa menambah hak akses jabatannya sendiri.
  */
 
 const PAGE_PATHS = ['/dashboard/admin/guru', '/dashboard/admin/jabatan', '/dashboard/admin/rombel'];
 
-type PositionManager = { ok: true; isAdmin: boolean; ownTeacherId: string | null };
+type PositionManager = { ok: true; isAdmin: boolean; isSuperAdmin: boolean; ownTeacherId: string | null };
+
+const PERMISSIONS_FORBIDDEN: ActionError = {
+  success: false,
+  error: 'Hanya super admin yang dapat mengatur hak akses jabatan.',
+  code: 'FORBIDDEN',
+};
 
 async function requirePositionManager(): Promise<PositionManager | ActionError> {
   const { profile } = await requireUser();
@@ -32,14 +40,15 @@ async function requirePositionManager(): Promise<PositionManager | ActionError> 
   if (!permissions.includes('jabatan.kelola')) {
     return { success: false, error: 'Anda tidak memiliki hak akses Kelola Jabatan.', code: 'FORBIDDEN' };
   }
-  const isAdmin = profile.role === 'admin' || profile.role === 'super_admin';
-  if (isAdmin) return { ok: true, isAdmin, ownTeacherId: null };
+  const isSuperAdmin = profile.role === 'super_admin';
+  const isAdmin = profile.role === 'admin' || isSuperAdmin;
+  if (isAdmin) return { ok: true, isAdmin, isSuperAdmin, ownTeacherId: null };
   const { data: teacher } = await (await createClient())
     .from('teachers')
     .select('id')
     .eq('profile_id', profile.id)
     .maybeSingle();
-  return { ok: true, isAdmin, ownTeacherId: teacher?.id ?? null };
+  return { ok: true, isAdmin, isSuperAdmin, ownTeacherId: teacher?.id ?? null };
 }
 
 /*
@@ -103,6 +112,7 @@ export async function createPositionAction(input: CreatePositionInput): Promise<
   const parsed = createPositionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const { permissions, ...values } = parsed.data;
+  if (permissions && !guard.isSuperAdmin) return PERMISSIONS_FORBIDDEN;
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -117,13 +127,15 @@ export async function createPositionAction(input: CreatePositionInput): Promise<
     return dbError(error, 'Gagal membuat jabatan.');
   }
 
-  const syncError = await syncPositionPermissions(data.id, permissions);
-  if (syncError) return syncError;
+  if (permissions) {
+    const syncError = await syncPositionPermissions(data.id, permissions);
+    if (syncError) return syncError;
+  }
 
   await writeAudit('create_position', 'positions', data.id, {
     code: values.code,
     name: values.name,
-    permissions: permissions.join(','),
+    ...(permissions ? { permissions: permissions.join(',') } : {}),
   });
   revalidatePositions();
   return { success: true, data: { id: data.id }, message: `Jabatan ${values.name} berhasil dibuat.` };
@@ -135,6 +147,7 @@ export async function updatePositionAction(input: UpdatePositionInput): Promise<
   const parsed = updatePositionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const { id, permissions, ...values } = parsed.data;
+  if (permissions && !guard.isSuperAdmin) return PERMISSIONS_FORBIDDEN;
   if (await holdsPosition(guard, id)) return SELF_ESCALATION_ERROR;
 
   const supabase = await createClient();
@@ -146,13 +159,15 @@ export async function updatePositionAction(input: UpdatePositionInput): Promise<
   if (error) return dbError(error, 'Gagal memperbarui jabatan.');
   if (!data?.length) return { success: false, error: 'Jabatan tidak ditemukan.', code: 'NOT_FOUND' };
 
-  const syncError = await syncPositionPermissions(id, permissions);
-  if (syncError) return syncError;
+  if (permissions) {
+    const syncError = await syncPositionPermissions(id, permissions);
+    if (syncError) return syncError;
+  }
 
   await writeAudit('update_position', 'positions', id, {
     name: values.name,
     is_active: values.is_active,
-    permissions: permissions.join(','),
+    ...(permissions ? { permissions: permissions.join(',') } : {}),
   });
   revalidatePositions();
   return { success: true, data: undefined, message: `Jabatan ${values.name} berhasil diperbarui.` };

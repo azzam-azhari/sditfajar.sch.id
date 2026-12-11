@@ -250,6 +250,14 @@ describe('position schemas', () => {
     expect(createPositionSchema.safeParse({ code, ...base }).success).toBe(false);
   });
 
+  it('menerima jabatan tanpa permissions (hak akses tidak diubah, untuk selain super admin)', () => {
+    const withoutPermissions = { name: base.name, category: base.category, description: base.description, is_active: base.is_active };
+    const created = createPositionSchema.safeParse({ code: 'operator_sekolah', ...withoutPermissions });
+    const updated = updatePositionSchema.safeParse({ id: ID, ...withoutPermissions });
+    expect(created.success && created.data.permissions).toBe(undefined);
+    expect(updated.success && updated.data.permissions).toBe(undefined);
+  });
+
   it('menolak permission yang tidak ada di katalog', () => {
     expect(createPositionSchema.safeParse({ code: 'operator_sekolah', ...base, permissions: ['hapus.semua'] }).success).toBe(false);
   });

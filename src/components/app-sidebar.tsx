@@ -146,16 +146,6 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
       icon: <CalendarDays className="size-4" />,
     },
     {
-      title: "Rombel & Kelas",
-      url: "/dashboard/admin/rombel",
-      icon: <School className="size-4" />,
-    },
-    {
-      title: "Mata Pelajaran",
-      url: "/dashboard/admin/mapel",
-      icon: <BookOpen className="size-4" />,
-    },
-    {
       title: "Penugasan Mengajar",
       url: "/dashboard/admin/penugasan",
       icon: <ShieldCheck className="size-4" />,
@@ -188,6 +178,16 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
   ]
 
   const adminNavDocs = [
+    {
+      name: "Rombel & Kelas",
+      url: "/dashboard/admin/rombel",
+      icon: <School className="size-4" />,
+    },
+    {
+      name: "Mata Pelajaran",
+      url: "/dashboard/admin/mapel",
+      icon: <BookOpen className="size-4" />,
+    },
     {
       name: "Data Pokok Murid",
       url: "/dashboard/admin/siswa",

@@ -56,3 +56,9 @@ graphify-out/
 /supabase/migration-final/seed/
 /supabase/migration/seed/
 
+
+# Playwright E2E
+/test-results/
+/playwright-report/
+/tests/e2e/.auth/
+/.playwright-mcp/

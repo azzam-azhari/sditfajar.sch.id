@@ -1,0 +1,226 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { createNewsAction, updateNewsAction } from '@/actions/news.actions';
+import { NewsPreview } from './news-preview';
+import type { NewsItem } from './berita-client';
+
+// Server action menerima body via proxy (batas ~10MB); cover dibatasi 5 MB di client
+// agar request tidak terpotong ("Unexpected end of form").
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
+const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function coverError(file: File | null): string | null {
+  if (!file) return null;
+  if (!COVER_TYPES.includes(file.type)) return 'Format cover harus JPG, PNG, atau WebP.';
+  if (file.size > MAX_COVER_BYTES) return `Ukuran cover ${(file.size / 1024 / 1024).toFixed(1)} MB melebihi batas 5 MB.`;
+  return null;
+}
+
+const LIST_PATH = '/dashboard/admin/berita';
+
+export function NewsEditor({
+  post,
+  authorName,
+  previewDate,
+}: {
+  post?: NewsItem;
+  authorName: string;
+  /** Tanggal yang ditampilkan di pratinjau (tanggal terbit, atau hari ini untuk draf). */
+  previewDate: string;
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = React.useTransition();
+
+  const [title, setTitle] = React.useState(post?.title ?? '');
+  const [slug, setSlug] = React.useState(post?.slug ?? '');
+  const [excerpt, setExcerpt] = React.useState(post?.excerpt ?? '');
+  const [content, setContent] = React.useState(post?.content ?? '');
+  const [coverFile, setCoverFile] = React.useState<File | null>(null);
+  const [removeCover, setRemoveCover] = React.useState(false);
+  const [status, setStatus] = React.useState<'draft' | 'published'>(post?.status === 'published' ? 'published' : 'draft');
+
+  // URL sementara untuk pratinjau file cover yang baru dipilih; dilepas saat diganti atau keluar halaman.
+  const [coverObjectUrl, setCoverObjectUrl] = React.useState<string | null>(null);
+  const coverUrlRef = React.useRef<string | null>(null);
+  const selectCover = (file: File | null) => {
+    if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current);
+    coverUrlRef.current = file ? URL.createObjectURL(file) : null;
+    setCoverObjectUrl(coverUrlRef.current);
+    setCoverFile(file);
+  };
+  React.useEffect(
+    () => () => {
+      if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current);
+    },
+    []
+  );
+  const coverSrc = coverObjectUrl ?? (removeCover ? null : post?.cover_url ?? null);
+
+  // Slug otomatis dari judul hanya saat menulis berita baru.
+  const handleTitleChange = (val: string) => {
+    setTitle(val);
+    if (!post) {
+      setSlug(
+        val
+          .toLowerCase()
+          .replace(/[^a-z0-9\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .slice(0, 60)
+      );
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const invalidCover = coverError(coverFile);
+    if (invalidCover) {
+      toast.error(invalidCover);
+      return;
+    }
+    startTransition(async () => {
+      const values = { title, slug, excerpt, content, status };
+      const res = post
+        ? await updateNewsAction(post.id, values, { file: coverFile, remove: removeCover })
+        : await createNewsAction(values, coverFile);
+
+      if (res.success) {
+        toast.success(res.message);
+        router.push(LIST_PATH);
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    });
+  };
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs">
+        <div className="space-y-1.5">
+          <Label htmlFor="news-title" className="text-xs font-medium">Judul Artikel Berita</Label>
+          <Input
+            id="news-title"
+            required
+            placeholder="Contoh: Murid SDIT Fajar Raih Juara 1 MHQ Tingkat Kota Depok"
+            value={title}
+            onChange={(e) => handleTitleChange(e.target.value)}
+            className="h-9 w-full text-sm"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="news-slug" className="text-xs font-medium">Slug URL</Label>
+            <Input
+              id="news-slug"
+              required
+              placeholder="murid-raih-juara-1-mhq"
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+              className="h-9 w-full font-mono text-sm"
+            />
+            <p className="truncate text-[11px] text-muted-foreground">Alamat: /berita/{slug || 'slug-artikel'}</p>
+          </div>
+
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="news-status" className="text-xs font-medium">Status Publikasi</Label>
+            <Select value={status} onValueChange={(v: 'draft' | 'published') => setStatus(v)}>
+              <SelectTrigger id="news-status" className="h-9 w-full text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft">Konsep (Draft - Belum Tayang)</SelectItem>
+                <SelectItem value="published">Terbit (Published - Tayang di Web)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground">Hanya artikel berstatus Terbit yang tampil di website.</p>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="news-excerpt" className="text-xs font-medium">Cuplikan Ringkas (Excerpt)</Label>
+          <Input
+            id="news-excerpt"
+            placeholder="Ringkasan 1–2 kalimat untuk kartu cuplikan..."
+            value={excerpt}
+            onChange={(e) => setExcerpt(e.target.value)}
+            className="h-9 w-full text-sm"
+          />
+          <p className="text-[11px] text-muted-foreground">Tampil di kartu berita & hasil pencarian Google.</p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="news-cover" className="text-xs font-medium">
+            Foto Cover <span className="font-normal text-muted-foreground">(Opsional · JPG/PNG/WebP, maks. 5 MB)</span>
+          </Label>
+          <Input
+            id="news-cover"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              const invalid = coverError(file);
+              if (invalid) {
+                toast.error(invalid);
+                e.target.value = '';
+                selectCover(null);
+                return;
+              }
+              selectCover(file);
+              setRemoveCover(false);
+            }}
+            className="h-9 w-full cursor-pointer py-1 text-sm text-muted-foreground file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-xs file:font-medium file:text-foreground"
+          />
+          {post?.cover_url && !coverFile && (
+            <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <input type="checkbox" checked={removeCover} onChange={(e) => setRemoveCover(e.target.checked)} />
+              Hapus cover saat ini
+            </label>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="news-content" className="text-xs font-medium">Isi Lengkap Berita</Label>
+          <Textarea
+            id="news-content"
+            required
+            rows={16}
+            placeholder="Tuliskan isi berita selengkapnya di sini... (pisahkan paragraf dengan baris kosong)"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            className="min-h-80 w-full resize-y text-sm"
+          />
+        </div>
+
+        <div className="flex justify-end gap-2 border-t pt-4">
+          <Button asChild type="button" variant="outline" className="h-9">
+            <Link href={LIST_PATH}>Batal</Link>
+          </Button>
+          <Button type="submit" className="h-9" disabled={isPending}>
+            {isPending ? 'Menyimpan...' : 'Simpan Artikel'}
+          </Button>
+        </div>
+      </form>
+
+      <div className="lg:sticky lg:top-20">
+        <NewsPreview
+          title={title}
+          excerpt={excerpt}
+          content={content}
+          coverSrc={coverSrc}
+          authorName={authorName}
+          publishedAt={previewDate}
+        />
+      </div>
+    </div>
+  );
+}
