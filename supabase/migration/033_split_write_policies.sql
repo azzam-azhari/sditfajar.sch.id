@@ -13,8 +13,11 @@
 --   admin (has_permission → can_manage_announcements / is_finance_staff /
 --   can_record_tahfidz), dan cakupan guru sendiri / wali kelas
 --   (current_teacher_id) sudah termasuk klausa baca "teacher.profile_id = auth.uid()".
--- * Dua policy SELECT dalam satu tabel digabung dengan OR (ekuivalen untuk
---   policy permissive), begitu pula dua policy UPDATE pada tahsin_students.
+-- * Dua policy SELECT pada students digabung dengan OR (ekuivalen untuk policy
+--   permissive), begitu pula dua policy UPDATE pada tahsin_students.
+-- * admission_waves SENGAJA tidak digabung: policy baca publik berlaku untuk
+--   anon, sedangkan anon tidak boleh mengeksekusi has_permission() sehingga
+--   query anon akan gagal "permission denied" (lihat 034).
 -- Aman diulang: policy lama di-drop dengan IF EXISTS, yang baru dibuat ulang.
 -- ==============================================================================
 
@@ -90,14 +93,6 @@ do $$
 declare
   q text;
 begin
-  select qual into q from pg_policies
-   where schemaname = 'public' and tablename = 'admission_waves' and policyname = 'Admission waves spmb read';
-  if q is not null then
-    execute format('alter policy %I on public.admission_waves using ((%s) or (%s))', 'Admission waves public read',
-      (select qual from pg_policies where schemaname = 'public' and tablename = 'admission_waves' and policyname = 'Admission waves public read'), q);
-    drop policy "Admission waves spmb read" on public.admission_waves;
-  end if;
-
   select qual into q from pg_policies
    where schemaname = 'public' and tablename = 'students' and policyname = 'Students read pengajar tahsin';
   if q is not null then

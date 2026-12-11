@@ -49,6 +49,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 30 | `030_position_no_self_escalation.sql` | Keamanan: guru ber-`jabatan.kelola` tidak bisa mengubah jabatan yang ia pegang atau penugasan jabatannya sendiri (mencegah menaikkan hak akses sendiri). Admin/super admin tidak berubah. Aman diulang |
 | 32 | `032_recap_functions.sql` | Performa: fungsi `tahfidz_recap`, `quran_latest_records`, dan `principal_class_recap` (SECURITY INVOKER, RLS tetap berlaku) agar halaman Tahfidz guru dan panel kepala sekolah tidak memuat seluruh riwayat untuk dihitung di aplikasi. Wajib dijalankan sebelum deploy kode yang memanggilnya. Aman diulang |
 | 33 | `033_split_write_policies.sql` | Performa: policy tulis `FOR ALL` di 32 tabel dipecah menjadi INSERT/UPDATE/DELETE dan policy SELECT ganda digabung, sehingga tiap baca hanya dicek satu policy. Hak akses tidak berubah (lihat komentar di file). Aman diulang |
+| 34 | `034_restore_admission_waves_spmb_read.sql` | Perbaikan: memulihkan dua policy baca `admission_waves` (publik + panitia SPMB) yang sempat digabung oleh versi awal 033 sehingga query anon gagal. Aman diulang |
 
 ### Seed demo (opsional — jangan di produksi)
 
