@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
+import type { Database } from '@/types/database.types';
 import { formatTime, jakartaIsoDow, jakartaMonth, jakartaToday, monthRange } from '@/lib/date';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
@@ -7,7 +8,6 @@ import { SectionCard } from '@/components/lms/section-card';
 
 type TeacherRow = { id: string; profiles: { name: string } | null };
 type TeacherAttendanceRow = { teacher_id: string; session: string; status: string; recorded_at: string };
-type ClassroomRow = { id: string; name: string };
 
 interface TeacherRecap {
   id: string;
@@ -49,34 +49,18 @@ export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: s
   const month = jakartaMonth();
   const { start, end } = monthRange(month);
 
-  const [
-    { data: teachers },
-    { data: teacherAttendance },
-    { data: classrooms },
-    { data: members },
-    { data: studentAttendance },
-    { data: assignments },
-    { data: submissions },
-  ] = await Promise.all([
+  const [{ data: teachers }, { data: teacherAttendance }, { data: classRows, error: recapError }] = await Promise.all([
     supabase.from('teachers').select('id, profiles(name)').eq('is_active', true),
     supabase.from('teacher_attendances').select('teacher_id, session, status, recorded_at').eq('attendance_date', today),
-    supabase
-      .from('classrooms')
-      .select('id, name, academic_years!inner(is_active)')
-      .eq('academic_years.is_active', true)
-      .order('name'),
-    supabase.from('class_students').select('classroom_id').eq('status', 'active').is('left_at', null),
-    supabase.from('student_attendances').select('classroom_id, status').gte('attendance_date', start).lte('attendance_date', end),
-    activeSemesterId
-      ? supabase.from('assignments').select('id, classroom_id').eq('semester_id', activeSemesterId).in('status', ['published', 'closed'])
-      : Promise.resolve({ data: [] as { id: string; classroom_id: string }[] }),
-    activeSemesterId
-      ? supabase
-          .from('assignment_submissions')
-          .select('status, score, assignments!inner(classroom_id, semester_id)')
-          .eq('assignments.semester_id', activeSemesterId)
-      : Promise.resolve({ data: [] as { status: string; score: number | null; assignments: { classroom_id: string } }[] }),
+    // Hitungan per rombel dilakukan di database (RPC principal_class_recap, RLS pemanggil berlaku);
+    // tanpa semester aktif jumlah tugas & pengumpulan bernilai 0.
+    supabase.rpc('principal_class_recap', {
+      p_semester_id: activeSemesterId,
+      p_start: start,
+      p_end: end,
+    } as Database['public']['Functions']['principal_class_recap']['Args']),
   ]);
+  if (recapError) throw new Error(`Gagal memuat rekap kelas: ${recapError.message}`);
 
   const attendanceRows = (teacherAttendance ?? []) as TeacherAttendanceRow[];
   const teacherRecap: TeacherRecap[] = ((teachers ?? []) as unknown as TeacherRow[])
@@ -92,35 +76,19 @@ export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: s
   const late = teacherRecap.filter((t) => t.checkIn?.status === 'late').length;
   const notYet = teacherRecap.length - onTime - late;
 
-  const submissionRows = (submissions ?? []) as unknown as {
-    status: string;
-    score: number | null;
-    assignments: { classroom_id: string } | null;
-  }[];
-
-  const classRecap: ClassRecap[] = ((classrooms ?? []) as unknown as ClassroomRow[]).map((c) => {
-    const students = (members ?? []).filter((m) => m.classroom_id === c.id).length;
-    const classAssignments = (assignments ?? []).filter((a) => a.classroom_id === c.id).length;
-    const classSubs = submissionRows.filter((s) => s.assignments?.classroom_id === c.id);
-    const submitted = classSubs.filter((s) => s.status !== 'not_submitted').length;
-    const scores = classSubs.map((s) => s.score).filter((s): s is number => s !== null).map(Number);
-    const att = (studentAttendance ?? []).filter((a) => a.classroom_id === c.id);
-    const count = (status: string) => att.filter((a) => a.status === status).length;
-    const presentLike = count('present') + count('late');
-    return {
-      id: c.id,
-      name: c.name,
-      students,
-      assignments: classAssignments,
-      completion: percent(submitted, students * classAssignments),
-      averageScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
-      present: presentLike,
-      excused: count('excused'),
-      sick: count('sick'),
-      absent: count('absent'),
-      attendanceRate: percent(presentLike, att.length),
-    };
-  });
+  const classRecap: ClassRecap[] = (classRows ?? []).map((c) => ({
+    id: c.classroom_id,
+    name: c.name,
+    students: c.students,
+    assignments: c.assignments,
+    completion: percent(c.submitted, c.students * c.assignments),
+    averageScore: c.average_score === null ? null : Math.round(Number(c.average_score)),
+    present: c.present,
+    excused: c.excused,
+    sick: c.sick,
+    absent: c.absent,
+    attendanceRate: percent(c.present, c.attendance_total),
+  }));
 
   return (
     <div className="space-y-6">

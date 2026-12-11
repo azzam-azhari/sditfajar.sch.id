@@ -2842,6 +2842,22 @@ export type Database = {
         Returns: string
       }
       normalize_phone: { Args: { p: string }; Returns: string }
+      principal_class_recap: {
+        Args: { p_end: string; p_semester_id: string; p_start: string }
+        Returns: {
+          absent: number
+          assignments: number
+          attendance_total: number
+          average_score: number
+          classroom_id: string
+          excused: number
+          name: string
+          present: number
+          sick: number
+          students: number
+          submitted: number
+        }[]
+      }
       quran_latest_records: {
         Args: { p_student_ids: string[] }
         Returns: {
