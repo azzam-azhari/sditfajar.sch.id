@@ -39,6 +39,7 @@ export function NewsEditor({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const formRef = React.useRef<HTMLFormElement>(null);
 
   const [title, setTitle] = React.useState(post?.title ?? '');
   const [slug, setSlug] = React.useState(post?.slug ?? '');
@@ -94,6 +95,17 @@ export function NewsEditor({
 
       if (res.success) {
         toast.success(res.message);
+        // Halaman /baru tetap tersimpan beserta state-nya (cacheComponents); kosongkan agar siap untuk artikel berikutnya.
+        if (!post) {
+          setTitle('');
+          setSlug('');
+          setExcerpt('');
+          setContent('');
+          setStatus('draft');
+          setRemoveCover(false);
+          selectCover(null);
+          formRef.current?.reset(); // input file cover tidak terkontrol
+        }
         router.push(LIST_PATH);
         router.refresh();
       } else {
@@ -104,7 +116,7 @@ export function NewsEditor({
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-      <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs">
+      <form ref={formRef} onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs">
         <div className="space-y-1.5">
           <Label htmlFor="news-title" className="text-xs font-medium">Judul Artikel Berita</Label>
           <Input

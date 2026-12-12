@@ -32,7 +32,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Menubar } from '@/components/ui/menubar';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import {
@@ -43,7 +42,7 @@ import {
 import { Search, UserPlus, KeyRound, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
 
 const ROLE_FILTER_OPTIONS = [
-  { value: 'all', label: 'Semua' },
+  { value: 'all', label: 'Semua Role' },
   { value: 'super_admin', label: 'Super Admin' },
   { value: 'admin', label: 'Admin' },
   { value: 'guru', label: 'Guru' },
@@ -162,10 +161,11 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
   const columns: ZebraColumn<UserProfileItem>[] = [
     {
       header: 'Nama Pengguna',
+      cardSlot: 'title',
       cell: (item) => (
-        <div>
+        <div className="min-w-0">
           <span className="font-medium text-foreground block">{item.name}</span>
-          <span className="text-[11px] text-muted-foreground font-mono">
+          <span className="text-[11px] text-muted-foreground font-mono break-all">
             {item.email || item.login_identifier}
           </span>
         </div>
@@ -199,6 +199,7 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
     },
     {
       header: 'Status Akun',
+      cardSlot: 'title',
       cell: (item) => (
         <div className="flex items-center gap-1.5">
           {item.is_active ? (
@@ -218,6 +219,7 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
     {
       header: 'Aksi Super Admin',
       align: 'right',
+      cardSlot: 'footer',
       cell: (item) => {
         const isSuperAdmin = item.role === 'super_admin';
 
@@ -229,7 +231,7 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
                 size="icon"
                 className="size-7 p-0 text-muted-foreground hover:text-foreground"
                 disabled={isPending || isSuperAdmin}
-                aria-label="Buka menu aksi akun"
+                aria-label={`Aksi akun ${item.name}`}
               >
                 <MoreHorizontal className="size-4" />
               </Button>
@@ -273,8 +275,8 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
     <div className="space-y-4">
       {/* Bar Pencarian & Filter */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col lg:flex-row lg:items-center gap-2 min-w-0">
-          <div className="relative w-full lg:max-w-xs">
+        <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+          <div className="relative w-full sm:max-w-xs">
             <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
             <Input
               placeholder="Cari nama, login ID, atau email..."
@@ -286,29 +288,21 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
               className="pl-8 text-xs h-9"
             />
           </div>
-          <Menubar
-            aria-label="Filter role pengguna"
-            className="h-9 w-fit max-w-full shrink-0 overflow-x-auto"
+          <Select
+            value={selectedRole}
+            onValueChange={(v) => setQuery({ role: v === 'all' ? null : v, page: null })}
           >
-            {ROLE_FILTER_OPTIONS.map((option) => {
-              const active = selectedRole === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setQuery({ role: option.value === 'all' ? null : option.value, page: null })}
-                  className={cn(
-                    'flex h-full shrink-0 items-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
-                    'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
-                    active && 'bg-muted text-foreground'
-                  )}
-                >
+            <SelectTrigger aria-label="Filter role pengguna" className="h-9 w-full sm:w-44 shrink-0 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ROLE_FILTER_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
                   {option.label}
-                </button>
-              );
-            })}
-          </Menubar>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <Button
@@ -325,6 +319,8 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
       <div className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')} aria-busy={isLoading}>
         <ZebraDataTable
           data={users}
+          keyExtractor={(u) => u.id}
+          mobileCards
           columns={columns}
           emptyText="Tidak ada data pengguna yang sesuai dengan filter pencarian."
         />

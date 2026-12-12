@@ -79,16 +79,24 @@ export function PenugasanClient({
   const [isPending, startTransition] = React.useTransition();
   const [isAddOpen, setIsAddOpen] = React.useState(false);
 
-  // Form State
-  const [teacherId, setTeacherId] = React.useState(teachers[0]?.id || '');
-  const [subjectId, setSubjectId] = React.useState(subjects[0]?.id || '');
-  const [classroomId, setClassroomId] = React.useState(classrooms[0]?.id || '');
-  const [semesterId, setSemesterId] = React.useState(semesters[0]?.id || '');
+  // Form State: sengaja kosong agar admin memilih sendiri, bukan menyimpan pilihan pertama tanpa sadar.
+  const [teacherId, setTeacherId] = React.useState('');
+  const [subjectId, setSubjectId] = React.useState('');
+  const [classroomId, setClassroomId] = React.useState('');
+  const [semesterId, setSemesterId] = React.useState('');
+
+  const openAdd = () => {
+    setTeacherId('');
+    setSubjectId('');
+    setClassroomId('');
+    setSemesterId('');
+    setIsAddOpen(true);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!teacherId || !subjectId || !classroomId || !semesterId) {
-      toast.error('Seluruh kolom wajib dipilih.');
+      toast.error('Pilih guru, mata pelajaran, rombel, dan semester terlebih dahulu.');
       return;
     }
 
@@ -136,6 +144,7 @@ export function PenugasanClient({
   const columns: ZebraColumn<AssignmentItem>[] = [
     {
       header: 'Guru Pengampu',
+      cardSlot: 'title',
       cell: (item) => (
         <div>
           <span className="font-semibold text-xs text-foreground block">
@@ -149,6 +158,7 @@ export function PenugasanClient({
     },
     {
       header: 'Mata Pelajaran',
+      cardSlot: 'full',
       cell: (item) => (
         <span className="font-medium text-xs text-primary">
           {item.subjects?.name} {item.subjects?.code ? `(${item.subjects.code})` : ''}
@@ -174,6 +184,7 @@ export function PenugasanClient({
     {
       header: 'Aksi',
       align: 'right',
+      cardSlot: 'footer',
       cell: (item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -181,7 +192,7 @@ export function PenugasanClient({
               variant="ghost"
               size="icon"
               className="size-7 p-0 text-muted-foreground hover:text-foreground"
-              aria-label="Buka menu aksi"
+              aria-label={`Aksi penugasan ${item.teachers?.profiles?.name ?? ''} ${item.subjects?.name ?? ''}`.trim()}
             >
               <MoreHorizontal className="size-4" />
             </Button>
@@ -209,13 +220,19 @@ export function PenugasanClient({
         <p className="text-xs text-muted-foreground">
           Total penugasan aktif: <span className="font-semibold text-foreground">{assignments.length}</span> penugasan.
         </p>
-        <Button size="sm" className="text-xs h-9" onClick={() => setIsAddOpen(true)}>
+        <Button size="sm" className="text-xs h-9" onClick={openAdd}>
           <Plus className="size-3.5 mr-1.5" />
           Tambah Penugasan Mengajar
         </Button>
       </div>
 
-      <ZebraDataTable data={assignments} columns={columns} emptyText="Belum ada penugasan mengajar." />
+      <ZebraDataTable
+        data={assignments}
+        columns={columns}
+        keyExtractor={(a) => a.id}
+        emptyText="Belum ada penugasan mengajar."
+        mobileCards
+      />
 
       {/* Modal Tambah Penugasan */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
@@ -230,12 +247,12 @@ export function PenugasanClient({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreate} className="space-y-3.5 py-2">
-            <div className="space-y-1">
-              <Label className="text-xs">Pilih Guru</Label>
+          <form onSubmit={handleCreate} className="space-y-4 py-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="assign-teacher" className="text-xs">Guru Pengampu</Label>
               <Select value={teacherId} onValueChange={setTeacherId}>
-                <SelectTrigger className="text-xs h-8">
-                  <SelectValue />
+                <SelectTrigger id="assign-teacher" className="h-9 w-full text-xs">
+                  <SelectValue placeholder="Pilih guru" />
                 </SelectTrigger>
                 <SelectContent>
                   {teachers.map((t) => (
@@ -247,28 +264,29 @@ export function PenugasanClient({
               </Select>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs">Pilih Mata Pelajaran</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="assign-subject" className="text-xs">Mata Pelajaran</Label>
               <Select value={subjectId} onValueChange={setSubjectId}>
-                <SelectTrigger className="text-xs h-8">
-                  <SelectValue />
+                <SelectTrigger id="assign-subject" className="h-9 w-full text-xs">
+                  <SelectValue placeholder="Pilih mata pelajaran" />
                 </SelectTrigger>
                 <SelectContent>
                   {subjects.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
-                      {s.name} ({s.code || '-'})
+                      {s.name}
+                      {s.code ? ` (${s.code})` : ''}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">Rombel Kelas</Label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="assign-classroom" className="text-xs">Rombel Kelas</Label>
                 <Select value={classroomId} onValueChange={setClassroomId}>
-                  <SelectTrigger className="text-xs h-8">
-                    <SelectValue />
+                  <SelectTrigger id="assign-classroom" className="h-9 w-full text-xs">
+                    <SelectValue placeholder="Pilih rombel" />
                   </SelectTrigger>
                   <SelectContent>
                     {classrooms.map((c) => (
@@ -280,16 +298,17 @@ export function PenugasanClient({
                 </Select>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs">Semester</Label>
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="assign-semester" className="text-xs">Semester</Label>
                 <Select value={semesterId} onValueChange={setSemesterId}>
-                  <SelectTrigger className="text-xs h-8">
-                    <SelectValue />
+                  <SelectTrigger id="assign-semester" className="h-9 w-full text-xs">
+                    <SelectValue placeholder="Pilih semester" />
                   </SelectTrigger>
                   <SelectContent>
                     {semesters.map((sem) => (
                       <SelectItem key={sem.id} value={sem.id}>
                         {sem.name}
+                        {sem.academic_years?.name ? ` · ${sem.academic_years.name}` : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -297,11 +316,11 @@ export function PenugasanClient({
               </div>
             </div>
 
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsAddOpen(false)}>
+            <DialogFooter className="gap-2 border-t pt-4">
+              <Button type="button" variant="outline" className="h-9 text-xs" onClick={() => setIsAddOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" size="sm" className="text-xs" disabled={isPending}>
+              <Button type="submit" className="h-9 text-xs" disabled={isPending}>
                 {isPending ? 'Menyimpan...' : 'Simpan Penugasan'}
               </Button>
             </DialogFooter>
