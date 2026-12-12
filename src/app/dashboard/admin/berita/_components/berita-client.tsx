@@ -34,8 +34,11 @@ export interface NewsItem {
   };
 }
 
-export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
-  const [posts, setPosts] = React.useState<NewsItem[]>(initialPosts);
+/**
+ * Daftar dibaca langsung dari prop (tanpa salinan state): dengan cacheComponents, state halaman yang pernah
+ * dibuka bertahan, sehingga salinan state akan menampilkan data lama setelah tambah/edit/hapus.
+ */
+export function BeritaClient({ posts }: { posts: NewsItem[] }) {
   const [isPending, startTransition] = React.useTransition();
 
   const [toDelete, setToDelete] = React.useState<NewsItem | null>(null);
@@ -45,9 +48,9 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
     const id = toDelete.id;
     startTransition(async () => {
       const res = await deleteNewsAction(id);
+      // deleteNewsAction me-revalidate halaman ini, jadi prop `posts` ikut terbarui.
       if (res.success) {
         toast.success(res.message);
-        setPosts((prev) => prev.filter((p) => p.id !== id));
       } else {
         toast.error(res.error);
       }
@@ -58,8 +61,9 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
   const columns: ZebraColumn<NewsItem>[] = [
     {
       header: 'Judul Warta Berita',
+      cardSlot: 'title',
       cell: (item) => (
-        <div>
+        <div className="min-w-0 break-words">
           <span className="font-semibold text-xs text-foreground block">
             {item.title}
           </span>
@@ -71,6 +75,7 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
     },
     {
       header: 'Status Tayang',
+      cardSlot: 'title',
       cell: (item) => (
         item.status === 'published' ? (
           <Badge variant="outline" className="text-emerald-600 border-emerald-400 font-mono text-[11px]">
@@ -104,6 +109,7 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
     {
       header: 'Aksi',
       align: 'right',
+      cardSlot: 'footer',
       cell: (item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -111,7 +117,7 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
               variant="ghost"
               size="icon"
               className="size-7 p-0 text-muted-foreground hover:text-foreground"
-              aria-label="Buka menu aksi"
+              aria-label={`Aksi berita ${item.title}`}
             >
               <MoreHorizontal className="size-4" />
             </Button>
@@ -162,7 +168,7 @@ export function BeritaClient({ initialPosts }: { initialPosts: NewsItem[] }) {
         </Button>
       </div>
 
-      <ZebraDataTable data={posts} columns={columns} emptyText="Belum ada artikel berita yang dibuat." />
+      <ZebraDataTable data={posts} columns={columns} keyExtractor={(p) => p.id} mobileCards emptyText="Belum ada artikel berita yang dibuat." />
 
       <ConfirmDialog
         open={!!toDelete}
