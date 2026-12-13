@@ -1755,6 +1755,7 @@ export type Database = {
           id: string
           logo_url: string | null
           maps_url: string | null
+          npsn: string | null
           phone: string | null
           school_name: string
           social_links: Json | null
@@ -1769,6 +1770,7 @@ export type Database = {
           id?: string
           logo_url?: string | null
           maps_url?: string | null
+          npsn?: string | null
           phone?: string | null
           school_name?: string
           social_links?: Json | null
@@ -1782,6 +1784,7 @@ export type Database = {
           id?: string
           logo_url?: string | null
           maps_url?: string | null
+          npsn?: string | null
           phone?: string | null
           school_name?: string
           social_links?: Json | null
@@ -2103,6 +2106,68 @@ export type Database = {
             columns: ["application_id"]
             isOneToOne: false
             referencedRelation: "student_registration_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_savings: {
+        Row: {
+          amount: number
+          classroom_id: string
+          created_at: string
+          id: string
+          notes: string | null
+          recorded_by: string | null
+          saving_date: string
+          student_id: string
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          classroom_id: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recorded_by?: string | null
+          saving_date?: string
+          student_id: string
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          classroom_id?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recorded_by?: string | null
+          saving_date?: string
+          student_id?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_savings_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_savings_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_savings_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
             referencedColumns: ["id"]
           },
         ]
@@ -2885,6 +2950,16 @@ export type Database = {
           p_transfer_date: string
         }
         Returns: string
+      }
+      student_savings_recap: {
+        Args: { p_classroom_id: string }
+        Returns: {
+          deposit_days: number
+          deposit_total: number
+          last_date: string
+          student_id: string
+          withdrawal_total: number
+        }[]
       }
       tahfidz_recap: {
         Args: { p_student_ids: string[] }

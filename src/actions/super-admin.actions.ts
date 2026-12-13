@@ -8,7 +8,8 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
+import { SCHOOL_NPSN_TAG } from '@/lib/data/reference';
 import {
   schoolSettingsSchema,
   SchoolSettingsInput,
@@ -40,6 +41,7 @@ export async function updateSchoolSettingsAction(
       .from('school_settings')
       .update({
         school_name: parsed.data.school_name,
+        npsn: parsed.data.npsn,
         address: parsed.data.address,
         phone: parsed.data.phone,
         whatsapp: parsed.data.whatsapp,
@@ -54,6 +56,7 @@ export async function updateSchoolSettingsAction(
   } else {
     const { error } = await supabase.from('school_settings').insert({
       school_name: parsed.data.school_name,
+        npsn: parsed.data.npsn,
       address: parsed.data.address,
       phone: parsed.data.phone,
       whatsapp: parsed.data.whatsapp,
@@ -68,6 +71,7 @@ export async function updateSchoolSettingsAction(
 
   await writeAudit('update_school_settings', 'school_settings', null, parsed.data);
 
+  updateTag(SCHOOL_NPSN_TAG);
   revalidatePath('/dashboard/super-admin/settings');
   revalidatePath('/kontak');
   return { success: true, data: undefined, message: 'Identitas sekolah berhasil diperbarui.' };

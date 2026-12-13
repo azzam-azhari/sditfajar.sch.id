@@ -7,6 +7,8 @@ import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
 import { randomInt } from 'crypto';
 import { normalizePhone } from '@/lib/phone';
+import { parseCsv } from '@/lib/csv';
+import { parseExcelRows } from '@/lib/excel';
 import {
   studentCsvRowSchema,
   teacherCsvRowSchema,
@@ -29,37 +31,24 @@ export interface CsvValidationResult<T> {
   errors: CsvValidationError[];
 }
 
-function parseCsvString(csvText: string): { headers: string[]; rows: Record<string, string>[] } {
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-
-  if (lines.length < 2) {
-    return { headers: [], rows: [] };
-  }
-
-  const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
-  const rows: Record<string, string>[] = [];
-
-  for (let i = 1; i < lines.length; i++) {
-    const values = lines[i].split(',').map((v) => v.trim());
-    const rowObj: Record<string, string> = {};
-    headers.forEach((h, idx) => {
-      rowObj[h] = values[idx] || '';
-    });
-    rows.push(rowObj);
-  }
-
-  return { headers, rows };
-}
-
 export type ImportCsvRow = StudentCsvRow | TeacherCsvRow | ParentCsvRow;
 
 /** Batas satu kali import: cukup untuk satu angkatan/sekolah, mencegah payload raksasa. */
 const MAX_IMPORT_ROWS = 1000;
 const MAX_CSV_CHARS = 2 * 1024 * 1024; // ~2 MB teks
+const MAX_EXCEL_BYTES = 1024 * 1024; // batas bawaan body Server Action
+const EXCEL_HEADERS = {
+  siswa: ['nis', 'name', 'gender', 'birth_place', 'birth_date'], // address & classroom_name opsional
+  guru: ['nuptk', 'name', 'email', 'phone'],
+  wali_murid: ['parent_name', 'phone'], // email, occupation, address opsional; anak ditautkan manual di dashboard
+} as const;
 const IMPORT_TYPES = ['siswa', 'guru', 'wali_murid'] as const;
+
+/** Admin dan super admin boleh import murid, guru, dan wali murid. */
+async function requireImportAccess(): Promise<{ userId: string }> {
+  const { user } = await requireRole(['admin', 'super_admin']);
+  return { userId: user.id };
+}
 
 function importLimitError(type: unknown, rowCount: number): ActionResult<never> | null {
   if (!IMPORT_TYPES.includes(type as (typeof IMPORT_TYPES)[number])) {
@@ -82,19 +71,53 @@ export async function validateCsvDataAction(
   type: 'siswa' | 'guru' | 'wali_murid',
   csvText: string
 ): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
-  await requireRole(['super_admin']);
+  await requireImportAccess();
   if (typeof csvText !== 'string' || csvText.length > MAX_CSV_CHARS) {
     return { success: false, error: 'Berkas CSV terlalu besar (maksimal 2 MB).', code: 'VALIDATION_ERROR' };
   }
 
-  const { rows } = parseCsvString(csvText);
+  const { rows } = parseCsv(csvText);
   const limitError = importLimitError(type, rows.length);
   if (limitError) return limitError;
+  return validateRows(type, rows);
+}
 
+/** Excel (.xlsx) murid/guru: diurai di server, lalu divalidasi dengan logika yang sama dengan CSV. */
+export async function validateExcelAction(
+  type: 'siswa' | 'guru' | 'wali_murid',
+  formData: FormData
+): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
+  const headers = EXCEL_HEADERS[type as keyof typeof EXCEL_HEADERS];
+  if (!headers) return { success: false, error: 'Jenis import tidak valid.', code: 'VALIDATION_ERROR' };
+  await requireImportAccess();
+
+  const file = formData.get('file');
+  if (!(file instanceof File) || !file.name.toLowerCase().endsWith('.xlsx')) {
+    return { success: false, error: 'Pilih berkas Excel berekstensi .xlsx.', code: 'VALIDATION_ERROR' };
+  }
+  if (file.size > MAX_EXCEL_BYTES) {
+    return { success: false, error: 'Ukuran berkas Excel maksimal 1 MB.', code: 'VALIDATION_ERROR' };
+  }
+
+  let rows: Record<string, string>[];
+  try {
+    rows = await parseExcelRows(await file.arrayBuffer(), [...headers]);
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : 'Berkas Excel tidak dapat dibaca.', code: 'VALIDATION_ERROR' };
+  }
+  const limitError = importLimitError(type, rows.length);
+  if (limitError) return limitError;
+  return validateRows(type, rows);
+}
+
+async function validateRows(
+  type: 'siswa' | 'guru' | 'wali_murid',
+  rows: Record<string, string>[]
+): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
   if (rows.length === 0) {
     return {
       success: false,
-      error: 'Berkas CSV kosong atau tidak memiliki baris data.',
+      error: 'Berkas kosong atau tidak memiliki baris data.',
       code: 'VALIDATION_ERROR',
     };
   }
@@ -105,6 +128,16 @@ export async function validateCsvDataAction(
 
   if (type === 'siswa') {
     const seenNis = new Set<string>();
+    // Rombel hanya boleh dari tahun ajaran aktif (nama rombel hanya unik per tahun ajaran).
+    const { data: activeClassrooms } = await adminClient
+      .from('classrooms')
+      .select('name, academic_years!inner(is_active)')
+      .eq('academic_years.is_active', true);
+    const classroomCount = new Map<string, number>();
+    for (const c of activeClassrooms ?? []) {
+      const key = c.name.trim().toLowerCase();
+      classroomCount.set(key, (classroomCount.get(key) ?? 0) + 1);
+    }
 
     for (let i = 0; i < rows.length; i++) {
       const rowNum = i + 2; // header baris 1
@@ -118,6 +151,16 @@ export async function validateCsvDataAction(
             field: issue.path.join('.'),
             message: issue.message,
           });
+        });
+        continue;
+      }
+
+      const classroomName = (parsed.data.classroom_name ?? '').trim();
+      if (classroomName && classroomCount.get(classroomName.toLowerCase()) !== 1) {
+        errors.push({
+          rowNumber: rowNum,
+          field: 'classroom_name',
+          message: `Rombel '${classroomName}' tidak ditemukan pada tahun ajaran aktif.`,
         });
         continue;
       }
@@ -225,6 +268,19 @@ export async function validateCsvDataAction(
       validRows.push(parsed.data);
     }
   } else if (type === 'wali_murid') {
+    // Tanpa student_nis = hanya membuat akun wali: nomor HP yang sudah terdaftar tidak boleh dipakai lagi.
+    const phones = Array.from(new Set(rows.map((r) => normalizePhone(r.phone ?? '')).filter(Boolean)));
+    const registered = new Set<string>();
+    for (let i = 0; i < phones.length; i += 200) {
+      const { data } = await adminClient
+        .from('profiles')
+        .select('login_identifier')
+        .eq('role', 'wali_murid')
+        .in('login_identifier', phones.slice(i, i + 200));
+      for (const p of data ?? []) registered.add(p.login_identifier);
+    }
+    const seenPhones = new Set<string>();
+
     for (let i = 0; i < rows.length; i++) {
       const rowNum = i + 2;
       const row = rows[i];
@@ -241,18 +297,32 @@ export async function validateCsvDataAction(
         continue;
       }
 
+      const nis = parsed.data.student_nis?.trim();
+      if (!nis) {
+        const phone = normalizePhone(parsed.data.phone);
+        if (registered.has(phone) || seenPhones.has(phone)) {
+          errors.push({
+            rowNumber: rowNum,
+            field: 'phone',
+            message: registered.has(phone)
+              ? `Nomor '${phone}' sudah terdaftar sebagai wali murid.`
+              : `Nomor '${phone}' muncul lebih dari sekali di berkas.`,
+          });
+          continue;
+        }
+        seenPhones.add(phone);
+        validRows.push(parsed.data);
+        continue;
+      }
+
       // Verifikasi foreign key: pastikan NIS siswa yang ditautkan ada di database
-      const { data: student } = await adminClient
-        .from('students')
-        .select('id')
-        .eq('nis', parsed.data.student_nis)
-        .maybeSingle();
+      const { data: student } = await adminClient.from('students').select('id').eq('nis', nis).maybeSingle();
 
       if (!student) {
         errors.push({
           rowNumber: rowNum,
           field: 'student_nis',
-          message: `Siswa dengan NIS '${parsed.data.student_nis}' tidak ditemukan di database.`,
+          message: `Siswa dengan NIS '${nis}' tidak ditemukan di database.`,
         });
         continue;
       }
@@ -296,7 +366,7 @@ export async function commitCsvBatchAction(
   type: 'siswa' | 'guru' | 'wali_murid',
   rows: ImportCsvRow[]
 ): Promise<ActionResult<{ batchId: string; successCount: number; credentials: ImportedCredential[] }>> {
-  const { user: currentUser } = await requireRole(['super_admin']);
+  const access = await requireImportAccess();
 
   if (!Array.isArray(rows) || rows.length === 0) {
     return { success: false, error: 'Tidak ada data valid yang dapat dieksekusi.', code: 'VALIDATION_ERROR' };
@@ -410,7 +480,7 @@ export async function commitCsvBatchAction(
     // 3. Simpan seluruh data domain dalam satu transaksi database
     const { data: batchId, error: rpcError } = await adminClient.rpc('import_csv_batch', {
       p_type: type,
-      p_actor: currentUser.id,
+      p_actor: access.userId,
       p_rows: rpcRows as Json,
     });
     if (rpcError) throw new Error(rpcError.message);

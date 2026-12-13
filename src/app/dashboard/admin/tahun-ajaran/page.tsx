@@ -11,28 +11,25 @@ export default async function AdminTahunAjaranPage() {
   const [
     { data: years },
     { data: semesters },
-    { data: periodSettings },
   ] = await Promise.all([
     supabase.from('academic_years').select('*').order('start_date', { ascending: false }),
     supabase.from('semesters').select('*, academic_years(name)').order('start_date', { ascending: false }),
-    supabase.from('school_period_settings').select('*').limit(1).maybeSingle(),
   ]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-foreground">
-          Tahun Ajaran, Semester & Periode Operasional
+          Tahun Ajaran & Semester
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Atur kalender akademik sekolah, penetapan tahun ajaran aktif, dan periode bulan berjalan untuk presensi serta rapor.
+          Atur kalender akademik sekolah. Tahun ajaran aktif dapat dipilih lewat dropdown di header atau tombol Aktifkan pada tabel.
         </p>
       </div>
 
       <TahunAjaranClient
         initialYears={years || []}
         initialSemesters={(semesters as unknown as SemesterItem[]) || []}
-        initialPeriod={periodSettings}
       />
     </div>
   );

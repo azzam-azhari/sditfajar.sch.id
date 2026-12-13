@@ -60,6 +60,33 @@ export function monthRange(month: string): { start: string; end: string } {
   return { start: `${year}-${pad(mon)}-01`, end: `${year}-${pad(mon)}-${pad(lastDay)}` };
 }
 
+/** Nilai parameter URL untuk "semua" pada filter tahun/bulan. */
+export const FILTER_ALL = 'semua';
+
+/**
+ * Filter riwayat per tahun & bulan dari `?tahun=YYYY|semua&bulan=MM|semua`.
+ * Tanpa parameter = tahun & bulan dari `today` (YYYY-MM-DD); `semua` = tanpa batas
+ * (tahun `semua` ⇒ bulan juga null). Nilai tak valid jatuh ke default.
+ */
+export function resolveMonthYearFilter(
+  params: { tahun?: string; bulan?: string },
+  today: string
+): { year: string | null; month: string | null } {
+  const todayYear = today.slice(0, 4);
+  const todayMonth = today.slice(5, 7);
+  const year = params.tahun === FILTER_ALL ? null : /^\d{4}$/.test(params.tahun ?? '') ? (params.tahun as string) : todayYear;
+  if (!year) return { year: null, month: null };
+  const month =
+    params.bulan === FILTER_ALL
+      ? null
+      : /^(0[1-9]|1[0-2])$/.test(params.bulan ?? '')
+        ? (params.bulan as string)
+        : year === todayYear
+          ? todayMonth
+          : null;
+  return { year, month };
+}
+
 /** Geser tanggal YYYY-MM-DD sebanyak `delta` hari. */
 export function addDays(date: string, delta: number): string {
   const d = new Date(`${date}T00:00:00Z`);

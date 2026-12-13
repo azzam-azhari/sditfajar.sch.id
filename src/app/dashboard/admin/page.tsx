@@ -24,7 +24,8 @@ export default async function AdminDashboardPage() {
     { count: totalTeachers },
     { count: totalClassrooms },
     { count: pendingSpmb },
-    { data: activePeriod },
+    { data: activeYear },
+    { data: activeSemester },
   ] = await Promise.all([
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('teachers').select('*', { count: 'exact', head: true }).eq('is_active', true),
@@ -33,31 +34,18 @@ export default async function AdminDashboardPage() {
       .from('student_registration_applications')
       .select('*', { count: 'exact', head: true })
       .in('status', ['submitted', 'under_review']),
+    supabase.from('academic_years').select('id, name').eq('is_active', true).limit(1).maybeSingle(),
     supabase
-      .from('school_period_settings')
-      .select(`
-        active_month,
-        active_year,
-        academic_years (
-          name
-        ),
-        semesters (
-          name
-        )
-      `)
+      .from('semesters')
+      .select('name, academic_years!inner(is_active)')
+      .eq('is_active', true)
+      .eq('academic_years.is_active', true)
       .limit(1)
       .maybeSingle(),
   ]);
 
-  const yearObj = activePeriod?.academic_years as unknown;
-  const yearName = (Array.isArray(yearObj)
-    ? (yearObj[0] as { name?: string })?.name
-    : (yearObj as { name?: string })?.name) || '2026/2027';
-
-  const semObj = activePeriod?.semesters as unknown;
-  const semName = (Array.isArray(semObj)
-    ? (semObj[0] as { name?: string })?.name
-    : (semObj as { name?: string })?.name) || 'Semester Ganjil';
+  const yearName = activeYear?.name || '-';
+  const semName = activeSemester?.name || '-';
 
   const cardsData: MetricCardItem[] = [
     {

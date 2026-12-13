@@ -13,7 +13,7 @@ export function JsonLd({ data }: { data: JsonLdData }) {
   );
 }
 
-export function schoolSchema() {
+export function schoolSchema(npsn: string = SCHOOL.npsn) {
   return {
     "@context": "https://schema.org",
     "@type": ["School", "EducationalOrganization"],
@@ -26,7 +26,7 @@ export function schoolSchema() {
     image: absoluteUrl("/opengraph-image"),
     email: SCHOOL.email,
     ...(SCHOOL.telephone ? { telephone: SCHOOL.telephone } : {}),
-    identifier: { "@type": "PropertyValue", propertyID: "NPSN", value: SCHOOL.npsn },
+    identifier: { "@type": "PropertyValue", propertyID: "NPSN", value: npsn },
     address: {
       "@type": "PostalAddress",
       streetAddress: SCHOOL.address.streetAddress,

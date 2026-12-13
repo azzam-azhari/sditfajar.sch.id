@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import {
   getActiveSemester, getParentChildren, getStudentContext, getTeacherContext, resolveSelectedChild,
 } from '@/lib/data/lms';
+import { withTeacherNames } from '@/lib/data/teacher-names';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
 import { ChildSelector } from '@/components/lms/child-selector';
@@ -94,7 +95,7 @@ export default async function JadwalPage(props: { searchParams: Promise<{ kelas?
     return (
       <div className="space-y-6">
         <PageHeader title="Jadwal Pelajaran" description={classroom ? `Jadwal mingguan kelas ${classroom.name}.` : 'Anda belum terdaftar di rombel aktif.'} />
-        <WeeklySchedule slots={(data ?? []) as unknown as ScheduleSlot[]} showTeacher />
+        <WeeklySchedule slots={await withTeacherNames((data ?? []) as unknown as ScheduleSlot[])} showTeacher />
       </div>
     );
   }
@@ -119,7 +120,7 @@ export default async function JadwalPage(props: { searchParams: Promise<{ kelas?
           />
         )}
       </PageHeader>
-      <WeeklySchedule slots={(data ?? []) as unknown as ScheduleSlot[]} showTeacher />
+      <WeeklySchedule slots={await withTeacherNames((data ?? []) as unknown as ScheduleSlot[])} showTeacher />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { connection } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { Profile } from '@/types/auth.types';
 import { UserRole, ROLE_DASHBOARD_PATH } from '@/constants/auth';
-import { PERMISSIONS, Permission, isPermission, roleHasAllPermissions } from '@/constants/permissions';
+import { HOMEROOM_POSITION_CODE, PERMISSIONS, Permission, isPermission, roleHasAllPermissions } from '@/constants/permissions';
 import { redirect } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
 
@@ -119,3 +119,17 @@ export async function requirePermission(
   }
   return { user, profile, permissions };
 }
+
+/** Guru dengan jabatan Wali Kelas aktif (untuk menu Tabungan Siswa). Cermin dari can_manage_savings() tanpa cek rombel. */
+export const hasActiveHomeroomPosition = cache(async (profileId: string, role: UserRole): Promise<boolean> => {
+  if (role !== 'guru') return false;
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from('teacher_positions')
+    .select('id, teachers!inner(profile_id), positions!inner(code, is_active)', { count: 'exact', head: true })
+    .eq('teachers.profile_id', profileId)
+    .eq('is_active', true)
+    .eq('positions.code', HOMEROOM_POSITION_CODE)
+    .eq('positions.is_active', true);
+  return (count ?? 0) > 0;
+});

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const schoolSettingsSchema = z.object({
   school_name: z.string().min(3, 'Nama sekolah minimal 3 karakter'),
+  npsn: z.string().regex(/^\d{8}$/, 'NPSN terdiri dari 8 digit angka'),
   address: z.string().min(5, 'Alamat sekolah wajib diisi'),
   phone: z.string().min(6, 'Nomor telepon resmi minimal 6 karakter'),
   whatsapp: z.string().min(9, 'Nomor WhatsApp resmi minimal 9 karakter'),

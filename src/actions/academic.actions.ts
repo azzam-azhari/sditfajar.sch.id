@@ -6,22 +6,19 @@ import { requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
 import { ACADEMIC_PERIOD_TAG } from '@/lib/data/reference';
+import { academicStartYear, semesterName, semesterSchedule } from '@/lib/academic-calendar';
 import { findHomeroomConflict, setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
 import {
   academicYearSchema,
   semesterSchema,
-  schoolPeriodSettingsSchema,
   classroomSchema,
   subjectSchema,
   teachingAssignmentSchema,
-  studentBiodataSchema,
   AcademicYearInput,
   SemesterInput,
-  SchoolPeriodSettingsInput,
   ClassroomInput,
   SubjectInput,
   TeachingAssignmentInput,
-  StudentBiodataInput,
 } from '@/validations/academic.schema';
 
 /**
@@ -112,6 +109,15 @@ export async function createSemesterAction(
   }
 
   const supabase = await createClient();
+  const { data: year } = await supabase
+    .from('academic_years')
+    .select('name, start_date')
+    .eq('id', parsed.data.academic_year_id)
+    .maybeSingle();
+  if (!year) return { success: false, error: 'Tahun ajaran tidak ditemukan.', code: 'NOT_FOUND' };
+
+  const name = semesterName(parsed.data.term);
+  const dates = semesterSchedule(parsed.data.term, academicStartYear(year.name, year.start_date));
 
   if (parsed.data.is_active) {
     // Nonaktifkan semester lain pada tahun ajaran yang sama
@@ -125,75 +131,57 @@ export async function createSemesterAction(
     .from('semesters')
     .insert({
       academic_year_id: parsed.data.academic_year_id,
-      name: parsed.data.name,
-      start_date: parsed.data.start_date,
-      end_date: parsed.data.end_date,
+      name,
+      ...dates,
       is_active: parsed.data.is_active,
     })
     .select('id')
     .single();
 
   if (error || !data) {
+    if (error?.code === '23505') {
+      return { success: false, error: `${name} sudah ada pada tahun ajaran ini.`, code: 'DUPLICATE_ENTRY' };
+    }
     return { success: false, error: error?.message || 'Gagal menambahkan semester.', code: 'SERVER_ERROR' };
   }
 
-  await writeAudit('create_semester', 'semesters', data.id, { name: parsed.data.name });
+  await writeAudit('create_semester', 'semesters', data.id, { name, ...dates });
 
   updateTag(ACADEMIC_PERIOD_TAG);
-  revalidatePath('/dashboard/admin/tahun-ajaran');
+  revalidatePath('/dashboard', 'layout');
   return { success: true, data: { id: data.id }, message: 'Semester berhasil ditambahkan.' };
 }
 
-export async function updateSchoolPeriodSettingsAction(
-  input: SchoolPeriodSettingsInput
-): Promise<ActionResult<void>> {
+export async function setActiveSemesterAction(id: string): Promise<ActionResult<null>> {
   await requireRole(['admin', 'super_admin']);
-  const parsed = schoolPeriodSettingsSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: 'Data periode operasional tidak valid.',
-      fieldErrors: parsed.error.flatten().fieldErrors,
-      code: 'VALIDATION_ERROR',
-    };
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    return { success: false, error: 'Semester tidak valid.', code: 'VALIDATION_ERROR' };
   }
 
   const supabase = await createClient();
+  const { data: semester } = await supabase
+    .from('semesters')
+    .select('id, name, academic_year_id')
+    .eq('id', id)
+    .maybeSingle();
+  if (!semester) return { success: false, error: 'Semester tidak ditemukan.', code: 'NOT_FOUND' };
 
-  // Ambil record setting periode tunggal yang ada
-  const { data: existing } = await supabase.from('school_period_settings').select('id').limit(1).maybeSingle();
+  // Satu semester aktif per tahun ajaran.
+  const { error: resetError } = await supabase
+    .from('semesters')
+    .update({ is_active: false })
+    .eq('academic_year_id', semester.academic_year_id)
+    .neq('id', id);
+  if (resetError) return { success: false, error: resetError.message, code: 'SERVER_ERROR' };
 
-  if (existing) {
-    const { error } = await supabase
-      .from('school_period_settings')
-      .update({
-        academic_year_id: parsed.data.academic_year_id,
-        semester_id: parsed.data.semester_id || null,
-        active_month: parsed.data.active_month,
-        active_year: parsed.data.active_year,
-      })
-      .eq('id', existing.id);
+  const { error } = await supabase.from('semesters').update({ is_active: true }).eq('id', id);
+  if (error) return { success: false, error: error.message, code: 'SERVER_ERROR' };
 
-    if (error) {
-      return { success: false, error: error.message, code: 'SERVER_ERROR' };
-    }
-  } else {
-    const { error } = await supabase.from('school_period_settings').insert({
-      academic_year_id: parsed.data.academic_year_id,
-      semester_id: parsed.data.semester_id || null,
-      active_month: parsed.data.active_month,
-      active_year: parsed.data.active_year,
-    });
+  await writeAudit('activate_semester', 'semesters', id, { name: semester.name });
 
-    if (error) {
-      return { success: false, error: error.message, code: 'SERVER_ERROR' };
-    }
-  }
-
-  await writeAudit('update_school_period_settings', 'school_period_settings', null, parsed.data);
-
-  revalidatePath('/dashboard/admin/tahun-ajaran');
-  return { success: true, data: undefined, message: 'Pengaturan periode aktif operasional berhasil disimpan.' };
+  updateTag(ACADEMIC_PERIOD_TAG);
+  revalidatePath('/dashboard', 'layout');
+  return { success: true, data: null, message: `${semester.name} diaktifkan.` };
 }
 
 /**
@@ -563,48 +551,4 @@ export async function deleteTeachingAssignmentAction(
 
   revalidatePath('/dashboard/admin/penugasan');
   return { success: true, data: undefined, message: 'Penugasan mengajar berhasil dihapus.' };
-}
-
-/**
- * 5. UPDATE DATA BIODATA SISWA
- */
-export async function updateStudentBiodataAction(
-  studentId: string,
-  input: StudentBiodataInput
-): Promise<ActionResult<void>> {
-  await requireRole(['admin', 'super_admin']);
-  const invalidId = invalidIdError(studentId);
-  if (invalidId) return invalidId;
-  const parsed = studentBiodataSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: 'Data biodata murid tidak valid.',
-      fieldErrors: parsed.error.flatten().fieldErrors,
-      code: 'VALIDATION_ERROR',
-    };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('students')
-    .update({
-      nis: parsed.data.nis,
-      nisn: parsed.data.nisn || null,
-      gender: parsed.data.gender,
-      birth_place: parsed.data.birth_place,
-      birth_date: parsed.data.birth_date,
-      address: parsed.data.address || null,
-      is_active: parsed.data.is_active,
-    })
-    .eq('id', studentId);
-
-  if (error) {
-    return { success: false, error: error.message, code: 'SERVER_ERROR' };
-  }
-
-  await writeAudit('update_student_biodata', 'students', studentId, parsed.data);
-
-  revalidatePath('/dashboard/admin/siswa');
-  return { success: true, data: undefined, message: 'Biodata murid berhasil diperbarui.' };
 }

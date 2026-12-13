@@ -35,6 +35,8 @@ export default async function AdminSiswaPage(props: {
        class_students${classId !== 'all' ? '!inner' : ''} ( status, classrooms ( id, name ) )`,
       { count: 'exact' }
     );
+  // Hanya keanggotaan rombel yang masih aktif (riwayat pindah rombel tidak ikut tampil).
+  query = query.eq('class_students.status', 'active').is('class_students.left_at', null);
   if (classId !== 'all') query = query.eq('class_students.classroom_id', classId);
   if (search) {
     const filters = [`nis.ilike."%${search}%"`, `nisn.ilike."%${search}%"`];

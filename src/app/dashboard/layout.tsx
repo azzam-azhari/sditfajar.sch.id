@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { connection } from 'next/server';
-import { getCurrentProfile, getPermissionsForProfile } from '@/lib/supabase/auth-helpers';
-import { getAcademicYearOptions } from '@/lib/data/reference';
+import { getCurrentProfile, getPermissionsForProfile, hasActiveHomeroomPosition } from '@/lib/supabase/auth-helpers';
+import { getAcademicYearOptions, getActiveSemester } from '@/lib/data/reference';
+import { semesterTermLabel } from '@/lib/utils';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
 import { SiteHeader } from '@/components/site-header';
@@ -20,11 +21,13 @@ export default async function DashboardLayout({
   const profile = await getCurrentProfile();
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
 
-  const [permissions, academicYears] = await Promise.all([
+  const [permissions, isHomeroom, academicYears, activeSemester] = await Promise.all([
     // Permission (dari role + jabatan guru) menentukan menu tambahan, mis. Keuangan untuk bendahara.
     profile ? getPermissionsForProfile(profile.id, profile.role) : Promise.resolve([]),
+    profile ? hasActiveHomeroomPosition(profile.id, profile.role) : Promise.resolve(false),
     // Pemilih tahun ajaran di header hanya untuk admin & super admin.
     isAdmin ? getAcademicYearOptions() : Promise.resolve(undefined),
+    isAdmin ? getActiveSemester() : Promise.resolve(null),
   ]);
 
   const user = profile
@@ -45,10 +48,10 @@ export default async function DashboardLayout({
     <SidebarProvider>
       <SidebarAutoClose />
       <ServiceWorkerRegister />
-      <AppSidebar variant="inset" user={user} permissions={permissions} />
+      <AppSidebar variant="inset" user={user} permissions={permissions} isHomeroom={isHomeroom} />
       {/* min-w-0: tabel lebar tidak boleh mendorong lebar halaman melebihi viewport */}
       <SidebarInset className="min-w-0">
-        <SiteHeader academicYears={academicYears} />
+        <SiteHeader academicYears={academicYears} semesterLabel={semesterTermLabel(activeSemester?.name)} />
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 overflow-y-auto">
           <Suspense
             fallback={

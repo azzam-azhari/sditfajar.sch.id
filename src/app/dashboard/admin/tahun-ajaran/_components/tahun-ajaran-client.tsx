@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -27,10 +27,14 @@ import { toast } from 'sonner';
 import {
   createAcademicYearAction,
   createSemesterAction,
-  updateSchoolPeriodSettingsAction,
+  setActiveAcademicYearAction,
+  setActiveSemesterAction,
 } from '@/actions/academic.actions';
 import { DatePicker } from "@/components/common/date-picker";
-import { CalendarDays, Plus, CheckCircle2, Clock } from 'lucide-react';
+import { CalendarDays, Plus, CheckCircle2 } from 'lucide-react';
+import { formatDate } from '@/lib/date';
+import { academicStartYear, SEMESTER_TERMS, semesterSchedule, type SemesterTerm } from '@/lib/academic-calendar';
+import { semesterTermLabel } from '@/lib/utils';
 
 interface AcademicYearItem {
   id: string;
@@ -52,25 +56,16 @@ export interface SemesterItem {
   };
 }
 
-interface PeriodSettingItem {
-  id?: string;
-  academic_year_id?: string;
-  semester_id?: string | null;
-  active_month?: number;
-  active_year?: number;
-}
-
 export function TahunAjaranClient({
   initialYears,
   initialSemesters,
-  initialPeriod,
 }: {
   initialYears: AcademicYearItem[];
   initialSemesters: SemesterItem[];
-  initialPeriod?: PeriodSettingItem | null;
 }) {
-  const [years] = React.useState<AcademicYearItem[]>(initialYears);
-  const [semesters] = React.useState<SemesterItem[]>(initialSemesters);
+  const router = useRouter();
+  const years = initialYears;
+  const semesters = initialSemesters;
   const [isPending, startTransition] = React.useTransition();
 
   // Dialog Tahun Ajaran
@@ -81,26 +76,35 @@ export function TahunAjaranClient({
   const [yearIsActive, setYearIsActive] = React.useState(false);
 
   // Dialog Semester
-  const [isAddSemOpen, setIsAddSemOpen] = React.useState(false);
+  const [isSemOpen, setIsSemOpen] = React.useState(false);
   const [semYearId, setSemYearId] = React.useState(initialYears[0]?.id || '');
-  const [semName, setSemName] = React.useState('Semester Ganjil');
-  const [semStartDate, setSemStartDate] = React.useState('2026-07-15');
-  const [semEndDate, setSemEndDate] = React.useState('2026-12-20');
+  const [semTerm, setSemTerm] = React.useState<SemesterTerm>('Ganjil');
   const [semIsActive, setSemIsActive] = React.useState(false);
 
-  // Pengaturan Periode Operasional
-  const [periodYearId, setPeriodYearId] = React.useState(
-    initialPeriod?.academic_year_id || initialYears[0]?.id || ''
-  );
-  const [periodSemId, setPeriodSemId] = React.useState(
-    initialPeriod?.semester_id || initialSemesters[0]?.id || ''
-  );
-  const [periodMonth, setPeriodMonth] = React.useState(
-    initialPeriod?.active_month?.toString() || '10'
-  );
-  const [periodYear, setPeriodYear] = React.useState(
-    initialPeriod?.active_year?.toString() || '2026'
-  );
+  // Semester yang sudah ada pada tahun ajaran terpilih tidak bisa dipilih lagi.
+  const takenTerms = (yearId: string) =>
+    semesters
+      .filter((s) => s.academic_year_id === yearId)
+      .map((s) => semesterTermLabel(s.name));
+  const semYear = years.find((y) => y.id === semYearId);
+  const semDates = semYear
+    ? semesterSchedule(semTerm, academicStartYear(semYear.name, semYear.start_date))
+    : null;
+
+  const openAddSemester = () => {
+    const yearId = years.find((y) => y.is_active)?.id || years[0]?.id || '';
+    const taken = semesters.filter((s) => s.academic_year_id === yearId).map((s) => semesterTermLabel(s.name));
+    setSemYearId(yearId);
+    setSemTerm(SEMESTER_TERMS.find((t) => !taken.includes(t)) ?? 'Ganjil');
+    setSemIsActive(false);
+    setIsSemOpen(true);
+  };
+
+  const changeSemYear = (yearId: string) => {
+    setSemYearId(yearId);
+    const taken = semesters.filter((s) => s.academic_year_id === yearId).map((s) => semesterTermLabel(s.name));
+    if (taken.includes(semTerm)) setSemTerm(SEMESTER_TERMS.find((t) => !taken.includes(t)) ?? semTerm);
+  };
 
   const handleCreateYear = (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,51 +119,52 @@ export function TahunAjaranClient({
       if (res.success) {
         toast.success(res.message);
         setIsAddYearOpen(false);
-        window.location.reload();
+        router.refresh();
       } else {
         toast.error(res.error);
       }
     });
   };
 
-  const handleCreateSemester = (e: React.FormEvent) => {
+  const handleSaveSemester = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      const res = await createSemesterAction({
-        academic_year_id: semYearId,
-        name: semName,
-        start_date: semStartDate,
-        end_date: semEndDate,
-        is_active: semIsActive,
-      });
+      const res = await createSemesterAction({ academic_year_id: semYearId, term: semTerm, is_active: semIsActive });
 
       if (res.success) {
         toast.success(res.message);
-        setIsAddSemOpen(false);
-        window.location.reload();
+        setIsSemOpen(false);
+        router.refresh();
       } else {
         toast.error(res.error);
       }
     });
   };
 
-  const handleSavePeriod = (e: React.FormEvent) => {
-    e.preventDefault();
+  const activate = (kind: 'year' | 'semester', id: string) => {
     startTransition(async () => {
-      const res = await updateSchoolPeriodSettingsAction({
-        academic_year_id: periodYearId,
-        semester_id: periodSemId || null,
-        active_month: parseInt(periodMonth, 10),
-        active_year: parseInt(periodYear, 10),
-      });
-
+      const res = kind === 'year' ? await setActiveAcademicYearAction(id) : await setActiveSemesterAction(id);
       if (res.success) {
         toast.success(res.message);
+        router.refresh();
       } else {
         toast.error(res.error);
       }
     });
   };
+
+  const activateButton = (kind: 'year' | 'semester', id: string) => (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-7 text-xs"
+      disabled={isPending}
+      onClick={() => activate(kind, id)}
+    >
+      Aktifkan
+    </Button>
+  );
 
   const yearColumns: ZebraColumn<AcademicYearItem>[] = [
     {
@@ -175,7 +180,7 @@ export function TahunAjaranClient({
       header: 'Periode Mulai - Selesai',
       cell: (item) => (
         <span className="text-xs text-muted-foreground font-mono">
-          {item.start_date} s.d. {item.end_date}
+          {formatDate(item.start_date)} s.d. {formatDate(item.end_date)}
         </span>
       ),
     },
@@ -190,6 +195,10 @@ export function TahunAjaranClient({
         ) : (
           <span className="text-xs text-muted-foreground">Arsip</span>
         ),
+    },
+    {
+      header: 'Aksi',
+      cell: (item) => (item.is_active ? null : activateButton('year', item.id)),
     },
   ];
 
@@ -214,7 +223,7 @@ export function TahunAjaranClient({
       header: 'Rentang Waktu',
       cell: (item) => (
         <span className="text-xs text-muted-foreground font-mono">
-          {item.start_date} s.d. {item.end_date}
+          {formatDate(item.start_date)} s.d. {formatDate(item.end_date)}
         </span>
       ),
     },
@@ -229,90 +238,14 @@ export function TahunAjaranClient({
           <span className="text-xs text-muted-foreground">Nonaktif</span>
         ),
     },
+    {
+      header: 'Aksi',
+      cell: (item) => (item.is_active ? null : activateButton('semester', item.id)),
+    },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Pengaturan Periode Operasional Aktif */}
-      <Card className="border-border/80">
-        <CardHeader>
-          <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <Clock className="size-4 text-primary" />
-            Konfigurasi Periode Operasional Berjalan
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Bulan dan tahun aktif ini menjadi acuan sistem untuk pencatatan presensi guru, absensi siswa, dan tagihan SPP.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSavePeriod} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <div className="space-y-1">
-                <Label className="text-xs">Tahun Ajaran Aktif</Label>
-                <Select value={periodYearId} onValueChange={setPeriodYearId}>
-                  <SelectTrigger className="text-xs h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {years.map((y) => (
-                      <SelectItem key={y.id} value={y.id}>
-                        {y.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs">Semester Aktif</Label>
-                <Select value={periodSemId} onValueChange={setPeriodSemId}>
-                  <SelectTrigger className="text-xs h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {semesters.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name} ({s.academic_years?.name})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs">Bulan Berjalan (1-12)</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={12}
-                  value={periodMonth}
-                  onChange={(e) => setPeriodMonth(e.target.value)}
-                  className="text-xs h-9 font-mono"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs">Tahun Kalender</Label>
-                <Input
-                  type="number"
-                  min={2020}
-                  max={2050}
-                  value={periodYear}
-                  onChange={(e) => setPeriodYear(e.target.value)}
-                  className="text-xs h-9 font-mono"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button type="submit" size="sm" className="text-xs h-8" disabled={isPending}>
-                {isPending ? 'Menyimpan...' : 'Simpan Periode Aktif'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
       {/* Tabel Tahun Ajaran */}
       <div className="space-y-3">
         <div className="flex justify-between items-center">
@@ -335,7 +268,7 @@ export function TahunAjaranClient({
             <CalendarDays className="size-4 text-primary" />
             Daftar Semester
           </h2>
-          <Button size="sm" variant="outline" className="text-xs h-8" onClick={() => setIsAddSemOpen(true)}>
+          <Button size="sm" variant="outline" className="text-xs h-8" onClick={openAddSemester}>
             <Plus className="size-3.5 mr-1" />
             Tambah Semester
           </Button>
@@ -412,19 +345,19 @@ export function TahunAjaranClient({
       </Dialog>
 
       {/* Modal Tambah Semester */}
-      <Dialog open={isAddSemOpen} onOpenChange={setIsAddSemOpen}>
+      <Dialog open={isSemOpen} onOpenChange={setIsSemOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">Tambah Semester Baru</DialogTitle>
             <DialogDescription className="text-xs">
-              Kaitkan semester ke tahun ajaran yang bersangkutan.
+              Pilih Ganjil atau Genap; tanggal mulai dan selesai terisi otomatis sesuai kalender akademik.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleCreateSemester} className="space-y-3.5 py-2">
+          <form onSubmit={handleSaveSemester} className="space-y-3.5 py-2">
             <div className="space-y-1">
-              <Label className="text-xs">Pilih Tahun Ajaran</Label>
-              <Select value={semYearId} onValueChange={setSemYearId}>
+              <Label className="text-xs">Tahun Ajaran</Label>
+              <Select value={semYearId} onValueChange={changeSemYear}>
                 <SelectTrigger className="text-xs h-8">
                   <SelectValue />
                 </SelectTrigger>
@@ -440,37 +373,33 @@ export function TahunAjaranClient({
 
             <div className="space-y-1">
               <Label className="text-xs">Nama Semester</Label>
-              <Input
-                required
-                placeholder="Semester Ganjil / Semester Genap"
-                value={semName}
-                onChange={(e) => setSemName(e.target.value)}
-                className="text-xs h-8"
-              />
+              <Select value={semTerm} onValueChange={(v) => setSemTerm(v as SemesterTerm)}>
+                <SelectTrigger className="text-xs h-8">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SEMESTER_TERMS.map((t) => (
+                    <SelectItem key={t} value={t} disabled={takenTerms(semYearId).includes(t)}>
+                      Semester {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Tanggal Mulai</Label>
-                <DatePicker
-                  required
-                  value={semStartDate}
-                  onChange={setSemStartDate}
-                  className="h-8"
-                />
+                <Input readOnly value={semDates ? formatDate(semDates.start_date) : '-'} className="text-xs h-8" />
               </div>
-
               <div className="space-y-1">
                 <Label className="text-xs">Tanggal Selesai</Label>
-                <DatePicker
-                  required
-                  value={semEndDate}
-                  onChange={setSemEndDate}
-                  min={semStartDate || undefined}
-                  className="h-8"
-                />
+                <Input readOnly value={semDates ? formatDate(semDates.end_date) : '-'} className="text-xs h-8" />
               </div>
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Otomatis sesuai kalender akademik (Ganjil: 13 Juli–23 Desember, Genap: 11 Januari–25 Juni) dan tidak dapat diubah.
+            </p>
 
             <div className="flex items-center space-x-2 pt-1">
               <Checkbox
@@ -484,10 +413,10 @@ export function TahunAjaranClient({
             </div>
 
             <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsAddSemOpen(false)}>
+              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsSemOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" size="sm" className="text-xs" disabled={isPending}>
+              <Button type="submit" size="sm" className="text-xs" disabled={isPending || !semYear}>
                 {isPending ? 'Menyimpan...' : 'Simpan'}
               </Button>
             </DialogFooter>

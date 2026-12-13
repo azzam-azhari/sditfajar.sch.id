@@ -1,3 +1,4 @@
+import { UserRound } from 'lucide-react';
 import { DAY_LABELS, formatTime, jakartaIsoDow } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
@@ -25,14 +26,6 @@ interface WeeklyScheduleProps {
 export function WeeklySchedule({ slots, showClass, showTeacher }: WeeklyScheduleProps) {
   const today = jakartaIsoDow();
   const days = [1, 2, 3, 4, 5];
-
-  if (slots.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-border/80 bg-card p-8 text-center text-sm text-muted-foreground">
-        Belum ada jadwal pelajaran.
-      </div>
-    );
-  }
 
   return (
     <div className="grid gap-3 md:grid-cols-5">
@@ -67,7 +60,12 @@ export function WeeklySchedule({ slots, showClass, showTeacher }: WeeklySchedule
                     </div>
                     <div className="text-xs font-medium text-foreground">{s.subjects?.name ?? '-'}</div>
                     {showClass && <div className="text-[11px] text-muted-foreground">{s.classrooms?.name ?? '-'}</div>}
-                    {showTeacher && <div className="text-[11px] text-muted-foreground">{s.teachers?.profiles?.name ?? '-'}</div>}
+                    {showTeacher && s.teachers?.profiles?.name && (
+                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <UserRound className="size-3 shrink-0" aria-hidden />
+                        <span className="truncate">{s.teachers.profiles.name}</span>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

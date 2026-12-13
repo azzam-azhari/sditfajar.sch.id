@@ -7,7 +7,9 @@ export interface FaqItem {
   a: string;
 }
 
-export const FAQ_UMUM: FaqItem[] = [
+/** FAQ umum; NPSN diambil dari Pengaturan Super Admin. */
+export function faqUmum(npsn: string): FaqItem[] {
+  return [
   {
     q: "Di mana lokasi SDIT Fajar?",
     a: "SDIT Fajar berlokasi di Jl. Jati III No.04 RT 07/07, Jatijajar, Kec. Tapos, Kota Depok, Jawa Barat 16466. Lokasi dapat dibuka langsung melalui Google Maps di halaman Kontak.",
@@ -30,14 +32,15 @@ export const FAQ_UMUM: FaqItem[] = [
   },
   {
     q: "Apakah SDIT Fajar sudah terakreditasi?",
-    a: "Ya, SDIT Fajar terakreditasi A dengan NPSN 10814529.",
+    a: `Ya, SDIT Fajar terakreditasi A dengan NPSN ${npsn}.`,
   },
   {
     q: "Bagaimana alur pembayaran SPP dan biaya pendidikan?",
     a: "Seluruh tagihan SPP dan daftar ulang dikelola transparan melalui portal resmi orang tua. Orang tua membayar lewat transfer bank lalu mengunggah bukti, atau tunai di sekolah, dan kuitansi resmi terbit setelah diverifikasi petugas keuangan.",
   },
   // TODO: tambahkan bila datanya sudah pasti — jam pulang sekolah (full day?), layanan antar-jemput, rincian biaya SPP.
-];
+  ];
+}
 
 export const FAQ_SPMB: FaqItem[] = [
   {
