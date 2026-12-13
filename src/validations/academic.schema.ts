@@ -7,19 +7,13 @@ export const academicYearSchema = z.object({
   is_active: z.boolean().default(false),
 });
 
+const semesterTerm = z.enum(['Ganjil', 'Genap'], { message: 'Semester harus Ganjil atau Genap' });
+
+// Nama & tanggal semester dihitung server dari kalender akademik (lib/academic-calendar), bukan dari klien.
 export const semesterSchema = z.object({
   academic_year_id: z.guid('ID Tahun Ajaran tidak valid'),
-  name: z.string().min(3, 'Nama semester minimal 3 karakter (misal: Ganjil / Genap)'),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal awal YYYY-MM-DD'),
-  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal akhir YYYY-MM-DD'),
+  term: semesterTerm,
   is_active: z.boolean().default(false),
-});
-
-export const schoolPeriodSettingsSchema = z.object({
-  academic_year_id: z.guid('ID Tahun Ajaran tidak valid'),
-  semester_id: z.guid('ID Semester tidak valid').nullable().optional(),
-  active_month: z.number().int().min(1).max(12, 'Bulan aktif harus antara 1 sampai 12'),
-  active_year: z.number().int().min(2020).max(2050, 'Tahun aktif tidak valid'),
 });
 
 export const classLevelSchema = z.object({
@@ -49,21 +43,9 @@ export const teachingAssignmentSchema = z.object({
   semester_id: z.guid('Semester wajib dipilih'),
 });
 
-export const studentBiodataSchema = z.object({
-  nis: z.string().min(4, 'NIS minimal 4 karakter'),
-  nisn: z.string().optional().nullable(),
-  gender: z.enum(['L', 'P', 'male', 'female'], { message: 'Jenis kelamin wajib dipilih' }),
-  birth_place: z.string().min(2, 'Tempat lahir wajib diisi'),
-  birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Format tanggal lahir YYYY-MM-DD'),
-  address: z.string().optional().nullable(),
-  is_active: z.boolean().default(true),
-});
-
 export type AcademicYearInput = z.infer<typeof academicYearSchema>;
-export type SemesterInput = z.infer<typeof semesterSchema>;
-export type SchoolPeriodSettingsInput = z.infer<typeof schoolPeriodSettingsSchema>;
+export type SemesterInput = z.input<typeof semesterSchema>;
 export type ClassLevelInput = z.infer<typeof classLevelSchema>;
 export type ClassroomInput = z.infer<typeof classroomSchema>;
 export type SubjectInput = z.infer<typeof subjectSchema>;
 export type TeachingAssignmentInput = z.infer<typeof teachingAssignmentSchema>;
-export type StudentBiodataInput = z.infer<typeof studentBiodataSchema>;

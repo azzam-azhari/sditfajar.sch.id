@@ -1,10 +1,11 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { jakartaIsoDow, monthRange } from '@/lib/date';
+import { withTeacherNames } from '@/lib/data/teacher-names';
 
 /**
  * Data akademik satu murid untuk dashboard murid dan wali murid.
- * Semua query memakai client ber-RLS: murid hanya melihat datanya sendiri,
+ * Semua query memakai client ber-RLS (kecuali nama guru di jadwal, lihat teacher-names.ts): murid hanya melihat datanya sendiri,
  * wali hanya melihat data anak yang terhubung lewat parent_students.
  */
 
@@ -82,11 +83,11 @@ export async function getTodaySchedule(classroomId: string | null): Promise<Toda
   const supabase = await createClient();
   const { data } = await supabase
     .from('schedules')
-    .select('id, start_time, end_time, room, subjects(name), teachers(profiles(name))')
+    .select('id, start_time, end_time, room, teacher_id, subjects(name)')
     .eq('classroom_id', classroomId)
     .eq('day_of_week', dow)
     .order('start_time');
-  return (data ?? []) as unknown as TodaySlot[];
+  return withTeacherNames((data ?? []) as unknown as (Omit<TodaySlot, 'teachers'> & { teacher_id: string })[]);
 }
 
 export async function getClassMaterials(classroomId: string | null, limit?: number): Promise<MaterialView[]> {

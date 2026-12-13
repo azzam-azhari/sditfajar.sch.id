@@ -24,7 +24,7 @@ export default async function AdminGuruPage() {
         teacher_positions (
           id,
           is_active,
-          positions ( id, name, is_active ),
+          positions ( id, code, name, is_active, position_permissions ( permission_code ) ),
           classrooms ( name ),
           academic_years ( name )
         )

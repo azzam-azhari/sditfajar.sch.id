@@ -9,8 +9,10 @@ import {
   ArrowUpRight,
   ShieldCheck,
 } from "lucide-react";
+import { getSchoolNpsn } from "@/lib/data/reference";
 
-export function PublicFooter() {
+export async function PublicFooter() {
+  const npsn = await getSchoolNpsn();
   return (
     <footer className="border-t border-border/80 bg-muted/20 dark:bg-zinc-950/40 text-foreground transition-colors">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -37,7 +39,7 @@ export function PublicFooter() {
             </p>
             <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
               <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>NPSN: 10814529 • Terakreditasi A</span>
+              <span>NPSN: {npsn} • Terakreditasi A</span>
             </div>
           </div>
 

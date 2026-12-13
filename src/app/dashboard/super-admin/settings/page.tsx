@@ -21,7 +21,7 @@ export default async function SuperAdminSettingsPage() {
           Identitas & Narahubung Resmi Sekolah
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Konfigurasi nama sekolah, alamat, kontak WhatsApp, email, dan peta lokasi yang ditampilkan pada portal publik.
+          Konfigurasi nama sekolah, NPSN, alamat, kontak WhatsApp, email, dan peta lokasi yang ditampilkan pada portal publik.
         </p>
       </div>
 

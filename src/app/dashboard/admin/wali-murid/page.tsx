@@ -6,6 +6,8 @@ import { TableSearch } from '@/components/common/table-search';
 import { Badge } from '@/components/ui/badge';
 import { LinkChildDialog, type StudentOption } from './_components/link-child-dialog';
 import { UnlinkChildButton } from './_components/unlink-child-button';
+import { ParentRowActions } from './_components/parent-row-actions';
+import { ParentToolbar } from './_components/parent-toolbar';
 
 interface ParentItem {
   id: string;
@@ -17,6 +19,7 @@ interface ParentItem {
     phone: string | null;
     email: string | null;
     login_identifier: string;
+    is_active: boolean;
   };
   parent_students?: {
     id: string;
@@ -66,7 +69,8 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
         name,
         phone,
         email,
-        login_identifier
+        login_identifier,
+        is_active
       ),
       parent_students (
         id,
@@ -187,6 +191,34 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
         </span>
       ),
     },
+    {
+      header: 'Status',
+      cell: (item) =>
+        item.profiles?.is_active === false ? (
+          <Badge variant="outline" className="text-[10px] text-muted-foreground">Nonaktif</Badge>
+        ) : (
+          <Badge variant="secondary" className="text-[10px]">Aktif</Badge>
+        ),
+    },
+    {
+      header: 'Aksi',
+      align: 'right',
+      cell: (item) => (
+        <ParentRowActions
+          childCount={(item.parent_students ?? []).length}
+          parent={{
+            id: item.id,
+            name: item.profiles?.name ?? '',
+            phone: item.profiles?.phone || item.profiles?.login_identifier || '',
+            // Email internal (dibuat otomatis dari nomor HP) ditampilkan kosong di form.
+            email: item.profiles?.email?.endsWith('@wali.sdit-fajar.sch.id') ? '' : (item.profiles?.email ?? ''),
+            occupation: item.occupation ?? '',
+            address: item.address ?? '',
+            is_active: item.profiles?.is_active ?? true,
+          }}
+        />
+      ),
+    },
   ];
 
   return (
@@ -201,7 +233,10 @@ export default async function AdminWaliMuridPage(props: { searchParams: Promise<
       </div>
 
       <div className="space-y-3">
-        <TableSearch defaultValue={params.q ?? ''} placeholder="Cari nama atau nomor WhatsApp wali..." />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <TableSearch defaultValue={params.q ?? ''} placeholder="Cari nama atau nomor WhatsApp wali..." />
+          <ParentToolbar />
+        </div>
         <ZebraDataTable
           data={(parents as unknown as ParentItem[]) || []}
           columns={columns}

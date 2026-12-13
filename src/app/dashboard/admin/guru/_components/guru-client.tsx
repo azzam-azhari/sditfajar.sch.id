@@ -1,5 +1,6 @@
 'use client';
 
+import { ExcelImportDialog } from '@/components/common/excel-import-dialog';
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -10,6 +11,7 @@ import {
   Pencil,
   Search,
   Trash2,
+  Upload,
   UserPlus,
   XCircle,
 } from 'lucide-react';
@@ -41,7 +43,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
+import { HOMEROOM_POSITION_CODE, PERMISSION_LABELS, isPermission } from '@/constants/permissions';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { assignTeacherPositionAction, toggleTeacherPositionAction } from '@/actions/position.actions';
 import {
@@ -55,7 +57,13 @@ import type { ActionResult } from '@/types/action.types';
 export interface TeacherAssignment {
   id: string;
   is_active: boolean;
-  positions: { id: string; name: string; is_active: boolean } | null;
+  positions: {
+    id: string;
+    code: string;
+    name: string;
+    is_active: boolean;
+    position_permissions: { permission_code: string }[] | null;
+  } | null;
   classrooms: { name: string } | null;
   academic_years: { name: string } | null;
 }
@@ -74,6 +82,17 @@ export interface TeacherItem {
     must_change_password: boolean;
   } | null;
   teacher_positions: TeacherAssignment[] | null;
+}
+
+/** Hak akses dari jabatan (tabel position_permissions); wali kelas juga mengelola tabungan rombel yang diampu. */
+function positionAccessLabels(position: TeacherAssignment['positions']): string[] {
+  if (!position) return [];
+  const labels = (position.position_permissions ?? [])
+    .map((pp) => pp.permission_code)
+    .filter(isPermission)
+    .map((code) => PERMISSION_LABELS[code]);
+  if (position.code === HOMEROOM_POSITION_CODE) labels.unshift('Kelola Tabungan Rombel Diampu');
+  return labels;
 }
 
 export interface PositionOption {
@@ -154,6 +173,7 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
   const [editForm, setEditForm] = React.useState<EditForm | null>(null);
   const [deleting, setDeleting] = React.useState<TeacherItem | null>(null);
   const [createForm, setCreateForm] = React.useState<typeof EMPTY_CREATE | null>(null);
+  const [importOpen, setImportOpen] = React.useState(false);
   const [credential, setCredential] = React.useState<{ name: string; password: string } | null>(null);
 
   const editingTeacher = editForm ? teachers.find((t) => t.id === editForm.id) ?? null : null;
@@ -375,10 +395,16 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
           </Menubar>
         </div>
         {canManageAccounts && (
-          <Button size="sm" className="text-xs h-9" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
-            <UserPlus className="size-3.5 mr-1.5" />
-            Tambah Guru
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="text-xs h-9" onClick={() => setImportOpen(true)}>
+              <Upload className="size-3.5 mr-1.5" />
+              Import
+            </Button>
+            <Button size="sm" className="text-xs h-9" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
+              <UserPlus className="size-3.5 mr-1.5" />
+              Tambah Guru
+            </Button>
+          </div>
         )}
       </div>
 
@@ -389,6 +415,8 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
         emptyText={teachers.length === 0 ? 'Belum ada data tenaga pendidik.' : 'Tidak ada guru yang sesuai pencarian.'}
         mobileCards
       />
+
+      {canManageAccounts && <ExcelImportDialog type="guru" open={importOpen} onOpenChange={setImportOpen} />}
 
       {/* Dialog edit data guru */}
       <Dialog open={editForm !== null} onOpenChange={(open) => !open && setEditForm(null)}>
@@ -817,6 +845,17 @@ function TeacherPositionsEditor({
                 </span>
                 <span className="block text-[11px] text-muted-foreground">
                   {tp.academic_years?.name ? `Tahun ajaran ${tp.academic_years.name}` : 'Tanpa tahun ajaran'}
+                </span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[11px] text-muted-foreground">Hak akses:</span>
+                  {positionAccessLabels(tp.positions).map((label) => (
+                    <Badge key={label} variant="outline" className="text-[10px] font-normal">
+                      {label}
+                    </Badge>
+                  ))}
+                  {positionAccessLabels(tp.positions).length === 0 && (
+                    <span className="text-[11px] italic text-muted-foreground">Tidak ada hak akses khusus</span>
+                  )}
                 </span>
               </div>
               <Button

@@ -31,6 +31,4 @@ export async function getPublishedProducts(): Promise<PublicProduct[]> {
   return (data ?? []).map((p) => ({ ...p, price: Number(p.price) })) as PublicProduct[];
 }
 
-export function formatRupiah(value: number): string {
-  return `Rp ${Math.round(value).toLocaleString('id-ID')}`;
-}
+export { formatRupiah } from '@/lib/utils';

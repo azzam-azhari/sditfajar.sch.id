@@ -14,9 +14,10 @@ import { Button } from "@/components/ui/button";
 interface SuccessReceiptProps {
   regNumber: string;
   academicYearName: string | null;
+  npsn: string;
 }
 
-export function SuccessReceipt({ regNumber, academicYearName }: SuccessReceiptProps) {
+export function SuccessReceipt({ regNumber, academicYearName, npsn }: SuccessReceiptProps) {
 
   const handlePrint = () => {
     if (typeof window !== "undefined") {
@@ -64,7 +65,7 @@ export function SuccessReceipt({ regNumber, academicYearName }: SuccessReceiptPr
                 Jl. Jati III No.04 RT 07/07, Jatijajar, Kec. Tapos, Kota Depok, Jawa Barat 16466.
               </p>
               <p className="text-[11px] font-mono text-muted-foreground">
-                NPSN: 10814529 • Telp: (021) 7788-9900 • Website: sditfajar.sch.id
+                NPSN: {npsn} • Telp: (021) 7788-9900 • Website: sditfajar.sch.id
               </p>
             </div>
           </div>

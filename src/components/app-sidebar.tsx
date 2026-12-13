@@ -39,6 +39,7 @@ import {
   BookMarked,
   Wallet,
   Receipt,
+  PiggyBank,
   GraduationCap as SchoolLogoIcon,
 } from "lucide-react"
 import type { Permission } from "@/constants/permissions"
@@ -46,6 +47,8 @@ import type { Permission } from "@/constants/permissions"
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   /** Permission efektif pengguna (role + jabatan guru); menyaring menu berbasis jabatan. */
   permissions?: Permission[];
+  /** Guru berjabatan Wali Kelas aktif: menu Tabungan Siswa. */
+  isHomeroom?: boolean;
   user?: {
     name: string
     email: string
@@ -71,7 +74,7 @@ function getPortalLabel(role: string): string {
   }
 }
 
-export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps) {
+export function AppSidebar({ user, permissions = [], isHomeroom = false, ...props }: AppSidebarProps) {
   const pathname = usePathname()
 
   // Tentukan role berdasarkan prop atau URL path
@@ -100,6 +103,11 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
       title: "Identitas Sekolah",
       url: "/dashboard/super-admin/settings",
       icon: <Settings2 className="size-4" />,
+    },
+    {
+      title: "Tahun Ajaran & Periode",
+      url: "/dashboard/admin/tahun-ajaran",
+      icon: <CalendarDays className="size-4" />,
     },
     {
       title: "Audit Log",
@@ -175,6 +183,11 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
       url: "/dashboard/admin/tagihan",
       icon: <Receipt className="size-4" />,
     },
+    {
+      title: "Tabungan Siswa",
+      url: "/dashboard/tabungan",
+      icon: <PiggyBank className="size-4" />,
+    },
   ]
 
   const adminNavDocs = [
@@ -229,6 +242,7 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
     { title: "Jadwal", url: "/dashboard/jadwal", icon: <CalendarDays className="size-4" /> },
     { title: "Presensi Guru", url: "/dashboard/guru/presensi", icon: <CalendarDays className="size-4" /> },
     { title: "Presensi Murid", url: "/dashboard/guru/presensi-siswa", icon: <UserCheck className="size-4" /> },
+    ...(isHomeroom || permissions.includes("tabungan.lihat") ? [{ title: "Tabungan Siswa", url: "/dashboard/tabungan", icon: <PiggyBank className="size-4" /> }] : []),
     { title: "Perizinan", url: "/dashboard/guru/perizinan", icon: <FileCheck2 className="size-4" /> },
     ...(permissions.includes("laporan.lihat_semua") ? [{ title: "Rekap Presensi Guru", url: "/dashboard/guru/rekap-presensi", icon: <FileSpreadsheet className="size-4" /> }] : []),
     { title: "Tahsin & Tahfidz", url: "/dashboard/guru/tahfidz", icon: <BookMarked className="size-4" /> },
@@ -259,6 +273,7 @@ export function AppSidebar({ user, permissions = [], ...props }: AppSidebarProps
     { title: "Jadwal Anak", url: "/dashboard/jadwal", icon: <CalendarDays className="size-4" /> },
     { title: "Presensi Anak", url: "/dashboard/wali-murid/absensi", icon: <CalendarDays className="size-4" /> },
     { title: "Hafalan Anak", url: "/dashboard/wali-murid/tahfidz", icon: <BookMarked className="size-4" /> },
+    { title: "Tabungan Anak", url: "/dashboard/wali-murid/tabungan", icon: <PiggyBank className="size-4" /> },
     { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
     { title: "Marketplace", url: "/dashboard/wali-murid/marketplace", icon: <ShoppingBag className="size-4" /> },
     { title: "Tagihan & Pembayaran", url: "/dashboard/wali-murid/tagihan", icon: <Receipt className="size-4" /> },

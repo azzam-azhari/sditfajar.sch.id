@@ -1,6 +1,7 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { SCHOOL } from '@/lib/seo/site';
 
 /**
  * Data referensi sekolah yang jarang berubah (tahun ajaran, semester aktif), di-cache
@@ -35,4 +36,15 @@ export async function getActiveSemester(): Promise<{ id: string; name: string } 
     .limit(1)
     .maybeSingle();
   return data ? { id: data.id, name: data.name } : null;
+}
+
+export const SCHOOL_NPSN_TAG = 'school-npsn';
+
+/** NPSN sekolah dari Pengaturan Super Admin (publik); jatuh ke konstanta SEO bila belum diisi. */
+export async function getSchoolNpsn(): Promise<string> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(SCHOOL_NPSN_TAG);
+  const { data } = await createAdminClient().from('school_settings').select('npsn').limit(1).maybeSingle();
+  return data?.npsn || SCHOOL.npsn;
 }

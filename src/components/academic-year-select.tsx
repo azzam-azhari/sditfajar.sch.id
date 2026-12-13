@@ -8,10 +8,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 export type AcademicYearOption = { id: string; name: string; is_active: boolean }
 
-export function AcademicYearSelect({ years }: { years: AcademicYearOption[] }) {
+export function AcademicYearSelect({ years, semesterLabel }: { years: AcademicYearOption[]; semesterLabel?: string | null }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const activeId = years.find((y) => y.is_active)?.id
+  const active = years.find((y) => y.is_active)
+  const activeId = active?.id
 
   if (years.length === 0) return null
 
@@ -30,13 +31,23 @@ export function AcademicYearSelect({ years }: { years: AcademicYearOption[] }) {
 
   return (
     <Select value={activeId} onValueChange={handleChange} disabled={pending}>
-      <SelectTrigger className="w-36 text-xs" aria-label="Tahun ajaran aktif">
-        <SelectValue placeholder="Tahun ajaran" />
+      <SelectTrigger className="w-auto min-w-36 text-xs" aria-label="Tahun ajaran aktif">
+        <SelectValue placeholder="Tahun ajaran">
+          {active && (
+            <span className="whitespace-nowrap">
+              T.A {active.name}
+              {semesterLabel && <span className="ml-1 font-semibold uppercase text-primary">{semesterLabel}</span>}
+            </span>
+          )}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {years.map((y) => (
           <SelectItem key={y.id} value={y.id} className="text-xs">
-            {y.name}
+            T.A {y.name}
+            {y.id === activeId && semesterLabel && (
+              <span className="ml-1 font-semibold uppercase text-primary">{semesterLabel}</span>
+            )}
           </SelectItem>
         ))}
       </SelectContent>

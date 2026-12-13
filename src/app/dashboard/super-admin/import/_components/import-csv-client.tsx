@@ -15,6 +15,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { toast } from 'sonner';
+import { downloadCredentialsCsv } from '@/lib/credentials-csv';
 import {
   validateCsvDataAction,
   commitCsvBatchAction,
@@ -52,15 +53,7 @@ export function ImportCsvClient({ initialBatches }: { initialBatches: BatchHisto
   const [credentials, setCredentials] = React.useState<ImportedCredential[] | null>(null);
 
   const downloadCredentials = () => {
-    if (!credentials) return;
-    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const csv = ['nama,login,kata_sandi_awal', ...credentials.map((c) => [c.name, c.login, c.initialPassword].map(escape).join(','))].join('\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `akun-import-${entityType}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (credentials) downloadCredentialsCsv(credentials, `akun-import-${entityType}.csv`);
   };
 
   // Hasil Validasi

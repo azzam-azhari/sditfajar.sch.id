@@ -8,11 +8,12 @@ import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { removeSchoolLogoAction, updateSchoolSettingsAction, updateSchoolLogoAction } from '@/actions/super-admin.actions';
 import { useRouter } from 'next/navigation';
-import { School, Phone, Mail, MapPin, Globe, Save, ImageUp, Trash2 } from 'lucide-react';
+import { School, Hash, Phone, Mail, MapPin, Globe, Save, ImageUp, Trash2 } from 'lucide-react';
 
 interface SchoolSettingsItem {
   id?: string;
   school_name?: string;
+  npsn?: string | null;
   address?: string | null;
   phone?: string | null;
   whatsapp?: string | null;
@@ -56,6 +57,7 @@ export function SchoolSettingsForm({
   const [schoolName, setSchoolName] = React.useState(
     initialSettings?.school_name || 'SDIT Fajar'
   );
+  const [npsn, setNpsn] = React.useState(initialSettings?.npsn || '');
   const [address, setAddress] = React.useState(
     initialSettings?.address || 'Jl. H. Dimun Raya No. 45, Sukamaju, Cilodong, Kota Depok, Jawa Barat'
   );
@@ -77,6 +79,7 @@ export function SchoolSettingsForm({
     startTransition(async () => {
       const res = await updateSchoolSettingsAction({
         school_name: schoolName,
+        npsn,
         address,
         phone,
         whatsapp,
@@ -154,6 +157,23 @@ export function SchoolSettingsForm({
               value={schoolName}
               onChange={(e) => setSchoolName(e.target.value)}
               className="text-xs h-9"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs flex items-center gap-1.5">
+              <Hash className="size-3 text-muted-foreground" />
+              NPSN (Nomor Pokok Sekolah Nasional)
+            </Label>
+            <Input
+              required
+              inputMode="numeric"
+              maxLength={8}
+              pattern="\d{8}"
+              title="NPSN terdiri dari 8 digit angka"
+              value={npsn}
+              onChange={(e) => setNpsn(e.target.value.replace(/\D/g, ''))}
+              className="text-xs h-9 font-mono sm:w-48"
             />
           </div>
 

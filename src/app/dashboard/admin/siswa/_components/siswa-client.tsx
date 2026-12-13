@@ -30,13 +30,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { updateStudentBiodataAction } from '@/actions/academic.actions';
+import { ExcelImportDialog } from '@/components/common/excel-import-dialog';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { createStudentAction, deleteStudentAction, resetStudentPasswordAction, updateStudentAction } from '@/actions/student.actions';
 import { DatePicker } from "@/components/common/date-picker";
-import { Search, Edit, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
+import { Search, Edit, CheckCircle2, XCircle, MoreHorizontal, Plus, KeyRound, Trash2, Upload } from 'lucide-react';
+
+const NO_CLASS = '__none__';
 
 export interface StudentItem {
   id: string;
@@ -81,8 +86,11 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
   const [search, setSearch] = React.useState(filters.q);
   const [isPending, startTransition] = React.useTransition();
 
-  // Edit Modal State
+  // Dialog tambah/ubah murid: satu form; editStudent null + formOpen = tambah.
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [importOpen, setImportOpen] = React.useState(false);
   const [editStudent, setEditStudent] = React.useState<StudentItem | null>(null);
+  const [name, setName] = React.useState('');
   const [nis, setNis] = React.useState('');
   const [nisn, setNisn] = React.useState('');
   const [gender, setGender] = React.useState<'L' | 'P'>('L');
@@ -90,9 +98,29 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
   const [birthDate, setBirthDate] = React.useState('');
   const [address, setAddress] = React.useState('');
   const [isActive, setIsActive] = React.useState(true);
+  const [classroomId, setClassroomId] = React.useState(NO_CLASS);
+  const [toDelete, setToDelete] = React.useState<StudentItem | null>(null);
+  const [credential, setCredential] = React.useState<{ name: string; login: string; password: string } | null>(null);
+
+  const activeClassroomId = (student: StudentItem) => student.class_students?.[0]?.classrooms?.id ?? NO_CLASS;
+
+  const openCreateModal = () => {
+    setEditStudent(null);
+    setName('');
+    setNis('');
+    setNisn('');
+    setGender('L');
+    setBirthPlace('');
+    setBirthDate('');
+    setAddress('');
+    setIsActive(true);
+    setClassroomId(NO_CLASS);
+    setFormOpen(true);
+  };
 
   const openEditModal = (student: StudentItem) => {
     setEditStudent(student);
+    setName(student.profiles?.name ?? '');
     setNis(student.nis);
     setNisn(student.nisn || '');
     setGender(student.gender === 'P' ? 'P' : 'L');
@@ -100,30 +128,62 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     setBirthDate(student.birth_date || '2019-01-01');
     setAddress(student.address || '');
     setIsActive(student.is_active);
+    setClassroomId(activeClassroomId(student));
+    setFormOpen(true);
   };
 
-  const handleUpdate = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editStudent) return;
+    const payload = {
+      name,
+      nis,
+      nisn: nisn || null,
+      gender,
+      birth_place: birthPlace,
+      birth_date: birthDate,
+      address: address || null,
+      classroom_id: classroomId === NO_CLASS ? null : classroomId,
+    };
 
     startTransition(async () => {
-      const res = await updateStudentBiodataAction(editStudent.id, {
-        nis,
-        nisn: nisn || null,
-        gender,
-        birth_place: birthPlace,
-        birth_date: birthDate,
-        address: address || null,
-        is_active: isActive,
-      });
+      if (editStudent) {
+        const res = await updateStudentAction({ id: editStudent.id, ...payload, is_active: isActive });
+        if (res.success) {
+          toast.success(res.message);
+          setFormOpen(false);
+          router.refresh();
+        } else toast.error(res.error);
+      } else {
+        const res = await createStudentAction(payload);
+        if (res.success) {
+          toast.success(res.message);
+          setFormOpen(false);
+          setCredential({ name, login: res.data.login, password: res.data.initialPassword });
+          router.refresh();
+        } else toast.error(res.error);
+      }
+    });
+  };
 
+  const handleResetPassword = (student: StudentItem) => {
+    startTransition(async () => {
+      const res = await resetStudentPasswordAction(student.id);
       if (res.success) {
         toast.success(res.message);
-        setEditStudent(null);
+        setCredential({ name: student.profiles?.name ?? 'Murid', login: student.nis, password: res.data.temporaryPassword });
+      } else toast.error(res.error);
+    });
+  };
+
+  const handleDelete = () => {
+    if (!toDelete) return;
+    startTransition(async () => {
+      const res = await deleteStudentAction(toDelete.id);
+      if (res.success) {
+        toast.success(res.message);
         router.refresh();
-      } else {
-        toast.error(res.error);
-      }
+      } else toast.error(res.error);
+      setToDelete(null);
     });
   };
 
@@ -205,11 +265,20 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
+          <DropdownMenuContent align="end" className="w-44">
             <DropdownMenuLabel>Aksi Murid</DropdownMenuLabel>
             <DropdownMenuItem onClick={() => openEditModal(item)} className="cursor-pointer">
               <Edit className="size-3.5 mr-2" />
-              Edit Biodata
+              Edit Murid
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleResetPassword(item)} className="cursor-pointer">
+              <KeyRound className="size-3.5 mr-2" />
+              Reset Password
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setToDelete(item)} className="cursor-pointer text-destructive focus:text-destructive">
+              <Trash2 className="size-3.5 mr-2" />
+              Hapus
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -248,6 +317,14 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
             </SelectContent>
           </Select>
         </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="h-9 gap-1 text-xs" onClick={() => setImportOpen(true)}>
+            <Upload className="size-3.5" /> Import
+          </Button>
+          <Button size="sm" className="h-9 gap-1 text-xs" onClick={openCreateModal}>
+            <Plus className="size-3.5" /> Tambah Murid
+          </Button>
+        </div>
       </div>
 
       <div aria-busy={isLoading} className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')}>
@@ -261,19 +338,26 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
         <TablePagination page={page} pageSize={pageSize} total={total} />
       </div>
 
-      {/* Modal Edit Biodata Murid */}
-      <Dialog open={!!editStudent} onOpenChange={() => setEditStudent(null)}>
-        <DialogContent className="sm:max-w-md">
+      {/* Dialog tambah / ubah murid */}
+      <Dialog open={formOpen} onOpenChange={(open) => !open && setFormOpen(false)}>
+        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">
-              Edit Biodata Pokok Murid
+              {editStudent ? 'Edit Data Murid' : 'Tambah Murid'}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Nama murid: <span className="font-semibold text-foreground">{editStudent?.profiles?.name}</span>
+              {editStudent
+                ? 'Ubah biodata, status, atau pindahkan murid ke rombel lain.'
+                : 'Akun murid dibuat otomatis. Login memakai NIS; password awal ditampilkan sekali setelah disimpan.'}
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleUpdate} className="space-y-3.5 py-2">
+          <form onSubmit={handleSubmit} className="space-y-3.5 py-2">
+            <div className="space-y-1">
+              <Label className="text-xs">Nama Lengkap</Label>
+              <Input required value={name} onChange={(e) => setName(e.target.value)} className="text-xs h-8" />
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">NIS (Nomor Induk)</Label>
@@ -346,26 +430,73 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
               />
             </div>
 
-            <div className="flex items-center space-x-2 pt-1">
-              <Checkbox
-                id="studentActive"
-                checked={isActive}
-                onCheckedChange={(checked) => setIsActive(!!checked)}
-              />
-              <label htmlFor="studentActive" className="text-xs text-muted-foreground">
-                Murid berstatus aktif belajar
-              </label>
+            <div className="space-y-1">
+              <Label className="text-xs">Rombongan Belajar</Label>
+              <Select value={classroomId} onValueChange={setClassroomId}>
+                <SelectTrigger className="text-xs h-8"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CLASS}>Tanpa rombel</SelectItem>
+                  {classrooms.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
+            {editStudent && (
+              <div className="flex items-center space-x-2 pt-1">
+                <Checkbox id="studentActive" checked={isActive} onCheckedChange={(checked) => setIsActive(!!checked)} />
+                <label htmlFor="studentActive" className="text-xs text-muted-foreground">
+                  Murid berstatus aktif belajar
+                </label>
+              </div>
+            )}
+
             <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setEditStudent(null)}>
+              <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setFormOpen(false)}>
                 Batal
               </Button>
               <Button type="submit" size="sm" className="text-xs" disabled={isPending}>
-                {isPending ? 'Menyimpan...' : 'Simpan Biodata'}
+                {isPending ? 'Menyimpan...' : editStudent ? 'Simpan Perubahan' : 'Tambah Murid'}
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <ExcelImportDialog type="siswa" open={importOpen} onOpenChange={setImportOpen} />
+
+      <ConfirmDialog
+        open={toDelete !== null}
+        onOpenChange={(open) => !open && setToDelete(null)}
+        title="Hapus murid?"
+        description={
+          toDelete
+            ? `${toDelete.profiles?.name ?? 'Murid'} (NIS ${toDelete.nis}) beserta akunnya akan dihapus permanen. Murid yang sudah punya riwayat (presensi, nilai, tabungan, tagihan, dll.) tidak dapat dihapus; nonaktifkan saja.`
+            : undefined
+        }
+        pending={isPending}
+        onConfirm={handleDelete}
+      />
+
+      <Dialog open={credential !== null} onOpenChange={(open) => !open && setCredential(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold">Kredensial Murid</DialogTitle>
+            <DialogDescription className="text-xs">
+              Catat sekarang; password hanya tampil sekali. Murid wajib menggantinya saat login pertama.
+            </DialogDescription>
+          </DialogHeader>
+          {credential && (
+            <dl className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-xs">
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Nama</dt><dd className="font-medium">{credential.name}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Login (NIS)</dt><dd className="font-mono">{credential.login}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Password</dt><dd className="font-mono font-bold select-all">{credential.password}</dd></div>
+            </dl>
+          )}
+          <DialogFooter>
+            <Button size="sm" className="text-xs" onClick={() => setCredential(null)}>Tutup</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

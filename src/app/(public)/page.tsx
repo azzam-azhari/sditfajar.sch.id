@@ -1,5 +1,6 @@
 import { pageMeta } from "@/lib/seo/site";
-import { FAQ_UMUM } from "@/lib/seo/faq";
+import { faqUmum } from "@/lib/seo/faq";
+import { getSchoolNpsn } from "@/lib/data/reference";
 import { FaqSection } from "@/components/seo/faq-section";
 import * as React from "react";
 import Link from "next/link";
@@ -29,7 +30,8 @@ export const metadata = pageMeta({
   absoluteTitle: true,
 });
 
-export default function HomePage() {
+export default async function HomePage() {
+  const npsn = await getSchoolNpsn();
   return (
     <div className="space-y-10 pb-16 sm:space-y-16 sm:pb-20 md:space-y-24">
 
@@ -511,7 +513,7 @@ export default function HomePage() {
 
       {/* 8. FAQ SECTION (sekaligus schema FAQPage) */}
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <FaqSection items={FAQ_UMUM} />
+        <FaqSection items={faqUmum(npsn)} />
       </div>
 
       {/* 9. FINAL CTA */}

@@ -77,7 +77,13 @@ function buildCrumbs(pathname: string): { href: string; label: string }[] {
   return crumbs
 }
 
-export function SiteHeader({ academicYears }: { academicYears?: AcademicYearOption[] }) {
+export function SiteHeader({
+  academicYears,
+  semesterLabel,
+}: {
+  academicYears?: AcademicYearOption[]
+  semesterLabel?: string | null
+}) {
   const pathname = usePathname()
   const crumbs = buildCrumbs(pathname)
 
@@ -113,7 +119,7 @@ export function SiteHeader({ academicYears }: { academicYears?: AcademicYearOpti
           </Breadcrumb>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {academicYears && <AcademicYearSelect years={academicYears} />}
+          {academicYears && <AcademicYearSelect years={academicYears} semesterLabel={semesterLabel} />}
           <ThemeToggle />
         </div>
       </div>

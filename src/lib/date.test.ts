@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jakartaIsoDow, jakartaMonth, jakartaToday, monthRange } from './date';
+import { jakartaIsoDow, jakartaMonth, jakartaToday, monthRange, resolveMonthYearFilter } from './date';
 
 describe('tanggal Asia/Jakarta (UTC+7)', () => {
   it('pukul 23.30 UTC sudah hari berikutnya di Jakarta', () => {
@@ -29,5 +29,25 @@ describe('monthRange', () => {
 
   it('November 30 hari', () => {
     expect(monthRange('2026-11')).toEqual({ start: '2026-11-01', end: '2026-11-30' });
+  });
+});
+
+describe('resolveMonthYearFilter', () => {
+  const today = '2026-12-14';
+  it('tanpa parameter = tahun & bulan berjalan', () => {
+    expect(resolveMonthYearFilter({}, today)).toEqual({ year: '2026', month: '12' });
+  });
+  it('tahun lain tanpa bulan = setahun penuh', () => {
+    expect(resolveMonthYearFilter({ tahun: '2025' }, today)).toEqual({ year: '2025', month: null });
+  });
+  it('tahun=semua mengosongkan bulan juga', () => {
+    expect(resolveMonthYearFilter({ tahun: 'semua', bulan: '03' }, today)).toEqual({ year: null, month: null });
+  });
+  it('bulan=semua pada tahun berjalan = setahun penuh', () => {
+    expect(resolveMonthYearFilter({ tahun: '2026', bulan: 'semua' }, today)).toEqual({ year: '2026', month: null });
+  });
+  it('bulan valid dipakai; nilai ngawur jatuh ke default', () => {
+    expect(resolveMonthYearFilter({ tahun: '2026', bulan: '03' }, today)).toEqual({ year: '2026', month: '03' });
+    expect(resolveMonthYearFilter({ tahun: 'abc', bulan: '13' }, today)).toEqual({ year: '2026', month: '12' });
   });
 });

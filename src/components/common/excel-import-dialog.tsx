@@ -1,0 +1,181 @@
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { Download, FileSpreadsheet } from 'lucide-react';
+import { FileDropzone } from '@/components/common/file-dropzone';
+import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { downloadCredentialsCsv } from '@/lib/credentials-csv';
+import {
+  commitCsvBatchAction,
+  validateExcelAction,
+  type ImportedCredential,
+  type CsvValidationError,
+  type CsvValidationResult,
+  type ImportCsvRow,
+} from '@/actions/import.actions';
+
+const MAX_BYTES = 1024 * 1024;
+
+const errorColumns: ZebraColumn<CsvValidationError>[] = [
+  { header: 'Baris', accessorKey: 'rowNumber', isMono: true },
+  { header: 'Kolom', cell: (e) => e.field || '-', isMono: true },
+  { header: 'Masalah', accessorKey: 'message', cardSlot: 'full' },
+];
+
+const ENTITY = {
+  siswa: { label: 'Murid', noun: 'murid', credentialsFile: 'akun-murid.csv' },
+  guru: { label: 'Guru', noun: 'guru', credentialsFile: 'akun-guru.csv' },
+  wali_murid: { label: 'Wali Murid', noun: 'wali murid', credentialsFile: 'akun-wali-murid.csv' },
+} as const;
+
+/**
+ * Import Excel (.xlsx) murid/guru. Murid memakai kata sandi pola tetap, jadi cukup toast;
+ * guru memakai kata sandi acak, sehingga daftar akun harus diunduh sekali setelah import.
+ */
+export function ExcelImportDialog({
+  type,
+  open,
+  onOpenChange,
+}: {
+  type: 'siswa' | 'guru' | 'wali_murid';
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const entity = ENTITY[type];
+  const templateUrl = `/api/import/template?type=${type}&format=xlsx`;
+  const router = useRouter();
+  const [isPending, startTransition] = React.useTransition();
+  const [file, setFile] = React.useState<File | null>(null);
+  const [result, setResult] = React.useState<CsvValidationResult<ImportCsvRow> | null>(null);
+  const [credentials, setCredentials] = React.useState<ImportedCredential[] | null>(null);
+
+  const reset = () => {
+    setFile(null);
+    setResult(null);
+    setCredentials(null);
+  };
+
+  const close = (next: boolean) => {
+    if (isPending) return;
+    onOpenChange(next);
+    if (!next) reset();
+  };
+
+  const check = () => {
+    if (!file) return;
+    const form = new FormData();
+    form.set('file', file);
+    startTransition(async () => {
+      const res = await validateExcelAction(type, form);
+      if (res.success) setResult(res.data);
+      else {
+        setResult(null);
+        toast.error(res.error);
+      }
+    });
+  };
+
+  const commit = () => {
+    if (!result?.isValid) return;
+    startTransition(async () => {
+      const res = await commitCsvBatchAction(type, result.validRows);
+      if (res.success) {
+        toast.success('Import Data Berhasil');
+        router.refresh();
+        if (type !== 'siswa') setCredentials(res.data.credentials);
+        else close(false);
+      } else toast.error(res.error);
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base font-semibold">{credentials ? 'Import Data Berhasil' : `Import Data ${entity.label} (Excel)`}</DialogTitle>
+          <DialogDescription className="text-xs">
+            {credentials
+              ? `Kata sandi awal ${credentials.length} akun hanya tampil sekali. Unduh dan bagikan secara aman.`
+              : `Unduh template, isi data ${entity.noun}, lalu pilih berkas .xlsx untuk diperiksa sebelum diimpor.`}
+          </DialogDescription>
+        </DialogHeader>
+
+        {credentials ? (
+          <div className="py-2">
+            <Button size="sm" className="gap-1.5 text-xs" onClick={() => downloadCredentialsCsv(credentials, entity.credentialsFile)}>
+              <Download className="size-3.5" /> Unduh Akun (CSV)
+            </Button>
+          </div>
+        ) : (
+        <div className="space-y-4 py-2">
+            <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
+              <a href={templateUrl} download>
+                <FileSpreadsheet className="size-3.5" /> Unduh Template Excel
+              </a>
+            </Button>
+
+            <FileDropzone
+              file={file}
+              onChange={(f) => {
+                setFile(f);
+                setResult(null);
+              }}
+              accept={['.xlsx']}
+              maxSizeBytes={MAX_BYTES}
+              onReject={(message) => toast.error(message)}
+            />
+
+            {result && (
+              <div className="space-y-2">
+                <p className="text-xs">
+                  <strong className="font-mono">{result.validRows.length}</strong> dari{' '}
+                  <strong className="font-mono">{result.totalRows}</strong> baris valid
+                  {result.errors.length > 0 && (
+                    <>
+                      , <strong className="font-mono text-destructive">{result.errors.length}</strong> masalah ditemukan. Perbaiki berkas lalu pilih ulang.
+                    </>
+                  )}
+                  .
+                </p>
+                {result.errors.length > 0 && (
+                  <ZebraDataTable<CsvValidationError>
+                    mobileCards
+                    data={result.errors}
+                    columns={errorColumns}
+                    keyExtractor={(e, i) => `${e.rowNumber}-${e.field}-${i}`}
+                  />
+                )}
+              </div>
+            )}
+        </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" size="sm" className="text-xs" disabled={isPending} onClick={() => close(false)}>
+            {credentials ? 'Tutup' : 'Batal'}
+          </Button>
+          {credentials ? null : result?.isValid ? (
+            <Button size="sm" className="text-xs" disabled={isPending} onClick={commit}>
+              {isPending ? 'Mengimpor…' : `Import ${result.validRows.length} ${entity.label}`}
+            </Button>
+          ) : (
+            <Button size="sm" className="text-xs" disabled={!file || isPending} onClick={check}>
+              {isPending ? 'Memeriksa…' : 'Periksa Berkas'}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
