@@ -146,23 +146,26 @@ export function AnnouncementManager({
         data={rows}
         keyExtractor={(r) => r.id}
         emptyText="Belum ada pengumuman."
+        mobileCards
         columns={[
           {
             header: 'Pengumuman',
+            cardSlot: 'title',
             cell: (r) => (
-              <div className="space-y-0.5">
+              <div className="min-w-0 space-y-0.5 break-words">
                 <div className="font-medium text-foreground">{r.title}</div>
                 <div className="text-xs text-muted-foreground line-clamp-1">{r.content}</div>
               </div>
             ),
           },
-          { header: 'Target', cell: (r) => <span className="text-xs">{targetText(r)}</span> },
-          { header: 'Status', cell: (r) => <StatusBadge status={STATUS_LABEL[r.status]} variant={STATUS_VARIANT[r.status]} size="sm" /> },
+          { header: 'Target', cardSlot: 'full', cell: (r) => <span className="text-xs">{targetText(r)}</span> },
+          { header: 'Status', cardSlot: 'title', cell: (r) => <StatusBadge status={STATUS_LABEL[r.status]} variant={STATUS_VARIANT[r.status]} size="sm" /> },
           { header: 'Terbit', isMono: true, cell: (r) => formatDateTime(r.published_at) },
           { header: 'Pembuat', cell: (r) => <span className="text-xs">{r.profiles?.name ?? '-'}</span> },
           {
             header: 'Aksi',
             align: 'right',
+            cardSlot: 'footer',
             cell: (r) =>
               canEdit(r) ? (
                 <div className="flex justify-end gap-1">

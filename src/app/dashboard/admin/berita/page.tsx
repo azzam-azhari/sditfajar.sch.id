@@ -38,7 +38,7 @@ export default async function AdminBeritaPage() {
         </p>
       </div>
 
-      <BeritaClient initialPosts={(posts as unknown as NewsItem[]) || []} />
+      <BeritaClient posts={(posts as unknown as NewsItem[]) || []} />
     </div>
   );
 }
