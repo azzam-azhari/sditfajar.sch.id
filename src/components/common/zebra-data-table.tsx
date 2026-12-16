@@ -174,7 +174,7 @@ export function ZebraDataTable<T>({
                   </dl>
                 )}
                 {footers.map((col, i) => (
-                  <div key={i} className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3">
+                  <div key={i} className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3 empty:hidden">
                     {renderCell(col, item, rowIndex)}
                   </div>
                 ))}

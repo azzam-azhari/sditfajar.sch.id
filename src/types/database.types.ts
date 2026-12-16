@@ -2110,6 +2110,131 @@ export type Database = {
           },
         ]
       }
+      student_achievements: {
+        Row: {
+          achieved_on: string
+          class_name: string | null
+          created_at: string
+          description: string | null
+          id: string
+          level: string
+          photo_path: string | null
+          placement: string | null
+          recorded_by: string | null
+          student_id: string
+          student_name: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_on: string
+          class_name?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          level: string
+          photo_path?: string | null
+          placement?: string | null
+          recorded_by?: string | null
+          student_id: string
+          student_name?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          achieved_on?: string
+          class_name?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          level?: string
+          photo_path?: string | null
+          placement?: string | null
+          recorded_by?: string | null
+          student_id?: string
+          student_name?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_achievements_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_achievements_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_violations: {
+        Row: {
+          action_taken: string | null
+          category: string
+          class_name: string | null
+          created_at: string
+          description: string
+          id: string
+          occurred_on: string
+          points: number
+          recorded_by: string | null
+          student_id: string
+          student_name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action_taken?: string | null
+          category: string
+          class_name?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          occurred_on: string
+          points: number
+          recorded_by?: string | null
+          student_id: string
+          student_name?: string
+          updated_at?: string
+        }
+        Update: {
+          action_taken?: string | null
+          category?: string
+          class_name?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          occurred_on?: string
+          points?: number
+          recorded_by?: string | null
+          student_id?: string
+          student_name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_violations_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_violations_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_savings: {
         Row: {
           amount: number
@@ -2950,6 +3075,25 @@ export type Database = {
           p_transfer_date: string
         }
         Returns: string
+      }
+      student_record_options: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          class_name: string | null
+          name: string
+          nis: string
+          student_id: string
+        }[]
+      }
+      student_violation_recap: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          class_name: string | null
+          incidents: number
+          student_id: string
+          student_name: string
+          total_points: number
+        }[]
       }
       student_savings_recap: {
         Args: { p_classroom_id: string }
