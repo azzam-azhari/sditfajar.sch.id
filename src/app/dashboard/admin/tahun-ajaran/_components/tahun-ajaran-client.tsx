@@ -355,10 +355,11 @@ export function TahunAjaranClient({
           </DialogHeader>
 
           <form onSubmit={handleSaveSemester} className="space-y-3.5 py-2">
-            <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0 space-y-1">
               <Label className="text-xs">Tahun Ajaran</Label>
               <Select value={semYearId} onValueChange={changeSemYear}>
-                <SelectTrigger className="text-xs h-8">
+                <SelectTrigger className="text-xs h-8 w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -371,10 +372,10 @@ export function TahunAjaranClient({
               </Select>
             </div>
 
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <Label className="text-xs">Nama Semester</Label>
               <Select value={semTerm} onValueChange={(v) => setSemTerm(v as SemesterTerm)}>
-                <SelectTrigger className="text-xs h-8">
+                <SelectTrigger className="text-xs h-8 w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -385,6 +386,7 @@ export function TahunAjaranClient({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">

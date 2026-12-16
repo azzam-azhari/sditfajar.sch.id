@@ -13,7 +13,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Search, Eye, History } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Search, Eye, History, X } from 'lucide-react';
+
+const ALL = 'all';
+const actorName = (log: AuditLogItem) => log.profiles?.name || 'Sistem / Super Admin';
+const uniqueSorted = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, 'id'));
 
 export interface AuditLogItem {
   id: string;
@@ -31,16 +36,29 @@ export interface AuditLogItem {
 export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }) {
   const [logs] = React.useState<AuditLogItem[]>(initialLogs);
   const [search, setSearch] = React.useState('');
+  const [entity, setEntity] = React.useState(ALL);
+  const [actor, setActor] = React.useState(ALL);
   const [selectedMeta, setSelectedMeta] = React.useState<AuditLogItem | null>(null);
+
+  const entityOptions = React.useMemo(() => uniqueSorted(logs.map((l) => l.entity_type)), [logs]);
+  const actorOptions = React.useMemo(() => uniqueSorted(logs.map(actorName)), [logs]);
+  const hasFilter = search !== '' || entity !== ALL || actor !== ALL;
+  const resetFilters = () => {
+    setSearch('');
+    setEntity(ALL);
+    setActor(ALL);
+  };
 
   const filtered = React.useMemo(() => {
     return logs.filter((l) => {
+      if (entity !== ALL && l.entity_type !== entity) return false;
+      if (actor !== ALL && actorName(l) !== actor) return false;
       const matchAction = l.action.toLowerCase().includes(search.toLowerCase());
       const matchEntity = l.entity_type.toLowerCase().includes(search.toLowerCase());
       const matchActor = l.profiles?.name?.toLowerCase().includes(search.toLowerCase());
       return matchAction || matchEntity || matchActor;
     });
-  }, [logs, search]);
+  }, [logs, search, entity, actor]);
 
   const columns: ZebraColumn<AuditLogItem>[] = [
     {
@@ -64,7 +82,7 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
       cell: (item) => (
         <div>
           <span className="font-medium text-foreground text-xs block">
-            {item.profiles?.name || 'Sistem / Super Admin'}
+            {actorName(item)}
           </span>
           <span className="text-[10px] text-muted-foreground font-mono">
             {item.profiles?.role || 'service_role'}
@@ -116,8 +134,8 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 max-w-sm">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative w-full sm:w-72">
           <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
           <Input
             placeholder="Cari aksi, entitas, atau nama aktor..."
@@ -126,12 +144,43 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
             className="pl-8 text-xs h-9"
           />
         </div>
+
+        <Select value={entity} onValueChange={setEntity}>
+          <SelectTrigger className="h-9 w-full text-xs sm:w-52" aria-label="Filter tabel entitas">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">Semua tabel entitas</SelectItem>
+            {entityOptions.map((name) => (
+              <SelectItem key={name} value={name} className="text-xs font-mono">{name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={actor} onValueChange={setActor}>
+          <SelectTrigger className="h-9 w-full text-xs sm:w-52" aria-label="Filter aktor pelaksana">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL} className="text-xs">Semua aktor pelaksana</SelectItem>
+            {actorOptions.map((name) => (
+              <SelectItem key={name} value={name} className="text-xs">{name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {hasFilter && (
+          <Button variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground" onClick={resetFilters}>
+            <X className="size-3.5" />
+            Reset
+          </Button>
+        )}
       </div>
 
       <ZebraDataTable
         data={filtered}
         columns={columns}
-        emptyText="Belum ada rekam audit log sistem yang tercatat."
+        emptyText={hasFilter ? 'Tidak ada audit log yang cocok dengan filter.' : 'Belum ada rekam audit log sistem yang tercatat.'}
       />
 
       {/* Modal Detail JSON Metadata */}

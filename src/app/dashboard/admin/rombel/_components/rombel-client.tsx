@@ -325,7 +325,7 @@ export function RombelClient({
               <div className="space-y-1">
                 <Label className="text-xs">Tingkat Kelas</Label>
                 <Select value={classId} onValueChange={setClassId}>
-                  <SelectTrigger className="text-xs h-8">
+                  <SelectTrigger className="text-xs h-8 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -341,7 +341,7 @@ export function RombelClient({
               <div className="space-y-1">
                 <Label className="text-xs">Tahun Ajaran</Label>
                 <Select value={yearId} onValueChange={setYearId}>
-                  <SelectTrigger className="text-xs h-8">
+                  <SelectTrigger className="text-xs h-8 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -357,7 +357,7 @@ export function RombelClient({
 
             <div className="space-y-1">
               <Label className="text-xs">Wali Kelas (Guru Pembina)</Label>
-              <div className="flex min-h-8 items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-1.5">
+              <div className="flex min-h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted/40 px-2.5 py-1.5">
                 {editing?.teachers?.profiles?.name ? (
                   <span className="text-xs font-medium text-foreground">{editing.teachers.profiles.name}</span>
                 ) : (
