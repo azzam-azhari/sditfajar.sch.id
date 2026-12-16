@@ -4,8 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
-import { NavDocuments } from "@/components/nav-documents"
-import { NavMain } from "@/components/nav-main"
+import { NavMain, type NavEntry, type NavGroup, type NavLink } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
 import {
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/sidebar"
 import {
   LayoutDashboard,
+  Database,
   Users,
   BriefcaseBusiness,
   ShieldCheck,
@@ -40,7 +40,10 @@ import {
   Wallet,
   Receipt,
   PiggyBank,
+  Trophy,
+  TriangleAlert,
   GraduationCap as SchoolLogoIcon,
+  type LucideIcon,
 } from "lucide-react"
 import type { Permission } from "@/constants/permissions"
 
@@ -87,196 +90,131 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     role: currentRole,
   }
 
-  // Navigasi Super Admin
-  const superAdminNavMain = [
-    {
-      title: "Dashboard",
-      url: "/dashboard/super-admin",
-      icon: <LayoutDashboard className="size-4" />,
-    },
-    {
-      title: "Manajemen Pengguna",
-      url: "/dashboard/super-admin/users",
-      icon: <Users className="size-4" />,
-    },
-    {
-      title: "Identitas Sekolah",
-      url: "/dashboard/super-admin/settings",
-      icon: <Settings2 className="size-4" />,
-    },
-    {
-      title: "Tahun Ajaran & Periode",
-      url: "/dashboard/admin/tahun-ajaran",
-      icon: <CalendarDays className="size-4" />,
-    },
-    {
-      title: "Audit Log",
-      url: "/dashboard/super-admin/audit-logs",
-      icon: <History className="size-4" />,
-    },
-    {
-      title: "Import CSV Massal",
-      url: "/dashboard/super-admin/import",
-      icon: <FileSpreadsheet className="size-4" />,
-    },
-    {
-      title: "Pengumuman",
-      url: "/dashboard/pengumuman",
-      icon: <Megaphone className="size-4" />,
-    },
-    {
-      title: "Marketplace",
-      url: "/dashboard/marketplace",
-      icon: <ShoppingBag className="size-4" />,
-    },
-    {
-      title: "Pengaturan Pembayaran",
-      url: "/dashboard/super-admin/pembayaran",
-      icon: <Wallet className="size-4" />,
-    },
-  ]
+  const icon = (Icon: LucideIcon) => <Icon className="size-4" />
+  const link = (title: string, url: string, Icon: LucideIcon): NavLink => ({ title, url, icon: icon(Icon) })
+  const group = (title: string, Icon: LucideIcon, items: NavLink[]): NavGroup => ({ title, icon: icon(Icon), items })
 
   // Navigasi Admin Sekolah
-  const adminNavMain = [
-    {
-      title: "Dashboard",
-      url: "/dashboard/admin",
-      icon: <LayoutDashboard className="size-4" />,
-    },
-    {
-      title: "Verifikasi SPMB",
-      url: "/dashboard/admin/spmb",
-      icon: <UserCheck className="size-4" />,
-    },
-    {
-      title: "Tahun Ajaran & Periode",
-      url: "/dashboard/admin/tahun-ajaran",
-      icon: <CalendarDays className="size-4" />,
-    },
-    {
-      title: "Penugasan Mengajar",
-      url: "/dashboard/admin/penugasan",
-      icon: <ShieldCheck className="size-4" />,
-    },
-    {
-      title: "Jadwal Pelajaran",
-      url: "/dashboard/jadwal",
-      icon: <CalendarDays className="size-4" />,
-    },
-    {
-      title: "Berita Sekolah",
-      url: "/dashboard/admin/berita",
-      icon: <Newspaper className="size-4" />,
-    },
-    {
-      title: "Pengumuman",
-      url: "/dashboard/pengumuman",
-      icon: <Megaphone className="size-4" />,
-    },
-    {
-      title: "Marketplace",
-      url: "/dashboard/marketplace",
-      icon: <ShoppingBag className="size-4" />,
-    },
-    {
-      title: "Tagihan & Pembayaran",
-      url: "/dashboard/admin/tagihan",
-      icon: <Receipt className="size-4" />,
-    },
-    {
-      title: "Tabungan Siswa",
-      url: "/dashboard/tabungan",
-      icon: <PiggyBank className="size-4" />,
-    },
+  const adminKeuangan = [
+    link("Tagihan & Pembayaran", "/dashboard/admin/tagihan", Receipt),
+    link("Tabungan Siswa", "/dashboard/tabungan", PiggyBank),
+  ]
+  const adminGroups = (keuangan: NavLink[]): NavEntry[] => [
+    group("Data Master", Database, [
+      link("Tahun Ajaran & Periode", "/dashboard/admin/tahun-ajaran", CalendarDays),
+      link("Rombel & Kelas", "/dashboard/admin/rombel", School),
+      link("Mata Pelajaran", "/dashboard/admin/mapel", BookOpen),
+      link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
+      link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
+    ]),
+    group("Kesiswaan", GraduationCap, [
+      link("Verifikasi SPMB", "/dashboard/admin/spmb", UserCheck),
+      link("Data Pokok Murid", "/dashboard/admin/siswa", GraduationCap),
+      link("Data Wali Murid", "/dashboard/admin/wali-murid", HeartHandshake),
+      link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
+      link("Pelanggaran Siswa", "/dashboard/pelanggaran", TriangleAlert),
+    ]),
+    group("Pembelajaran", BookOpen, [
+      link("Jadwal Pelajaran", "/dashboard/jadwal", CalendarDays),
+      link("Penugasan Mengajar", "/dashboard/admin/penugasan", ShieldCheck),
+    ]),
+    group("Keuangan", Wallet, keuangan),
+    group("Informasi", Megaphone, [
+      link("Berita Sekolah", "/dashboard/admin/berita", Newspaper),
+      link("Pengumuman", "/dashboard/pengumuman", Megaphone),
+    ]),
+    link("Marketplace", "/dashboard/marketplace", ShoppingBag),
   ]
 
-  const adminNavDocs = [
-    {
-      name: "Rombel & Kelas",
-      url: "/dashboard/admin/rombel",
-      icon: <School className="size-4" />,
-    },
-    {
-      name: "Mata Pelajaran",
-      url: "/dashboard/admin/mapel",
-      icon: <BookOpen className="size-4" />,
-    },
-    {
-      name: "Data Pokok Murid",
-      url: "/dashboard/admin/siswa",
-      icon: <GraduationCap className="size-4" />,
-    },
-    {
-      name: "Data Tenaga Pendidik",
-      url: "/dashboard/admin/guru",
-      icon: <Users className="size-4" />,
-    },
-    {
-      name: "Jabatan",
-      url: "/dashboard/admin/jabatan",
-      icon: <BriefcaseBusiness className="size-4" />,
-    },
-    {
-      name: "Data Wali Murid",
-      url: "/dashboard/admin/wali-murid",
-      icon: <HeartHandshake className="size-4" />,
-    },
+  const adminNav: NavEntry[] = [
+    link("Dashboard", "/dashboard/admin", LayoutDashboard),
+    ...adminGroups(adminKeuangan),
   ]
 
-  // Super admin mewarisi semua halaman admin. Diturunkan dari menu admin agar
-  // halaman admin baru otomatis ikut muncul; entri yang sudah ada di menu utama
-  // super admin (Pengumuman, Marketplace) tidak diulang.
-  const superAdminMainUrls = new Set(superAdminNavMain.map((item) => item.url))
-  const superAdminNavDocs = [
-    ...adminNavMain
-      .filter((item) => item.url !== "/dashboard/admin")
-      .map((item) => ({ name: item.title, url: item.url, icon: item.icon })),
-    ...adminNavDocs,
-  ].filter((item) => !superAdminMainUrls.has(item.url))
+  // Super admin mewarisi semua halaman admin lewat adminGroups, ditambah grup Sistem.
+  const superAdminNav: NavEntry[] = [
+    link("Dashboard", "/dashboard/super-admin", LayoutDashboard),
+    ...adminGroups([
+      ...adminKeuangan,
+      link("Pengaturan Pembayaran", "/dashboard/super-admin/pembayaran", Wallet),
+    ]),
+    group("Sistem", Settings2, [
+      link("Manajemen Pengguna", "/dashboard/super-admin/users", Users),
+      link("Identitas Sekolah", "/dashboard/super-admin/settings", Settings2),
+      link("Import CSV Massal", "/dashboard/super-admin/import", FileSpreadsheet),
+      link("Audit Log", "/dashboard/super-admin/audit-logs", History),
+    ]),
+  ]
 
-  const teacherNavMain = [
-    { title: "Dashboard", url: "/dashboard/guru", icon: <LayoutDashboard className="size-4" /> },
-    { title: "Materi", url: "/dashboard/guru/materi", icon: <BookOpen className="size-4" /> },
-    { title: "Tugas & Penilaian", url: "/dashboard/guru/tugas", icon: <ShieldCheck className="size-4" /> },
-    { title: "Buku Nilai", url: "/dashboard/guru/nilai", icon: <GraduationCap className="size-4" /> },
-    { title: "Jadwal", url: "/dashboard/jadwal", icon: <CalendarDays className="size-4" /> },
-    { title: "Presensi Guru", url: "/dashboard/guru/presensi", icon: <CalendarDays className="size-4" /> },
-    { title: "Presensi Murid", url: "/dashboard/guru/presensi-siswa", icon: <UserCheck className="size-4" /> },
-    ...(isHomeroom || permissions.includes("tabungan.lihat") ? [{ title: "Tabungan Siswa", url: "/dashboard/tabungan", icon: <PiggyBank className="size-4" /> }] : []),
-    { title: "Perizinan", url: "/dashboard/guru/perizinan", icon: <FileCheck2 className="size-4" /> },
-    ...(permissions.includes("laporan.lihat_semua") ? [{ title: "Rekap Presensi Guru", url: "/dashboard/guru/rekap-presensi", icon: <FileSpreadsheet className="size-4" /> }] : []),
-    { title: "Tahsin & Tahfidz", url: "/dashboard/guru/tahfidz", icon: <BookMarked className="size-4" /> },
-    { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
-    ...(permissions.includes("keuangan.verifikasi") ? [{ title: "Keuangan", url: "/dashboard/guru/keuangan", icon: <Wallet className="size-4" /> }] : []),
-    ...(permissions.includes("spmb.kelola") ? [{ title: "Verifikasi SPMB", url: "/dashboard/admin/spmb", icon: <UserCheck className="size-4" /> }] : []),
-    ...(permissions.includes("jabatan.kelola")
+  const teacherNav: NavEntry[] = [
+    link("Dashboard", "/dashboard/guru", LayoutDashboard),
+    group("Pembelajaran", BookOpen, [
+      link("Jadwal", "/dashboard/jadwal", CalendarDays),
+      link("Materi", "/dashboard/guru/materi", BookOpen),
+      link("Tugas & Penilaian", "/dashboard/guru/tugas", ShieldCheck),
+      link("Buku Nilai", "/dashboard/guru/nilai", GraduationCap),
+      link("Tahsin & Tahfidz", "/dashboard/guru/tahfidz", BookMarked),
+    ]),
+    group("Kehadiran", UserCheck, [
+      link("Presensi Guru", "/dashboard/guru/presensi", CalendarDays),
+      link("Presensi Murid", "/dashboard/guru/presensi-siswa", UserCheck),
+      link("Perizinan", "/dashboard/guru/perizinan", FileCheck2),
+      ...(permissions.includes("laporan.lihat_semua") ? [link("Rekap Presensi Guru", "/dashboard/guru/rekap-presensi", FileSpreadsheet)] : []),
+    ]),
+    group("Kesiswaan", GraduationCap, [
+      link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
+      link("Pelanggaran Siswa", "/dashboard/pelanggaran", TriangleAlert),
+    ]),
+    group("Keuangan", Wallet, [
+      ...(isHomeroom || permissions.includes("tabungan.lihat") ? [link("Tabungan Siswa", "/dashboard/tabungan", PiggyBank)] : []),
+      ...(permissions.includes("keuangan.verifikasi") ? [link("Keuangan", "/dashboard/guru/keuangan", Wallet)] : []),
+    ]),
+    group("Data Master", Database, permissions.includes("jabatan.kelola")
       ? [
-          { title: "Data Tenaga Pendidik", url: "/dashboard/admin/guru", icon: <Users className="size-4" /> },
-          { title: "Jabatan", url: "/dashboard/admin/jabatan", icon: <BriefcaseBusiness className="size-4" /> },
+          link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
+          link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
         ]
       : []),
+    ...(permissions.includes("spmb.kelola") ? [link("Verifikasi SPMB", "/dashboard/admin/spmb", UserCheck)] : []),
+    link("Pengumuman", "/dashboard/pengumuman", Megaphone),
   ]
-  const studentNavMain = [
-    { title: "Dashboard", url: "/dashboard/murid", icon: <LayoutDashboard className="size-4" /> },
-    { title: "Jadwal", url: "/dashboard/murid/jadwal", icon: <CalendarDays className="size-4" /> },
-    { title: "Materi", url: "/dashboard/murid/materi", icon: <BookOpen className="size-4" /> },
-    { title: "Tugas Saya", url: "/dashboard/murid/tugas", icon: <ShieldCheck className="size-4" /> },
-    { title: "Nilai Saya", url: "/dashboard/murid/nilai", icon: <GraduationCap className="size-4" /> },
-    { title: "Hafalan Qur'an", url: "/dashboard/murid/tahfidz", icon: <BookMarked className="size-4" /> },
-    { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
+
+  const studentNav: NavEntry[] = [
+    link("Dashboard", "/dashboard/murid", LayoutDashboard),
+    group("Pembelajaran", BookOpen, [
+      link("Jadwal", "/dashboard/murid/jadwal", CalendarDays),
+      link("Materi", "/dashboard/murid/materi", BookOpen),
+      link("Tugas Saya", "/dashboard/murid/tugas", ShieldCheck),
+      link("Nilai Saya", "/dashboard/murid/nilai", GraduationCap),
+      link("Hafalan Qur'an", "/dashboard/murid/tahfidz", BookMarked),
+    ]),
+    group("Kesiswaan", GraduationCap, [
+      link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
+      link("Pelanggaran Saya", "/dashboard/pelanggaran", TriangleAlert),
+    ]),
+    link("Pengumuman", "/dashboard/pengumuman", Megaphone),
   ]
-  const parentNavMain = [
-    { title: "Dashboard", url: "/dashboard/wali-murid", icon: <LayoutDashboard className="size-4" /> },
-    { title: "Data Anak", url: "/dashboard/wali-murid/anak", icon: <GraduationCap className="size-4" /> },
-    { title: "Tugas Anak", url: "/dashboard/wali-murid/tugas", icon: <ShieldCheck className="size-4" /> },
-    { title: "Nilai Anak", url: "/dashboard/wali-murid/nilai", icon: <BookOpen className="size-4" /> },
-    { title: "Jadwal Anak", url: "/dashboard/jadwal", icon: <CalendarDays className="size-4" /> },
-    { title: "Presensi Anak", url: "/dashboard/wali-murid/absensi", icon: <CalendarDays className="size-4" /> },
-    { title: "Hafalan Anak", url: "/dashboard/wali-murid/tahfidz", icon: <BookMarked className="size-4" /> },
-    { title: "Tabungan Anak", url: "/dashboard/wali-murid/tabungan", icon: <PiggyBank className="size-4" /> },
-    { title: "Pengumuman", url: "/dashboard/pengumuman", icon: <Megaphone className="size-4" /> },
-    { title: "Marketplace", url: "/dashboard/wali-murid/marketplace", icon: <ShoppingBag className="size-4" /> },
-    { title: "Tagihan & Pembayaran", url: "/dashboard/wali-murid/tagihan", icon: <Receipt className="size-4" /> },
+
+  const parentNav: NavEntry[] = [
+    link("Dashboard", "/dashboard/wali-murid", LayoutDashboard),
+    link("Data Anak", "/dashboard/wali-murid/anak", GraduationCap),
+    group("Pembelajaran", BookOpen, [
+      link("Jadwal Anak", "/dashboard/jadwal", CalendarDays),
+      link("Tugas Anak", "/dashboard/wali-murid/tugas", ShieldCheck),
+      link("Nilai Anak", "/dashboard/wali-murid/nilai", BookOpen),
+      link("Hafalan Anak", "/dashboard/wali-murid/tahfidz", BookMarked),
+      link("Presensi Anak", "/dashboard/wali-murid/absensi", CalendarDays),
+    ]),
+    group("Kesiswaan", GraduationCap, [
+      link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
+      link("Pelanggaran Anak", "/dashboard/pelanggaran", TriangleAlert),
+    ]),
+    group("Keuangan", Wallet, [
+      link("Tagihan & Pembayaran", "/dashboard/wali-murid/tagihan", Receipt),
+      link("Tabungan Anak", "/dashboard/wali-murid/tabungan", PiggyBank),
+    ]),
+    link("Pengumuman", "/dashboard/pengumuman", Megaphone),
+    link("Marketplace", "/dashboard/wali-murid/marketplace", ShoppingBag),
   ]
 
   const navSecondary = [
@@ -292,7 +230,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
   const isStudent = currentRole === "murid"
   const isParent = currentRole === "wali_murid"
   const homeUrl = isSuperAdmin ? "/dashboard/super-admin" : isTeacher ? "/dashboard/guru" : isStudent ? "/dashboard/murid" : isParent ? "/dashboard/wali-murid" : "/dashboard/admin"
-  const mainNavigation = isSuperAdmin ? superAdminNavMain : isTeacher ? teacherNavMain : isStudent ? studentNavMain : isParent ? parentNavMain : adminNavMain
+  const mainNavigation = isSuperAdmin ? superAdminNav : isTeacher ? teacherNav : isStudent ? studentNav : isParent ? parentNav : adminNav
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -321,11 +259,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={mainNavigation} />
-        {!(isTeacher || isStudent || isParent) && <NavDocuments
-          label={isSuperAdmin ? "Akses Cepat Akademik" : "Data Pokok Sekolah"}
-          items={isSuperAdmin ? superAdminNavDocs : adminNavDocs}
-        />}
+        <NavMain label="Menu" items={mainNavigation} />
         <NavSecondary items={navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
