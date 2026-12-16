@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
+import { TimeSelect } from '@/components/common/time-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -193,12 +194,12 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="s-start" className="text-xs">Mulai</Label>
-                <Input id="s-start" type="time" value={form.start} onChange={(e) => update('start', e.target.value)} required />
+                <Label className="text-xs">Mulai</Label>
+                <TimeSelect label="Mulai" value={form.start} onChange={(v) => update('start', v)} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="s-end" className="text-xs">Selesai</Label>
-                <Input id="s-end" type="time" value={form.end} onChange={(e) => update('end', e.target.value)} required />
+                <Label className="text-xs">Selesai</Label>
+                <TimeSelect label="Selesai" value={form.end} onChange={(v) => update('end', v)} />
               </div>
             </div>
             <div className="space-y-1.5">

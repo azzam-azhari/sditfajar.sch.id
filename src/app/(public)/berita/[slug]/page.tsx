@@ -11,7 +11,9 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { NewsContent } from "@/components/common/news-content";
 import { StatusBadge } from "@/components/common/status-badge";
+import { markdownToPlainText } from "@/lib/markdown";
 import { getPublicNewsBySlug, getPublicNewsList } from "@/lib/data/news";
 import { ShareButton } from "../_components/share-button";
 import { pageMeta, absoluteUrl, SITE_URL } from "@/lib/seo/site";
@@ -30,12 +32,16 @@ export async function generateMetadata({ params }: DetailBeritaPageProps) {
   if (!article) notFound();
   return pageMeta({
     title: article.title,
-    description: summarize(article.content[0] || "Warta resmi kegiatan dan prestasi SDIT Fajar Depok."),
+    description: summarize(firstParagraph(article.content) || "Warta resmi kegiatan dan prestasi SDIT Fajar Depok."),
     path: `/berita/${slug}`,
     type: "article",
     publishedTime: article.publishedAt,
     authors: [article.author],
   });
+}
+
+function firstParagraph(content: string): string {
+  return markdownToPlainText(content).trim().split(/\n\n+/)[0];
 }
 
 function summarize(text: string, max = 158): string {
@@ -47,9 +53,8 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
   const [article, allNews] = await Promise.all([getPublicNewsBySlug(slug), getPublicNewsList()]);
   if (!article) notFound();
   const otherNews = allNews.filter((n) => n.slug !== slug).slice(0, 5);
-  const wordCount = article.content.join(" ").split(/\s+/).length;
+  const wordCount = markdownToPlainText(article.content).split(/\s+/).length;
   const readMinutes = Math.max(1, Math.round(wordCount / 200));
-  const [lead, ...body] = article.content;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -59,7 +64,7 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
             "@context": "https://schema.org",
             "@type": "NewsArticle",
             headline: article.title,
-            description: summarize(lead ?? ""),
+            description: summarize(firstParagraph(article.content)),
             mainEntityOfPage: absoluteUrl(`/berita/${slug}`),
             image: absoluteUrl("/opengraph-image"),
             ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
@@ -117,12 +122,10 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
             </div>
           </header>
 
-          <div className="space-y-5 py-8 text-base leading-8 text-foreground/90">
-            {lead && <p className="text-lg leading-8 text-foreground">{lead}</p>}
-            {body.map((paragraph, idx) => (
-              <p key={idx}>{paragraph}</p>
-            ))}
-          </div>
+          <NewsContent
+            content={article.content}
+            className="py-8 text-base leading-8 [&>p:first-child]:text-lg [&>p:first-child]:text-foreground"
+          />
 
           <footer className="space-y-5 border-t border-border/80 pt-6">
             <div className="flex flex-wrap items-center gap-2">

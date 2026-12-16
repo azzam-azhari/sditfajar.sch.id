@@ -480,22 +480,23 @@ export function MapelClient({
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   autoCapitalize="characters"
-                  className="text-xs h-8 font-mono uppercase"
+                  className="text-xs h-8 font-mono uppercase placeholder:font-sans placeholder:normal-case"
                 />
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="subject-grade" className="text-xs">Tingkat Kelas (1-6, Kosong = Semua)</Label>
-                <Input
-                  id="subject-grade"
-                  type="number"
-                  min={1}
-                  max={6}
-                  placeholder="Semua"
-                  value={gradeLevel}
-                  onChange={(e) => setGradeLevel(e.target.value)}
-                  className="text-xs h-8 font-mono"
-                />
+                <Label htmlFor="subject-grade" className="text-xs">Tingkat Kelas</Label>
+                <Select value={gradeLevel || 'all'} onValueChange={(v) => setGradeLevel(v === 'all' ? '' : v)}>
+                  <SelectTrigger id="subject-grade" className="text-xs h-8 w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Tingkat</SelectItem>
+                    {[1, 2, 3, 4, 5, 6].map((grade) => (
+                      <SelectItem key={grade} value={String(grade)}>Kelas {grade}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 

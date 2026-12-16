@@ -5,6 +5,7 @@ export const STORAGE_BUCKETS = [
   'marketplace-files',
   'payment-files',
   'leave-files',
+  'achievement-photos',
 ] as const;
 
 export type StorageBucket = (typeof STORAGE_BUCKETS)[number];
@@ -84,6 +85,13 @@ export const STORAGE_BUCKET_RULES: Record<StorageBucket, BucketRule> = {
     maxSizeBytes: 5 * 1024 * 1024, // 5 MB
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
     allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
+  },
+  'achievement-photos': {
+    bucket: 'achievement-photos',
+    isPrivate: true,
+    maxSizeBytes: 5 * 1024 * 1024, // 5 MB
+    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
   },
 };
 
