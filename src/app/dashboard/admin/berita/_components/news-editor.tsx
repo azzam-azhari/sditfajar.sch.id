@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createNewsAction, updateNewsAction } from '@/actions/news.actions';
+import { applyMarkdown, type MarkdownAction } from '@/lib/markdown';
+import { MarkdownToolbar } from './markdown-toolbar';
 import { NewsPreview } from './news-preview';
 import type { NewsItem } from './berita-client';
 
@@ -40,6 +42,7 @@ export function NewsEditor({
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
   const formRef = React.useRef<HTMLFormElement>(null);
+  const contentRef = React.useRef<HTMLTextAreaElement>(null);
 
   const [title, setTitle] = React.useState(post?.title ?? '');
   const [slug, setSlug] = React.useState(post?.slug ?? '');
@@ -78,6 +81,18 @@ export function NewsEditor({
           .slice(0, 60)
       );
     }
+  };
+
+  const format = (action: MarkdownAction) => {
+    const el = contentRef.current;
+    if (!el) return;
+    const edit = applyMarkdown(content, el.selectionStart, el.selectionEnd, action);
+    setContent(edit.value);
+    // Seleksi baru dipasang setelah React menulis nilai baru ke textarea.
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(edit.start, edit.end);
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -202,15 +217,26 @@ export function NewsEditor({
 
         <div className="space-y-1.5">
           <Label htmlFor="news-content" className="text-xs font-medium">Isi Lengkap Berita</Label>
-          <Textarea
-            id="news-content"
-            required
-            rows={16}
-            placeholder="Tuliskan isi berita selengkapnya di sini... (pisahkan paragraf dengan baris kosong)"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            className="min-h-80 w-full resize-y text-sm"
-          />
+          <div>
+            <Textarea
+              ref={contentRef}
+              id="news-content"
+              required
+              rows={16}
+              placeholder="Tuliskan isi berita selengkapnya di sini... (pisahkan paragraf dengan baris kosong)"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              onKeyDown={(e) => {
+                if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+                const action = ({ b: 'bold', i: 'italic' } as const)[e.key.toLowerCase() as 'b' | 'i'];
+                if (!action) return;
+                e.preventDefault();
+                format(action);
+              }}
+              className="block min-h-80 w-full resize-y rounded-b-none text-sm"
+            />
+            <MarkdownToolbar onAction={format} />
+          </div>
         </div>
 
         <div className="flex justify-end gap-2 border-t pt-4">

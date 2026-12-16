@@ -1,5 +1,7 @@
 import { Calendar, Clock, Eye, Newspaper } from 'lucide-react';
+import { NewsContent } from '@/components/common/news-content';
 import { StatusBadge } from '@/components/common/status-badge';
+import { markdownToPlainText } from '@/lib/markdown';
 
 interface NewsPreviewProps {
   title: string;
@@ -12,9 +14,8 @@ interface NewsPreviewProps {
 
 /** Pratinjau langsung artikel, mengikuti tampilan halaman publik /berita/[slug] dan kartu daftar berita. */
 export function NewsPreview({ title, excerpt, content, coverSrc, authorName, publishedAt }: NewsPreviewProps) {
-  const paragraphs = content.trim() ? content.trim().split(/\n\n+/) : [];
-  const [lead, ...body] = paragraphs;
-  const wordCount = content.trim() ? content.trim().split(/\s+/).length : 0;
+  const plainText = markdownToPlainText(content).trim();
+  const wordCount = plainText ? plainText.split(/\s+/).length : 0;
   const readMinutes = Math.max(1, Math.round(wordCount / 200));
   const date = new Date(publishedAt).toLocaleDateString('id-ID', { dateStyle: 'full' });
   const shownTitle = title.trim() || 'Judul artikel berita';
@@ -60,13 +61,11 @@ export function NewsPreview({ title, excerpt, content, coverSrc, authorName, pub
               </span>
             </div>
           </header>
-          {paragraphs.length > 0 ? (
-            <div className="space-y-4 text-sm leading-7 text-foreground/90">
-              {lead && <p className="text-base leading-7 text-foreground">{lead}</p>}
-              {body.map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
-            </div>
+          {content.trim() ? (
+            <NewsContent
+              content={content}
+              className="space-y-4 text-sm leading-7 [&>p:first-child]:text-base [&>p:first-child]:text-foreground"
+            />
           ) : (
             <p className="text-sm text-muted-foreground/60">Isi berita akan tampil di sini…</p>
           )}
