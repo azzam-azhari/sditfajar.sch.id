@@ -54,13 +54,13 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
   const confirmLabel = confirming === 'check_out' ? 'Absen Pulang' : 'Absen Masuk';
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-lg border border-border/80 p-3 space-y-1">
+    <div className="space-y-2.5 sm:space-y-4">
+      <div className="grid grid-cols-2 divide-x divide-border/80 rounded-lg border border-border/80">
+        <div className="space-y-0.5 p-2.5 sm:space-y-1 sm:p-3">
           <div className="text-[11px] text-muted-foreground">Check-in</div>
           {checkIn ? (
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-lg font-semibold">{checkIn.time}</span>
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="font-mono text-base font-semibold tabular-nums sm:text-lg">{checkIn.time}</span>
               {!isWeekend && (
                 <StatusBadge
                   status={checkIn.status === 'late' ? 'Terlambat' : 'Tepat waktu'}
@@ -70,27 +70,27 @@ export function AttendanceActions({ checkIn, checkOut, isWeekend, weekendEnabled
               )}
             </div>
           ) : (
-            <span className="text-sm text-muted-foreground">Belum</span>
+            <span className="text-xs text-muted-foreground sm:text-sm">Belum</span>
           )}
         </div>
-        <div className="rounded-lg border border-border/80 p-3 space-y-1">
+        <div className="space-y-0.5 p-2.5 sm:space-y-1 sm:p-3">
           <div className="text-[11px] text-muted-foreground">Check-out</div>
           {checkOut ? (
-            <span className="font-mono text-lg font-semibold">{checkOut.time}</span>
+            <span className="font-mono text-base font-semibold tabular-nums sm:text-lg">{checkOut.time}</span>
           ) : (
-            <span className="text-sm text-muted-foreground">Belum</span>
+            <span className="text-xs text-muted-foreground sm:text-sm">Belum</span>
           )}
         </div>
       </div>
 
       {blockedWeekend ? (
-        <p className="rounded-lg border border-dashed border-border/80 p-3 text-xs text-muted-foreground">
+        <p className="rounded-lg border border-dashed border-border/80 p-2.5 text-xs text-muted-foreground sm:p-3">
           Hari ini akhir pekan. Presensi guru akhir pekan belum dibuka oleh kepala sekolah.
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5 sm:space-y-3">
           {isWeekend && weekendNote ? (
-            <p className="rounded-lg border border-border/80 bg-muted/40 p-3 text-xs">
+            <p className="rounded-lg border border-border/80 bg-muted/40 p-2.5 text-xs sm:p-3">
               <span className="text-muted-foreground">Kegiatan akhir pekan: </span>
               <span className="font-medium text-foreground">{weekendNote}</span>
             </p>
