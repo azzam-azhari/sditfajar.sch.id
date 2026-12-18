@@ -58,6 +58,7 @@ Jalankan di **Supabase Dashboard → SQL Editor** (satu file per query, klik Run
 | 40 | `040_school_npsn.sql` | Kolom `school_settings.npsn` (8 digit) yang diatur di Pengaturan Super Admin; baris yang ada diisi `10814529`. **Jalankan sebelum deploy form NPSN**. Aman diulang |
 | 41 | `041_semester_calendar.sql` | Membakukan nama semester jadi "Semester Ganjil/Genap" dengan tanggal sesuai kalender akademik (Ganjil 13 Jul–23 Des, Genap 11 Jan–25 Jun). Mengubah data semester yang ada. Aman diulang |
 | 42 | `042_student_achievements_violations.sql` | Siswa Berprestasi & Pelanggaran Siswa: tabel `student_achievements` + `student_violations`, RLS (prestasi dibaca semua; pelanggaran dibaca staf, murid ybs, walinya; guru hanya mengubah catatannya sendiri), RPC `student_record_options` + `student_violation_recap`, bucket privat `achievement-photos`. **Wajib dijalankan sebelum deploy kode Prestasi & Pelanggaran**. Aman diulang |
+| 43 | `043_teacher_attendance_corrections.sql` | Koreksi absen guru: tabel `teacher_attendance_corrections` + trigger integritas + trigger otomatis memperbarui `teacher_attendances` saat disetujui Kepala Sekolah (jalur internal `pg_trigger_depth() > 1`), RLS terpisah per operasi. **Wajib dijalankan sebelum deploy kode Koreksi Absen Guru**. Aman diulang |
 
 ### Seed demo (opsional — jangan di produksi)
 

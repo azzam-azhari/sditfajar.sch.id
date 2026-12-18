@@ -2562,6 +2562,73 @@ export type Database = {
           },
         ]
       }
+      teacher_attendance_corrections: {
+        Row: {
+          attendance_date: string
+          created_at: string
+          id: string
+          original_check_in: string | null
+          original_check_out: string | null
+          reason: string
+          requested_check_in: string
+          requested_check_out: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attendance_date: string
+          created_at?: string
+          id?: string
+          original_check_in?: string | null
+          original_check_out?: string | null
+          reason: string
+          requested_check_in: string
+          requested_check_out?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          attendance_date?: string
+          created_at?: string
+          id?: string
+          original_check_in?: string | null
+          original_check_out?: string | null
+          reason?: string
+          requested_check_in?: string
+          requested_check_out?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_attendance_corrections_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_attendance_corrections_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teacher_attendances: {
         Row: {
           attendance_date: string
