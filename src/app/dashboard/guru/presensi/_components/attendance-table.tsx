@@ -164,9 +164,11 @@ export function AttendanceTable({ rows }: { rows: AttendanceTableRow[] }) {
                           'border-r border-border/80 px-1 py-1.5 text-center text-[10px] whitespace-nowrap sm:px-2 sm:py-2 sm:text-xs lg:px-3.5 lg:py-2.5',
                           row.durationDisplay === 'Izin'
                             ? 'font-medium text-sky-600 dark:text-sky-400'
-                            : row.durationDisplay === 'Libur'
-                              ? 'text-muted-foreground'
-                              : 'font-mono tabular-nums text-foreground/90'
+                            : row.durationDisplay === 'Alpa'
+                              ? 'font-medium text-rose-600 dark:text-rose-400'
+                              : row.durationDisplay === 'Libur'
+                                ? 'text-muted-foreground'
+                                : 'font-mono tabular-nums text-foreground/90'
                         )}
                       >
                         {row.durationDisplay}
@@ -220,6 +222,8 @@ export function AttendanceTable({ rows }: { rows: AttendanceTableRow[] }) {
                                     />
                                   ) : row.isWeekend ? (
                                     <StatusBadge status="Libur" variant="neutral" size="sm" />
+                                  ) : row.durationDisplay === 'Alpa' ? (
+                                    <StatusBadge status="Alpa" variant="danger" size="sm" />
                                   ) : (
                                     <StatusBadge status="Belum ada data" variant="neutral" size="sm" />
                                   )}

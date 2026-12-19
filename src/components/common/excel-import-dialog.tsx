@@ -25,7 +25,7 @@ import {
   type ImportCsvRow,
 } from '@/actions/import.actions';
 
-const MAX_BYTES = 1024 * 1024;
+const MAX_BYTES = 5 * 1024 * 1024;
 
 const errorColumns: ZebraColumn<CsvValidationError>[] = [
   { header: 'Baris', accessorKey: 'rowNumber', isMono: true },
@@ -119,11 +119,26 @@ export function ExcelImportDialog({
           </div>
         ) : (
         <div className="space-y-4 py-2">
-            <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs">
-              <a href={templateUrl} download>
-                <FileSpreadsheet className="size-3.5" /> Unduh Template Excel
-              </a>
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs w-fit">
+                <a href={templateUrl} download>
+                  <FileSpreadsheet className="size-3.5" /> Unduh Template Excel (Lengkap)
+                </a>
+              </Button>
+              <span className="text-[11px] text-muted-foreground">
+                Maks. 5 MB · hingga 1.000 baris per berkas
+              </span>
+            </div>
+
+            <div className="rounded-lg border border-border/80 bg-muted/30 px-3 py-2.5 text-[11px] text-muted-foreground leading-relaxed space-y-1">
+              <p>
+                Template terbaru mencakup <strong className="text-foreground">seluruh kolom biodata lengkap</strong>{' '}
+                (termasuk dropdown pilihan valid & sheet <strong className="text-foreground">Petunjuk</strong>).
+              </p>
+              <p>
+                Header <strong className="text-primary">biru</strong> = kolom wajib · Header abu = opsional (boleh dikosongkan).
+              </p>
+            </div>
 
             <FileDropzone
               file={file}

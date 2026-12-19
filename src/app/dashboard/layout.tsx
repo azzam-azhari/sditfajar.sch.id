@@ -30,10 +30,18 @@ export default async function DashboardLayout({
     isAdmin ? getActiveSemester() : Promise.resolve(null),
   ]);
 
+  const displayIdentifier = profile
+    ? profile.email &&
+      !profile.email.endsWith('@siswa.sdit-fajar.sch.id') &&
+      !profile.email.endsWith('@wali.sdit-fajar.sch.id')
+      ? profile.email
+      : profile.phone || profile.login_identifier
+    : '';
+
   const user = profile
     ? {
         name: profile.name,
-        email: profile.email || profile.login_identifier,
+        email: displayIdentifier,
         role: profile.role,
         avatar: profile.avatar_url,
       }
@@ -51,8 +59,12 @@ export default async function DashboardLayout({
       <AppSidebar variant="inset" user={user} permissions={permissions} isHomeroom={isHomeroom} />
       {/* min-w-0: tabel lebar tidak boleh mendorong lebar halaman melebihi viewport */}
       <SidebarInset className="min-w-0">
-        <SiteHeader academicYears={academicYears} semesterLabel={semesterTermLabel(activeSemester?.name)} />
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 overflow-y-auto">
+        <SiteHeader
+          academicYears={academicYears}
+          semesterLabel={semesterTermLabel(activeSemester?.name)}
+          user={{ name: user.name, avatar: user.avatar }}
+        />
+        <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 min-w-0">
           <Suspense
             fallback={
               <div className="flex flex-1 items-center justify-center min-h-[300px]">

@@ -134,7 +134,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   const month = isRecapMonth(bulan) && bulan <= currentMonth ? bulan : currentMonth;
   const isCurrentMonth = month === currentMonth;
   const { start, end } = monthRange(month);
-  const isHeadmaster = ctx.positions.includes('kepala_sekolah');
+  const canManageAttendance = ctx.permissions.includes('presensi.kelola');
 
   // Minggu berjalan, dipotong ke bulan berjalan (dimulai paling awal tanggal 1). Selalu memuat hari ini.
   const weekDates = jakartaWeekDates().filter((d) => d.startsWith(currentMonth));
@@ -194,7 +194,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       .gte('attendance_date', rangeFrom)
       .lte('attendance_date', rangeTo)
       .order('created_at', { ascending: false }),
-    isHeadmaster
+    canManageAttendance
       ? supabase
           .from('teacher_attendance_corrections')
           .select(
@@ -269,9 +269,9 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     }
   }
 
-  const headmasterCorrectionMigrationMissing = Boolean(isHeadmaster && headmasterCorrectionsRes.error);
+  const headmasterCorrectionMigrationMissing = Boolean(canManageAttendance && headmasterCorrectionsRes.error);
   const headmasterCorrections: HeadmasterCorrectionItem[] =
-    isHeadmaster && !headmasterCorrectionsRes.error && headmasterCorrectionsRes.data
+    canManageAttendance && !headmasterCorrectionsRes.error && headmasterCorrectionsRes.data
       ? (headmasterCorrectionsRes.data as unknown as CorrectionQueryRow[]).map((c) => ({
           id: c.id,
           teacherName: c.teacher?.profiles?.name ?? '-',
@@ -314,6 +314,9 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         checkInIso,
         checkOutIso,
         hasLeave: Boolean(leave),
+        today,
+        hasRecord: Boolean(day),
+        status: day?.status ?? null,
       }),
       actualDuration: formatDurationDot(checkInIso, checkOutIso),
       status: day?.status ?? null,
@@ -423,10 +426,10 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         <AttendanceTable rows={attendanceRows} />
       </section>
 
-      {isHeadmaster && (
+      {canManageAttendance && (
         <SectionCard
           title="Pengajuan Koreksi Absen Guru"
-          description="Khusus kepala sekolah. Tinjau alasan koreksi lalu terima atau tolak pengajuan."
+          description="Khusus pemegang hak akses Kelola Presensi Guru (mis. Kepala Sekolah). Tinjau alasan koreksi lalu terima atau tolak pengajuan."
           className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
         >
           <CorrectionApprovals
@@ -436,7 +439,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         </SectionCard>
       )}
 
-      <div className={cn('grid gap-3 lg:gap-6', isHeadmaster && 'lg:grid-cols-2')}>
+      <div className={cn('grid gap-3 lg:gap-6', canManageAttendance && 'lg:grid-cols-2')}>
         <SectionCard
           title={`Hari ini · ${DAY_LABELS[dow]}, ${formatDate(today)}`}
           className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
@@ -450,10 +453,10 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
           />
         </SectionCard>
 
-        {isHeadmaster && (
+        {canManageAttendance && (
           <SectionCard
             title="Pengaturan Presensi Akhir Pekan"
-            description="Khusus kepala sekolah. Berlaku untuk seluruh guru pada tahun ajaran aktif."
+            description="Khusus pemegang hak akses Kelola Presensi Guru (mis. Kepala Sekolah). Berlaku untuk seluruh guru pada tahun ajaran aktif."
             className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
           >
             <WeekendToggle enabled={weekendEnabled} note={weekendNote} />

@@ -28,7 +28,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { PERMISSION_LABELS, isPermission, type Permission } from '@/constants/permissions';
+import { PERMISSION_LABELS, PERMISSION_ROUTE_HINTS, isPermission, type Permission } from '@/constants/permissions';
 import {
   POSITION_CATEGORIES,
   POSITION_CATEGORY_LABELS,
@@ -94,12 +94,23 @@ function positionPermissions(position: PositionItem): Permission[] {
   return (position.position_permissions ?? []).map((pp) => pp.permission_code).filter(isPermission);
 }
 
+/** Ubah nama jabatan menjadi kode snake_case yang valid untuk positions.code. */
+function slugifyPositionCode(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[^a-z]+/, '')
+    .replace(/_+$/, '')
+    .slice(0, 40);
+}
+
 export function JabatanClient({ positions, permissions, holderCounts, canManagePermissions }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
 
   // Dialog jabatan (buat/edit)
   const [form, setForm] = React.useState<PositionForm | null>(null);
+  const [codeEdited, setCodeEdited] = React.useState(false);
   // Dialog hapus jabatan
   const [deleting, setDeleting] = React.useState<PositionItem | null>(null);
 
@@ -116,8 +127,12 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
     });
   };
 
-  const openCreate = () => setForm({ ...EMPTY_FORM });
-  const openEdit = (position: PositionItem) =>
+  const openCreate = () => {
+    setCodeEdited(false);
+    setForm({ ...EMPTY_FORM });
+  };
+  const openEdit = (position: PositionItem) => {
+    setCodeEdited(true);
     setForm({
       id: position.id,
       code: position.code,
@@ -127,6 +142,7 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
       is_active: position.is_active,
       permissions: positionPermissions(position),
     });
+  };
 
   const submitPosition = (e: React.FormEvent) => {
     e.preventDefault();
@@ -284,7 +300,18 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
                     id="position-name"
                     className="h-8 text-xs"
                     value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setForm((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              name: nextName,
+                              code: !prev.id && !codeEdited ? slugifyPositionCode(nextName) : prev.code,
+                            }
+                          : prev
+                      );
+                    }}
                     placeholder="Operator Sekolah"
                     required
                   />
@@ -295,13 +322,16 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
                     id="position-code"
                     className="h-8 text-xs font-mono"
                     value={form.code}
-                    onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase() })}
+                    onChange={(e) => {
+                      setCodeEdited(true);
+                      setForm({ ...form, code: e.target.value.toLowerCase() });
+                    }}
                     placeholder="operator_sekolah"
                     disabled={Boolean(form.id)}
                     required
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    {form.id ? 'Kode tidak dapat diubah.' : 'Huruf kecil, angka, garis bawah.'}
+                    {form.id ? 'Kode tidak dapat diubah.' : 'Otomatis dari nama; huruf kecil, angka, garis bawah.'}
                   </p>
                 </div>
               </div>
@@ -309,12 +339,12 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
               <div className="space-y-1">
                 <Label className="text-xs">Kategori</Label>
                 <Select value={form.category} onValueChange={(value) => setForm({ ...form, category: value })}>
-                  <SelectTrigger className="text-xs h-8">
+                  <SelectTrigger className="h-8 text-xs">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="w-auto min-w-[max(11rem,var(--radix-select-trigger-width))] max-w-[calc(100vw-2rem)]">
                     {POSITION_CATEGORIES.map((category) => (
-                      <SelectItem key={category} value={category}>
+                      <SelectItem key={category} value={category} className="text-xs whitespace-nowrap">
                         {POSITION_CATEGORY_LABELS[category]}
                       </SelectItem>
                     ))}
@@ -332,9 +362,9 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
                 />
               </div>
 
-              {canManagePermissions && (
+              {canManagePermissions ? (
               <fieldset className="space-y-2">
-                <legend className="text-xs font-medium mb-1">Hak Akses</legend>
+                <legend className="text-xs font-medium mb-1">Hak Akses Role Guru</legend>
                 {permissions.filter((p) => isPermission(p.code)).map((permission) => {
                   const code = permission.code as Permission;
                   return (
@@ -347,17 +377,36 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
                         checked={form.permissions.includes(code)}
                         onCheckedChange={(checked) => togglePermission(code, checked === true)}
                       />
-                      <span>
+                      <span className="min-w-0 space-y-0.5">
                         <span className="block text-xs font-medium text-foreground">{permission.name}</span>
                         {permission.description && (
                           <span className="block text-[11px] text-muted-foreground">{permission.description}</span>
                         )}
+                        <span className="block font-mono text-[10px] text-primary/80">
+                          Akses: {PERMISSION_ROUTE_HINTS[code]}
+                        </span>
                       </span>
                     </label>
                   );
                 })}
               </fieldset>
-              )}
+              ) : form.id ? (
+                <div className="space-y-1.5 rounded-md border border-border/80 bg-muted/30 p-2.5">
+                  <p className="text-xs font-medium text-foreground">Hak Akses Saat Ini</p>
+                  {form.permissions.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {form.permissions.map((code) => (
+                        <Badge key={code} variant="secondary" className="text-[10px]">
+                          {PERMISSION_LABELS[code]}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] italic text-muted-foreground">Tanpa hak akses khusus</p>
+                  )}
+                  <p className="text-[11px] text-muted-foreground">Pengaturan hak akses hanya dapat diubah oleh super admin.</p>
+                </div>
+              ) : null}
 
               <label className="flex items-center gap-2 text-xs cursor-pointer">
                 <Checkbox checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked === true })} />

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DAY_LABELS, SCHOOL_TIME_ZONE, isoDowOf, isWeekendDate } from '@/lib/date';
+import { DAY_LABELS, SCHOOL_TIME_ZONE, isoDowOf, isWeekendDate, jakartaToday } from '@/lib/date';
 
 export const CORRECTION_STATUSES = ['pending', 'approved', 'rejected'] as const;
 export type CorrectionStatus = (typeof CORRECTION_STATUSES)[number];
@@ -96,16 +96,23 @@ export function formatDurationDot(checkInIso: string | null, checkOutIso: string
  * Nilai kolom Durasi pada tabel presensi:
  * 1. Ada pengajuan izin (pending / approved / rejected) -> "Izin"
  * 2. Sabtu / Minggu -> "Libur"
- * 3. Check-in & check-out tersedia -> "HH.MM"
- * 4. Lainnya -> "-"
+ * 3. Status 'absent', atau hari kerja sudah lewat (date < today) tanpa catatan presensi -> "Alpa"
+ * 4. Check-in & check-out tersedia -> "HH.MM"
+ * 5. Lainnya -> "-"
  */
 export function resolveDurationLabel(input: {
   date: string;
   checkInIso: string | null;
   checkOutIso: string | null;
   hasLeave: boolean;
+  today?: string;
+  hasRecord?: boolean;
+  status?: string | null;
 }): string {
   if (input.hasLeave) return 'Izin';
   if (isWeekendDate(input.date)) return 'Libur';
+  const today = input.today ?? jakartaToday();
+  const hasRecord = input.hasRecord ?? Boolean(input.checkInIso || input.checkOutIso);
+  if (input.status === 'absent' || (!hasRecord && input.date < today)) return 'Alpa';
   return formatDurationDot(input.checkInIso, input.checkOutIso);
 }

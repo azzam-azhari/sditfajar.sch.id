@@ -10,7 +10,9 @@ import { createNonce, dashboardCsp } from '@/lib/security/csp';
  */
 const GURU_PERMISSION_ROUTES: { path: string; permission: Permission }[] = [
   { path: '/dashboard/guru/keuangan', permission: 'keuangan.verifikasi' },
-  // Halaman /dashboard/admin yang boleh dibuka guru ber-izin kelola jabatan.
+  { path: '/dashboard/guru/rekap-presensi', permission: 'laporan.lihat_semua' },
+  // Halaman /dashboard/admin yang boleh dibuka guru sesuai hak akses jabatannya.
+  { path: '/dashboard/admin/tahun-ajaran', permission: 'periode.kelola' },
   { path: '/dashboard/admin/guru', permission: 'jabatan.kelola' },
   { path: '/dashboard/admin/jabatan', permission: 'jabatan.kelola' },
   // Panitia SPMB: verifikasi pendaftar sampai promosi menjadi murid.

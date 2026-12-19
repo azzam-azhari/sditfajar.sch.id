@@ -1,4 +1,5 @@
 import 'server-only';
+import { splitFullName } from '@/constants/teacher';
 import { normalizePhone } from '@/lib/phone';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResult } from '@/types/action.types';
@@ -83,10 +84,14 @@ export async function createStaffUser(
 
   // 3. Jika rolenya guru, buat entitas teachers
   if (parsed.data.role === 'guru') {
+    const { firstName, lastName } = splitFullName(parsed.data.name);
     const { error: teacherError } = await adminClient.from('teachers').insert({
       profile_id: newUserId,
+      first_name: firstName,
+      last_name: lastName,
       nuptk: parsed.data.nuptk as string,
       bio: parsed.data.bio || null,
+      status: 'aktif',
       is_active: true,
     });
 

@@ -99,11 +99,13 @@ export async function loginAction(
   const { identifier, password } = validation.data;
   const cleanId = identifier.trim();
   const isEmail = cleanId.includes('@');
-  // Nomor HP disimpan ternormalisasi; coba juga bentuk aslinya untuk data lama.
+  // Nomor HP disimpan ternormalisasi; username disimpan huruf kecil; coba juga bentuk aslinya untuk data lama.
   const candidates =
     !isEmail && looksLikePhone(cleanId)
       ? Array.from(new Set([normalizePhone(cleanId), cleanId]))
-      : [cleanId];
+      : !isEmail
+        ? Array.from(new Set([cleanId.toLowerCase(), cleanId]))
+        : [cleanId];
 
   try {
     const adminSupabase = createAdminClient();
@@ -139,7 +141,19 @@ export async function loginAction(
         ).limit(3);
       })
     );
-    const results = await Promise.all(lookups);
+    // Murid yang sudah mengganti username di login_identifier tetap bisa login memakai NIS.
+    const nisLookup = !isEmail
+      ? adminSupabase
+          .from('students')
+          .select(`profiles!inner(${LOGIN_PROFILE_COLUMNS})`)
+          .in('nis', candidates)
+          .limit(3)
+      : null;
+
+    const [results, nisResult] = await Promise.all([
+      Promise.all(lookups),
+      nisLookup ?? Promise.resolve(null),
+    ]);
 
     const found = new Map<string, LoginProfile>();
     for (const { data, error } of results) {
@@ -153,6 +167,16 @@ export async function loginAction(
         };
       }
       for (const row of (data ?? []) as LoginProfile[]) found.set(row.id, row);
+    }
+    if (nisResult) {
+      if (nisResult.error) {
+        console.error('[Auth] Query NIS murid gagal:', nisResult.error.message);
+      } else {
+        for (const row of (nisResult.data ?? []) as unknown as { profiles: LoginProfile | LoginProfile[] }[]) {
+          const p = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+          if (p) found.set(p.id, p);
+        }
+      }
     }
 
     // 3. Akun tidak ditemukan: pesan sama dengan kata sandi salah.

@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { ThemeToggle } from "@/components/common/theme-toggle"
 import Link from "next/link"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AcademicYearSelect, type AcademicYearOption } from "@/components/academic-year-select"
 import {
   Breadcrumb,
@@ -52,6 +53,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   kuitansi: "Kuitansi",
   anak: "Data Anak",
   absensi: "Presensi Anak",
+  profil: "Profil Saya",
 }
 
 function labelFor(segment: string): string {
@@ -80,12 +82,23 @@ function buildCrumbs(pathname: string): { href: string; label: string }[] {
 export function SiteHeader({
   academicYears,
   semesterLabel,
+  user,
 }: {
   academicYears?: AcademicYearOption[]
   semesterLabel?: string | null
+  user?: { name: string; avatar?: string | null }
 }) {
   const pathname = usePathname()
   const crumbs = buildCrumbs(pathname)
+  const initials = user?.name
+    ? user.name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+    : "SD"
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b rounded-t-xl">
@@ -121,6 +134,21 @@ export function SiteHeader({
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {academicYears && <AcademicYearSelect years={academicYears} semesterLabel={semesterLabel} />}
           <ThemeToggle />
+          {user && (
+            <Link
+              href="/dashboard/profil"
+              aria-label="Profil Saya"
+              title="Profil Saya"
+              className="md:hidden rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Avatar className="size-8 border border-border/80">
+                <AvatarImage src={user.avatar || undefined} alt={user.name} className="object-cover" />
+                <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            </Link>
+          )}
         </div>
       </div>
     </header>

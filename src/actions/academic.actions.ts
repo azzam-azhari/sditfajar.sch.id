@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { requirePermission, requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
 import { ACADEMIC_PERIOD_TAG } from '@/lib/data/reference';
@@ -27,7 +27,7 @@ import {
 export async function createAcademicYearAction(
   input: AcademicYearInput
 ): Promise<ActionResult<{ id: string }>> {
-  await requireRole(['admin', 'super_admin']);
+  await requirePermission('periode.kelola');
   const parsed = academicYearSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -69,7 +69,7 @@ export async function createAcademicYearAction(
 }
 
 export async function setActiveAcademicYearAction(id: string): Promise<ActionResult<null>> {
-  await requireRole(['admin', 'super_admin']);
+  await requirePermission('periode.kelola');
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
     return { success: false, error: 'Tahun ajaran tidak valid.', code: 'VALIDATION_ERROR' };
   }
@@ -97,7 +97,7 @@ export async function setActiveAcademicYearAction(id: string): Promise<ActionRes
 export async function createSemesterAction(
   input: SemesterInput
 ): Promise<ActionResult<{ id: string }>> {
-  await requireRole(['admin', 'super_admin']);
+  await requirePermission('periode.kelola');
   const parsed = semesterSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -153,7 +153,7 @@ export async function createSemesterAction(
 }
 
 export async function setActiveSemesterAction(id: string): Promise<ActionResult<null>> {
-  await requireRole(['admin', 'super_admin']);
+  await requirePermission('periode.kelola');
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
     return { success: false, error: 'Semester tidak valid.', code: 'VALIDATION_ERROR' };
   }

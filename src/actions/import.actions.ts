@@ -35,12 +35,13 @@ export type ImportCsvRow = StudentCsvRow | TeacherCsvRow | ParentCsvRow;
 
 /** Batas satu kali import: cukup untuk satu angkatan/sekolah, mencegah payload raksasa. */
 const MAX_IMPORT_ROWS = 1000;
-const MAX_CSV_CHARS = 2 * 1024 * 1024; // ~2 MB teks
-const MAX_EXCEL_BYTES = 1024 * 1024; // batas bawaan body Server Action
+const MAX_CSV_CHARS = 4 * 1024 * 1024; // ~4 MB teks
+const MAX_EXCEL_BYTES = 5 * 1024 * 1024; // 5 MB untuk 1000 baris × 32 kolom
 const EXCEL_HEADERS = {
-  siswa: ['nis', 'name', 'gender', 'birth_place', 'birth_date'], // address & classroom_name opsional
-  guru: ['nuptk', 'name', 'email', 'phone'],
-  wali_murid: ['parent_name', 'phone'], // email, occupation, address opsional; anak ditautkan manual di dashboard
+  siswa: ['nis', 'name', 'gender', 'birth_place', 'birth_date'],
+  // Guru menerima header baru `first_name` atau header lama `name`.
+  guru: ['nuptk', 'email', 'phone'],
+  wali_murid: ['parent_name', 'phone'],
 } as const;
 const IMPORT_TYPES = ['siswa', 'guru', 'wali_murid'] as const;
 
@@ -57,11 +58,25 @@ function importLimitError(type: unknown, rowCount: number): ActionResult<never> 
   if (rowCount > MAX_IMPORT_ROWS) {
     return {
       success: false,
-      error: `Maksimal ${MAX_IMPORT_ROWS} baris per import. Pecah berkas CSV menjadi beberapa bagian.`,
+      error: `Maksimal ${MAX_IMPORT_ROWS} baris per import. Pecah berkas menjadi beberapa bagian.`,
       code: 'VALIDATION_ERROR',
     };
   }
   return null;
+}
+
+async function queryExistingSet(
+  adminClient: ReturnType<typeof createAdminClient>,
+  values: string[],
+  fetcher: (chunk: string[]) => Promise<string[]>
+): Promise<Set<string>> {
+  const unique = Array.from(new Set(values.filter(Boolean)));
+  const found = new Set<string>();
+  for (let i = 0; i < unique.length; i += 200) {
+    const hits = await fetcher(unique.slice(i, i + 200));
+    for (const h of hits) found.add(h);
+  }
+  return found;
 }
 
 /**
@@ -73,7 +88,7 @@ export async function validateCsvDataAction(
 ): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
   await requireImportAccess();
   if (typeof csvText !== 'string' || csvText.length > MAX_CSV_CHARS) {
-    return { success: false, error: 'Berkas CSV terlalu besar (maksimal 2 MB).', code: 'VALIDATION_ERROR' };
+    return { success: false, error: 'Berkas CSV terlalu besar (maksimal 4 MB).', code: 'VALIDATION_ERROR' };
   }
 
   const { rows } = parseCsv(csvText);
@@ -82,7 +97,7 @@ export async function validateCsvDataAction(
   return validateRows(type, rows);
 }
 
-/** Excel (.xlsx) murid/guru: diurai di server, lalu divalidasi dengan logika yang sama dengan CSV. */
+/** Excel (.xlsx) murid/guru/wali murid: diurai di server, lalu divalidasi dengan logika yang sama dengan CSV. */
 export async function validateExcelAction(
   type: 'siswa' | 'guru' | 'wali_murid',
   formData: FormData
@@ -96,15 +111,31 @@ export async function validateExcelAction(
     return { success: false, error: 'Pilih berkas Excel berekstensi .xlsx.', code: 'VALIDATION_ERROR' };
   }
   if (file.size > MAX_EXCEL_BYTES) {
-    return { success: false, error: 'Ukuran berkas Excel maksimal 1 MB.', code: 'VALIDATION_ERROR' };
+    return { success: false, error: 'Ukuran berkas Excel maksimal 5 MB.', code: 'VALIDATION_ERROR' };
   }
 
   let rows: Record<string, string>[];
   try {
     rows = await parseExcelRows(await file.arrayBuffer(), [...headers]);
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : 'Berkas Excel tidak dapat dibaca.', code: 'VALIDATION_ERROR' };
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : 'Berkas Excel tidak dapat dibaca.',
+      code: 'VALIDATION_ERROR',
+    };
   }
+
+  if (type === 'guru' && rows.length > 0) {
+    const keys = Object.keys(rows[0]);
+    if (!keys.includes('first_name') && !keys.includes('name')) {
+      return {
+        success: false,
+        error: 'Kolom wajib tidak ditemukan di baris pertama: first_name (atau name). Gunakan template terbaru.',
+        code: 'VALIDATION_ERROR',
+      };
+    }
+  }
+
   const limitError = importLimitError(type, rows.length);
   if (limitError) return limitError;
   return validateRows(type, rows);
@@ -127,35 +158,66 @@ async function validateRows(
   const adminClient = createAdminClient();
 
   if (type === 'siswa') {
-    const seenNis = new Set<string>();
-    // Rombel hanya boleh dari tahun ajaran aktif (nama rombel hanya unik per tahun ajaran).
-    const { data: activeClassrooms } = await adminClient
-      .from('classrooms')
-      .select('name, academic_years!inner(is_active)')
-      .eq('academic_years.is_active', true);
+    const parsedEntries: { rowNum: number; data: StudentCsvRow }[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const rowNum = i + 2;
+      const parsed = studentCsvRowSchema.safeParse(rows[i]);
+      if (!parsed.success) {
+        parsed.error.issues.forEach((issue) => {
+          errors.push({ rowNumber: rowNum, field: issue.path.join('.'), message: issue.message });
+        });
+        continue;
+      }
+      parsedEntries.push({ rowNum, data: parsed.data });
+    }
+
+    const nisValues = parsedEntries.map((e) => e.data.nis);
+    const nisnValues = parsedEntries.map((e) => e.data.nisn ?? '').filter(Boolean);
+    const nikValues = parsedEntries.map((e) => e.data.nik ?? '').filter(Boolean);
+    const loginValues = parsedEntries.map((e) => e.data.username ?? e.data.nis);
+
+    const [
+      { data: activeClassrooms },
+      existingNis,
+      existingNisn,
+      existingNik,
+      existingLogin,
+    ] = await Promise.all([
+      adminClient
+        .from('classrooms')
+        .select('name, academic_years!inner(is_active)')
+        .eq('academic_years.is_active', true),
+      queryExistingSet(adminClient, nisValues, async (chunk) => {
+        const { data } = await adminClient.from('students').select('nis').in('nis', chunk);
+        return (data ?? []).map((r) => r.nis);
+      }),
+      queryExistingSet(adminClient, nisnValues, async (chunk) => {
+        const { data } = await adminClient.from('students').select('nisn').in('nisn', chunk);
+        return (data ?? []).map((r) => r.nisn ?? '').filter(Boolean);
+      }),
+      queryExistingSet(adminClient, nikValues, async (chunk) => {
+        const { data } = await adminClient.from('student_personal_data').select('nik').in('nik', chunk);
+        return (data ?? []).map((r) => r.nik ?? '').filter(Boolean);
+      }),
+      queryExistingSet(adminClient, [...loginValues, ...nisValues], async (chunk) => {
+        const { data } = await adminClient.from('profiles').select('login_identifier').in('login_identifier', chunk);
+        return (data ?? []).map((r) => r.login_identifier.toLowerCase());
+      }),
+    ]);
+
     const classroomCount = new Map<string, number>();
     for (const c of activeClassrooms ?? []) {
       const key = c.name.trim().toLowerCase();
       classroomCount.set(key, (classroomCount.get(key) ?? 0) + 1);
     }
 
-    for (let i = 0; i < rows.length; i++) {
-      const rowNum = i + 2; // header baris 1
-      const row = rows[i];
+    const seenNis = new Set<string>();
+    const seenNisn = new Set<string>();
+    const seenNik = new Set<string>();
+    const seenLogin = new Set<string>();
 
-      const parsed = studentCsvRowSchema.safeParse(row);
-      if (!parsed.success) {
-        parsed.error.issues.forEach((issue) => {
-          errors.push({
-            rowNumber: rowNum,
-            field: issue.path.join('.'),
-            message: issue.message,
-          });
-        });
-        continue;
-      }
-
-      const classroomName = (parsed.data.classroom_name ?? '').trim();
+    for (const { rowNum, data } of parsedEntries) {
+      const classroomName = (data.classroom_name ?? '').trim();
       if (classroomName && classroomCount.get(classroomName.toLowerCase()) !== 1) {
         errors.push({
           rowNumber: rowNum,
@@ -165,160 +227,310 @@ async function validateRows(
         continue;
       }
 
-      if (seenNis.has(parsed.data.nis)) {
-        errors.push({
-          rowNumber: rowNum,
-          field: 'nis',
-          message: `Duplikasi NIS '${parsed.data.nis}' terdeteksi di dalam berkas CSV.`,
-        });
+      if (seenNis.has(data.nis)) {
+        errors.push({ rowNumber: rowNum, field: 'nis', message: `Duplikasi NIS '${data.nis}' di dalam berkas.` });
         continue;
       }
-      seenNis.add(parsed.data.nis);
+      if (existingNis.has(data.nis) || existingLogin.has(data.nis.toLowerCase())) {
+        errors.push({ rowNumber: rowNum, field: 'nis', message: `NIS '${data.nis}' sudah terdaftar di sistem.` });
+        continue;
+      }
 
-      // Cek apakah NIS sudah ada di database
-      const { data: existing } = await adminClient
-        .from('students')
-        .select('id')
-        .eq('nis', parsed.data.nis)
-        .maybeSingle();
-
-      if (existing) {
+      const loginId = (data.username ?? data.nis).toLowerCase();
+      if (data.username && (seenLogin.has(loginId) || existingLogin.has(loginId))) {
         errors.push({
           rowNumber: rowNum,
-          field: 'nis',
-          message: `NIS '${parsed.data.nis}' sudah terdaftar pada database sistem.`,
+          field: 'username',
+          message: seenLogin.has(loginId)
+            ? `Duplikasi username '${data.username}' di dalam berkas.`
+            : `Username '${data.username}' sudah dipakai akun lain.`,
         });
         continue;
       }
 
-      validRows.push(parsed.data);
+      if (data.nisn && (seenNisn.has(data.nisn) || existingNisn.has(data.nisn))) {
+        errors.push({
+          rowNumber: rowNum,
+          field: 'nisn',
+          message: seenNisn.has(data.nisn)
+            ? `Duplikasi NISN '${data.nisn}' di dalam berkas.`
+            : `NISN '${data.nisn}' sudah terdaftar di sistem.`,
+        });
+        continue;
+      }
+
+      if (data.nik && (seenNik.has(data.nik) || existingNik.has(data.nik))) {
+        errors.push({
+          rowNumber: rowNum,
+          field: 'nik',
+          message: seenNik.has(data.nik)
+            ? `Duplikasi NIK '${data.nik}' di dalam berkas.`
+            : `NIK '${data.nik}' sudah terdaftar di sistem.`,
+        });
+        continue;
+      }
+
+      seenNis.add(data.nis);
+      seenLogin.add(loginId);
+      if (data.nisn) seenNisn.add(data.nisn);
+      if (data.nik) seenNik.add(data.nik);
+      validRows.push(data);
     }
   } else if (type === 'guru') {
+    const parsedEntries: { rowNum: number; data: TeacherCsvRow }[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const rowNum = i + 2;
+      const parsed = teacherCsvRowSchema.safeParse(rows[i]);
+      if (!parsed.success) {
+        parsed.error.issues.forEach((issue) => {
+          errors.push({ rowNumber: rowNum, field: issue.path.join('.'), message: issue.message });
+        });
+        continue;
+      }
+      parsedEntries.push({ rowNum, data: parsed.data });
+    }
+
+    const nuptkValues = parsedEntries.map((e) => e.data.nuptk);
+    const emailValues = parsedEntries.map((e) => e.data.email.toLowerCase());
+    const niyValues = parsedEntries.map((e) => e.data.niy ?? '').filter(Boolean);
+    const nikValues = parsedEntries.map((e) => e.data.nik ?? '').filter(Boolean);
+    const usernameValues = parsedEntries.map((e) => e.data.username ?? '').filter(Boolean);
+
+    const [
+      existingNuptk,
+      existingEmail,
+      existingNiy,
+      existingNik,
+      existingLogin,
+      existingStudentNis,
+    ] = await Promise.all([
+      queryExistingSet(adminClient, nuptkValues, async (chunk) => {
+        const { data } = await adminClient.from('teachers').select('nuptk').in('nuptk', chunk);
+        return (data ?? []).map((r) => r.nuptk);
+      }),
+      queryExistingSet(adminClient, emailValues, async (chunk) => {
+        const { data } = await adminClient.from('profiles').select('email').in('email', chunk);
+        return (data ?? []).map((r) => (r.email ?? '').toLowerCase()).filter(Boolean);
+      }),
+      queryExistingSet(adminClient, niyValues, async (chunk) => {
+        const { data } = await adminClient.from('teachers').select('niy').in('niy', chunk);
+        return (data ?? []).map((r) => r.niy ?? '').filter(Boolean);
+      }),
+      queryExistingSet(adminClient, nikValues, async (chunk) => {
+        const { data } = await adminClient.from('teacher_personal_data').select('nik').in('nik', chunk);
+        return (data ?? []).map((r) => r.nik ?? '').filter(Boolean);
+      }),
+      queryExistingSet(adminClient, [...usernameValues, ...emailValues], async (chunk) => {
+        const { data } = await adminClient.from('profiles').select('login_identifier').in('login_identifier', chunk);
+        return (data ?? []).map((r) => r.login_identifier.toLowerCase());
+      }),
+      queryExistingSet(adminClient, usernameValues, async (chunk) => {
+        const { data } = await adminClient.from('students').select('nis').in('nis', chunk);
+        return (data ?? []).map((r) => r.nis.toLowerCase());
+      }),
+    ]);
+
     const seenNuptk = new Set<string>();
     const seenEmail = new Set<string>();
+    const seenNiy = new Set<string>();
+    const seenNik = new Set<string>();
+    const seenLogin = new Set<string>();
 
-    for (let i = 0; i < rows.length; i++) {
-      const rowNum = i + 2;
-      const row = rows[i];
+    for (const { rowNum, data } of parsedEntries) {
+      const email = data.email.toLowerCase();
+      const loginId = (data.username ?? email).toLowerCase();
 
-      const parsed = teacherCsvRowSchema.safeParse(row);
-      if (!parsed.success) {
-        parsed.error.issues.forEach((issue) => {
-          errors.push({
-            rowNumber: rowNum,
-            field: issue.path.join('.'),
-            message: issue.message,
-          });
-        });
-        continue;
-      }
-
-      if (seenNuptk.has(parsed.data.nuptk)) {
+      if (seenNuptk.has(data.nuptk) || existingNuptk.has(data.nuptk)) {
         errors.push({
           rowNumber: rowNum,
           field: 'nuptk',
-          message: `Duplikasi NUPTK '${parsed.data.nuptk}' terdeteksi di dalam berkas CSV.`,
+          message: seenNuptk.has(data.nuptk)
+            ? `Duplikasi NUPTK '${data.nuptk}' di dalam berkas.`
+            : `NUPTK '${data.nuptk}' sudah terdaftar pada sistem.`,
         });
         continue;
       }
-      seenNuptk.add(parsed.data.nuptk);
 
-      if (seenEmail.has(parsed.data.email.toLowerCase())) {
+      if (seenEmail.has(email) || existingEmail.has(email)) {
         errors.push({
           rowNumber: rowNum,
           field: 'email',
-          message: `Duplikasi Email '${parsed.data.email}' terdeteksi di dalam berkas CSV.`,
+          message: seenEmail.has(email)
+            ? `Duplikasi Email '${data.email}' di dalam berkas.`
+            : `Email '${data.email}' sudah terdaftar pada sistem.`,
         });
         continue;
       }
-      seenEmail.add(parsed.data.email.toLowerCase());
 
-      // Cek apakah email sudah terdaftar
-      const { data: existingProfile } = await adminClient
-        .from('profiles')
-        .select('id')
-        .eq('email', parsed.data.email.toLowerCase())
-        .maybeSingle();
-
-      if (existingProfile) {
+      if (
+        data.username &&
+        (seenLogin.has(loginId) || existingLogin.has(loginId) || existingStudentNis.has(loginId))
+      ) {
         errors.push({
           rowNumber: rowNum,
-          field: 'email',
-          message: `Email '${parsed.data.email}' sudah terdaftar pada sistem.`,
+          field: 'username',
+          message: seenLogin.has(loginId)
+            ? `Duplikasi username '${data.username}' di dalam berkas.`
+            : `Username '${data.username}' sudah dipakai akun lain.`,
         });
         continue;
       }
 
-      // Cek apakah NUPTK sudah dipakai guru lain
-      const { data: existingTeacher } = await adminClient
-        .from('teachers')
-        .select('id')
-        .eq('nuptk', parsed.data.nuptk)
-        .maybeSingle();
-
-      if (existingTeacher) {
+      if (data.niy && (seenNiy.has(data.niy) || existingNiy.has(data.niy))) {
         errors.push({
           rowNumber: rowNum,
-          field: 'nuptk',
-          message: `NUPTK '${parsed.data.nuptk}' sudah terdaftar pada sistem.`,
+          field: 'niy',
+          message: seenNiy.has(data.niy)
+            ? `Duplikasi NIY '${data.niy}' di dalam berkas.`
+            : `NIY '${data.niy}' sudah terdaftar pada guru lain.`,
         });
         continue;
       }
 
-      validRows.push(parsed.data);
+      if (data.nik && (seenNik.has(data.nik) || existingNik.has(data.nik))) {
+        errors.push({
+          rowNumber: rowNum,
+          field: 'nik',
+          message: seenNik.has(data.nik)
+            ? `Duplikasi NIK '${data.nik}' di dalam berkas.`
+            : `NIK '${data.nik}' sudah terdaftar pada guru lain.`,
+        });
+        continue;
+      }
+
+      seenNuptk.add(data.nuptk);
+      seenEmail.add(email);
+      seenLogin.add(loginId);
+      if (data.niy) seenNiy.add(data.niy);
+      if (data.nik) seenNik.add(data.nik);
+      validRows.push(data);
     }
   } else if (type === 'wali_murid') {
-    // Tanpa student_nis = hanya membuat akun wali: nomor HP yang sudah terdaftar tidak boleh dipakai lagi.
-    const phones = Array.from(new Set(rows.map((r) => normalizePhone(r.phone ?? '')).filter(Boolean)));
-    const registered = new Set<string>();
-    for (let i = 0; i < phones.length; i += 200) {
-      const { data } = await adminClient
-        .from('profiles')
-        .select('login_identifier')
-        .eq('role', 'wali_murid')
-        .in('login_identifier', phones.slice(i, i + 200));
-      for (const p of data ?? []) registered.add(p.login_identifier);
-    }
-    const seenPhones = new Set<string>();
-
+    const parsedEntries: { rowNum: number; data: ParentCsvRow }[] = [];
     for (let i = 0; i < rows.length; i++) {
       const rowNum = i + 2;
-      const row = rows[i];
-
-      const parsed = parentCsvRowSchema.safeParse(row);
+      const parsed = parentCsvRowSchema.safeParse(rows[i]);
       if (!parsed.success) {
         parsed.error.issues.forEach((issue) => {
-          errors.push({
-            rowNumber: rowNum,
-            field: issue.path.join('.'),
-            message: issue.message,
-          });
+          errors.push({ rowNumber: rowNum, field: issue.path.join('.'), message: issue.message });
+        });
+        continue;
+      }
+      parsedEntries.push({ rowNum, data: parsed.data });
+    }
+
+    const phones = parsedEntries.map((e) => normalizePhone(e.data.phone)).filter(Boolean);
+    const usernameValues = parsedEntries.map((e) => e.data.username ?? '').filter(Boolean);
+    const emailValues = parsedEntries.map((e) => e.data.email?.toLowerCase() ?? '').filter(Boolean);
+    const nikValues = parsedEntries.map((e) => e.data.nik ?? '').filter(Boolean);
+    const studentNisValues = parsedEntries.map((e) => e.data.student_nis?.trim() ?? '').filter(Boolean);
+
+    const [
+      registeredPhones,
+      existingLogin,
+      existingEmail,
+      existingNik,
+      existingStudents,
+      existingStudentNisAsUsername,
+    ] = await Promise.all([
+      queryExistingSet(adminClient, phones, async (chunk) => {
+        const { data } = await adminClient
+          .from('profiles')
+          .select('login_identifier, phone')
+          .eq('role', 'wali_murid')
+          .or(`login_identifier.in.(${chunk.join(',')}),phone.in.(${chunk.join(',')})`);
+        const out: string[] = [];
+        for (const p of data ?? []) {
+          if (p.login_identifier) out.push(p.login_identifier);
+          if (p.phone) out.push(p.phone);
+        }
+        return out;
+      }),
+      queryExistingSet(adminClient, usernameValues, async (chunk) => {
+        const { data } = await adminClient.from('profiles').select('login_identifier').in('login_identifier', chunk);
+        return (data ?? []).map((r) => r.login_identifier.toLowerCase());
+      }),
+      queryExistingSet(adminClient, emailValues, async (chunk) => {
+        const { data } = await adminClient.from('profiles').select('email').in('email', chunk);
+        return (data ?? []).map((r) => (r.email ?? '').toLowerCase()).filter(Boolean);
+      }),
+      queryExistingSet(adminClient, nikValues, async (chunk) => {
+        const { data } = await adminClient.from('parent_personal_data').select('nik').in('nik', chunk);
+        return (data ?? []).map((r) => r.nik ?? '').filter(Boolean);
+      }),
+      queryExistingSet(adminClient, studentNisValues, async (chunk) => {
+        const { data } = await adminClient.from('students').select('nis').in('nis', chunk);
+        return (data ?? []).map((r) => r.nis);
+      }),
+      queryExistingSet(adminClient, usernameValues, async (chunk) => {
+        const { data } = await adminClient.from('students').select('nis').in('nis', chunk);
+        return (data ?? []).map((r) => r.nis.toLowerCase());
+      }),
+    ]);
+
+    const seenPhones = new Set<string>();
+    const seenUsername = new Set<string>();
+    const seenEmail = new Set<string>();
+    const seenNik = new Set<string>();
+
+    for (const { rowNum, data } of parsedEntries) {
+      const phone = normalizePhone(data.phone);
+      const nis = data.student_nis?.trim() ?? '';
+      const isNewCandidate = !registeredPhones.has(phone) && !seenPhones.has(phone);
+
+      if (!nis && (registeredPhones.has(phone) || seenPhones.has(phone))) {
+        errors.push({
+          rowNumber: rowNum,
+          field: 'phone',
+          message: registeredPhones.has(phone)
+            ? `Nomor '${phone}' sudah terdaftar sebagai wali murid.`
+            : `Nomor '${phone}' muncul lebih dari sekali di berkas.`,
         });
         continue;
       }
 
-      const nis = parsed.data.student_nis?.trim();
-      if (!nis) {
-        const phone = normalizePhone(parsed.data.phone);
-        if (registered.has(phone) || seenPhones.has(phone)) {
+      if (isNewCandidate) {
+        if (
+          data.username &&
+          (seenUsername.has(data.username) ||
+            existingLogin.has(data.username) ||
+            existingStudentNisAsUsername.has(data.username))
+        ) {
           errors.push({
             rowNumber: rowNum,
-            field: 'phone',
-            message: registered.has(phone)
-              ? `Nomor '${phone}' sudah terdaftar sebagai wali murid.`
-              : `Nomor '${phone}' muncul lebih dari sekali di berkas.`,
+            field: 'username',
+            message: seenUsername.has(data.username)
+              ? `Duplikasi username '${data.username}' di dalam berkas.`
+              : `Username '${data.username}' sudah dipakai akun lain.`,
           });
           continue;
         }
-        seenPhones.add(phone);
-        validRows.push(parsed.data);
-        continue;
+
+        const email = data.email?.toLowerCase() ?? '';
+        if (email && (seenEmail.has(email) || existingEmail.has(email))) {
+          errors.push({
+            rowNumber: rowNum,
+            field: 'email',
+            message: seenEmail.has(email)
+              ? `Duplikasi Email '${data.email}' di dalam berkas.`
+              : `Email '${data.email}' sudah terdaftar pada sistem.`,
+          });
+          continue;
+        }
+
+        if (data.nik && (seenNik.has(data.nik) || existingNik.has(data.nik))) {
+          errors.push({
+            rowNumber: rowNum,
+            field: 'nik',
+            message: seenNik.has(data.nik)
+              ? `Duplikasi NIK '${data.nik}' di dalam berkas.`
+              : `NIK '${data.nik}' sudah terdaftar pada wali murid lain.`,
+          });
+          continue;
+        }
       }
 
-      // Verifikasi foreign key: pastikan NIS siswa yang ditautkan ada di database
-      const { data: student } = await adminClient.from('students').select('id').eq('nis', nis).maybeSingle();
-
-      if (!student) {
+      if (nis && !existingStudents.has(nis)) {
         errors.push({
           rowNumber: rowNum,
           field: 'student_nis',
@@ -327,7 +539,13 @@ async function validateRows(
         continue;
       }
 
-      validRows.push(parsed.data);
+      if (isNewCandidate) {
+        seenPhones.add(phone);
+        if (data.username) seenUsername.add(data.username);
+        if (data.email) seenEmail.add(data.email.toLowerCase());
+        if (data.nik) seenNik.add(data.nik);
+      }
+      validRows.push(data);
     }
   }
 
@@ -355,12 +573,11 @@ function randomPassword(prefix: string): string {
 }
 
 /**
- * Komit import CSV secara atomik:
+ * Komit import secara atomik:
  * 1. Validasi ulang seluruh baris di server (data dari client tidak dipercaya).
  * 2. Buat akun auth.users (tidak bisa ikut transaksi database).
- * 3. Seluruh data domain disimpan oleh RPC import_csv_batch dalam satu transaksi.
+ * 3. Seluruh data domain + *_personal_data disimpan oleh RPC import_csv_batch dalam satu transaksi.
  * 4. Jika langkah 3 gagal, akun auth yang sudah dibuat dihapus kembali.
- * Kata sandi awal dikembalikan sekali ke super admin untuk dibagikan.
  */
 export async function commitCsvBatchAction(
   type: 'siswa' | 'guru' | 'wali_murid',
@@ -413,64 +630,83 @@ export async function commitCsvBatchAction(
       for (const row of parsedRows as StudentCsvRow[]) {
         const password = `${row.birth_place.toLowerCase().replace(/[^a-z0-9]/g, '')}${row.birth_date.split('-').reverse().join('')}`;
         const email = `${row.nis}@siswa.sdit-fajar.sch.id`;
-        const profileId = await createAuthUser(email, password, { name: row.name, role: 'murid', login_identifier: row.nis });
-        rpcRows.push({ ...row, profile_id: profileId, email });
-        credentials.push({ name: row.name, login: row.nis, initialPassword: password });
+        const loginIdentifier = row.username ?? row.nis;
+        const profileId = await createAuthUser(email, password, {
+          name: row.name,
+          role: 'murid',
+          login_identifier: loginIdentifier,
+        });
+        rpcRows.push({ ...row, profile_id: profileId, email, login_identifier: loginIdentifier });
+        credentials.push({ name: row.name, login: loginIdentifier, initialPassword: password });
       }
     } else if (type === 'guru') {
       for (const row of parsedRows as TeacherCsvRow[]) {
         const password = randomPassword('FajarGuru');
         const email = row.email.toLowerCase();
-        const profileId = await createAuthUser(email, password, { name: row.name, role: 'guru', login_identifier: email });
-        rpcRows.push({ ...row, email, phone: normalizePhone(row.phone), profile_id: profileId });
-        credentials.push({ name: row.name, login: email, initialPassword: password });
+        const loginIdentifier = row.username ?? email;
+        const profileId = await createAuthUser(email, password, {
+          name: row.name,
+          role: 'guru',
+          login_identifier: loginIdentifier,
+        });
+        rpcRows.push({
+          ...row,
+          email,
+          login_identifier: loginIdentifier,
+          phone: normalizePhone(row.phone),
+          emergency_contact_phone: row.emergency_contact_phone
+            ? normalizePhone(row.emergency_contact_phone)
+            : null,
+          profile_id: profileId,
+        });
+        credentials.push({ name: row.name, login: loginIdentifier, initialPassword: password });
       }
     } else {
       const profileByPhone = new Map<string, { id: string; isNew: boolean }>();
 
-      // Cek akun wali yang sudah ada per kelompok 200 nomor (batas panjang URL PostgREST),
-      // bukan satu query per nomor.
       const phones = Array.from(new Set((parsedRows as ParentCsvRow[]).map((row) => normalizePhone(row.phone))));
-      const existingRows: { id: string; login_identifier: string }[] = [];
+      const existingByPhone = new Map<string, string>();
       for (let i = 0; i < phones.length; i += 200) {
+        const chunk = phones.slice(i, i + 200);
         const { data, error } = await adminClient
           .from('profiles')
-          .select('id, login_identifier')
-          .in('login_identifier', phones.slice(i, i + 200))
-          .eq('role', 'wali_murid');
+          .select('id, login_identifier, phone')
+          .eq('role', 'wali_murid')
+          .or(`login_identifier.in.(${chunk.join(',')}),phone.in.(${chunk.join(',')})`);
         if (error) throw new Error(`Gagal memeriksa akun wali: ${error.message}`);
-        existingRows.push(...(data ?? []));
-      }
-      const existingByPhone = new Map<string, string>();
-      for (const p of existingRows) {
-        // Sama seperti .maybeSingle() sebelumnya: nomor ganda di data lama adalah kesalahan.
-        if (existingByPhone.has(p.login_identifier)) {
-          throw new Error(`Gagal memeriksa akun wali ${p.login_identifier}: lebih dari satu akun wali memakai nomor ini.`);
+        for (const p of data ?? []) {
+          if (p.phone) existingByPhone.set(p.phone, p.id);
+          if (p.login_identifier) existingByPhone.set(p.login_identifier, p.id);
         }
-        existingByPhone.set(p.login_identifier, p.id);
       }
 
       for (const row of parsedRows as ParentCsvRow[]) {
         const phone = normalizePhone(row.phone);
+        const loginIdentifier = row.username ?? phone;
+        const email = row.email ? row.email.toLowerCase() : `${phone}@wali.sdit-fajar.sch.id`;
         let entry = profileByPhone.get(phone);
         if (!entry) {
           const existingId = existingByPhone.get(phone);
-          const existing = existingId ? { id: existingId } : null;
-          if (existing) {
-            entry = { id: existing.id, isNew: false };
+          if (existingId) {
+            entry = { id: existingId, isNew: false };
           } else {
             const password = randomPassword('WaliFajar');
-            const email = row.email ? row.email.toLowerCase() : `${phone}@wali.sdit-fajar.sch.id`;
-            const id = await createAuthUser(email, password, { name: row.parent_name, role: 'wali_murid', login_identifier: phone });
+            const id = await createAuthUser(email, password, {
+              name: row.parent_name,
+              role: 'wali_murid',
+              login_identifier: loginIdentifier,
+            });
             entry = { id, isNew: true };
-            credentials.push({ name: row.parent_name, login: phone, initialPassword: password });
+            credentials.push({ name: row.parent_name, login: loginIdentifier, initialPassword: password });
           }
           profileByPhone.set(phone, entry);
         }
         rpcRows.push({
           ...row,
           phone,
-          email: row.email ? row.email.toLowerCase() : `${phone}@wali.sdit-fajar.sch.id`,
+          alternate_phone: row.alternate_phone ? normalizePhone(row.alternate_phone) : null,
+          email,
+          login_identifier: loginIdentifier,
           profile_id: entry.id,
           is_new: entry.isNew,
         });
@@ -486,6 +722,7 @@ export async function commitCsvBatchAction(
     if (rpcError) throw new Error(rpcError.message);
 
     revalidatePath('/dashboard/super-admin/import');
+    revalidatePath('/dashboard/super-admin/users');
     revalidatePath('/dashboard/admin/siswa');
     revalidatePath('/dashboard/admin/guru');
     revalidatePath('/dashboard/admin/wali-murid');

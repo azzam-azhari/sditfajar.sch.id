@@ -6,23 +6,33 @@ export const instant = false;
 
 const PAGE_SIZE = 20;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STATUS_FILTERS = ['all', 'active', 'inactive'] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export default async function AdminSiswaPage(props: {
-  searchParams: Promise<{ q?: string; kelas?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; kelas?: string; status?: string; page?: string }>;
 }) {
   await requireRole(['admin', 'super_admin']);
   const params = await props.searchParams;
   const page = Math.max(1, parseInt(params.page || '1', 10) || 1);
   const classId = UUID_RE.test(params.kelas ?? '') ? params.kelas! : 'all';
+  const statusFilter: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(params.status ?? '')
+    ? (params.status as StatusFilter)
+    : 'all';
   // Buang karakter sintaks filter PostgREST sebelum dirangkai ke .or() (pola admin/spmb).
-  const search = (params.q ?? '').trim().replace(/[^\p{L}\p{N}\s@.+-]/gu, '').slice(0, 100);
+  const search = (params.q ?? '').trim().replace(/[^\p{L}\p{N}\s@._+-]/gu, '').slice(0, 100);
 
   const supabase = await createClient();
 
-  // Pencarian nama ada di tabel profiles: cari profil murid yang cocok lebih dulu.
+  // Pencarian nama & username ada di tabel profiles: cari profil murid yang cocok lebih dulu.
   const matchedProfileIds = search
     ? ((
-        await supabase.from('profiles').select('id').eq('role', 'murid').ilike('name', `%${search}%`).limit(200)
+        await supabase
+          .from('profiles')
+          .select('id')
+          .eq('role', 'murid')
+          .or([`name.ilike."%${search}%"`, `login_identifier.ilike."%${search}%"`].join(','))
+          .limit(200)
       ).data ?? []).map((p) => p.id)
     : [];
 
@@ -30,26 +40,94 @@ export default async function AdminSiswaPage(props: {
   let query = supabase
     .from('students')
     .select(
-      `id, nis, nisn, gender, birth_place, birth_date, address, is_active, created_at,
-       profiles ( name, email ),
-       class_students${classId !== 'all' ? '!inner' : ''} ( status, classrooms ( id, name ) )`,
+      `id,
+       profile_id,
+       nis,
+       nisn,
+       nickname,
+       gender,
+       birth_place,
+       birth_date,
+       address,
+       status,
+       enrollment_date,
+       previous_school,
+       has_kip,
+       kip_number,
+       hobby,
+       special_notes,
+       is_active,
+       created_at,
+       profiles ( name, email, login_identifier, avatar_url, must_change_password ),
+       student_personal_data (
+         nik,
+         kk_number,
+         birth_certificate_number,
+         religion,
+         citizenship,
+         child_number,
+         total_siblings,
+         living_with,
+         transportation,
+         kk_address,
+         domicile_address,
+         blood_type,
+         height_cm,
+         weight_kg,
+         medical_history,
+         special_needs
+       ),
+       class_students${classId !== 'all' ? '!inner' : ''} ( status, classrooms ( id, name ) ),
+       parent_students (
+         relationship,
+         is_primary,
+         parents ( id, profiles ( name, phone ) )
+       )`,
       { count: 'exact' }
     );
   // Hanya keanggotaan rombel yang masih aktif (riwayat pindah rombel tidak ikut tampil).
   query = query.eq('class_students.status', 'active').is('class_students.left_at', null);
   if (classId !== 'all') query = query.eq('class_students.classroom_id', classId);
+  if (statusFilter === 'active') query = query.eq('is_active', true);
+  if (statusFilter === 'inactive') query = query.eq('is_active', false);
   if (search) {
-    const filters = [`nis.ilike."%${search}%"`, `nisn.ilike."%${search}%"`];
+    const filters = [
+      `nis.ilike."%${search}%"`,
+      `nisn.ilike."%${search}%"`,
+      `nickname.ilike."%${search}%"`,
+    ];
     if (matchedProfileIds.length) filters.push(`profile_id.in.(${matchedProfileIds.join(',')})`);
     query = query.or(filters.join(','));
   }
 
   const from = (page - 1) * PAGE_SIZE;
-  const [{ data: students, count, error }, { data: classrooms }] = await Promise.all([
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+
+  let classroomQuery = supabase.from('classrooms').select('id, name').eq('is_active', true);
+  if (activeYear?.id) {
+    classroomQuery = classroomQuery.eq('academic_year_id', activeYear.id);
+  }
+
+  const [{ data: students, count, error }, { data: yearClassrooms }] = await Promise.all([
     query.order('nis').range(from, from + PAGE_SIZE - 1),
-    supabase.from('classrooms').select('id, name').eq('is_active', true).order('name'),
+    classroomQuery.order('name'),
   ]);
   if (error) throw new Error(`Gagal memuat data murid: ${error.message}`);
+
+  let classrooms = yearClassrooms ?? [];
+  if (activeYear?.id && classrooms.length === 0) {
+    const { data: fallbackClassrooms } = await supabase
+      .from('classrooms')
+      .select('id, name')
+      .eq('is_active', true)
+      .order('name');
+    classrooms = fallbackClassrooms ?? [];
+  }
 
   return (
     <div className="space-y-6">
@@ -58,17 +136,17 @@ export default async function AdminSiswaPage(props: {
           Data Pokok Peserta Didik (Murid)
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Daftar seluruh murid aktif sekolah, nomor induk siswa (NIS), biodata lahir, dan rombel binaan.
+          Daftar seluruh murid sekolah: biodata, akun, rombel binaan, kesehatan, dan status kesiswaan.
         </p>
       </div>
 
       <SiswaClient
         students={(students as unknown as StudentItem[]) ?? []}
-        classrooms={classrooms ?? []}
+        classrooms={classrooms}
         total={count ?? 0}
         page={page}
         pageSize={PAGE_SIZE}
-        filters={{ q: params.q ?? '', kelas: classId }}
+        filters={{ q: params.q ?? '', kelas: classId, status: statusFilter }}
       />
     </div>
   );

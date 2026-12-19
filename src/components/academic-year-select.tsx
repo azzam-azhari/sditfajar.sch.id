@@ -31,7 +31,7 @@ export function AcademicYearSelect({ years, semesterLabel }: { years: AcademicYe
 
   return (
     <Select value={activeId} onValueChange={handleChange} disabled={pending}>
-      <SelectTrigger className="w-auto min-w-36 text-xs" aria-label="Tahun ajaran aktif">
+      <SelectTrigger className="w-auto text-xs" aria-label="Tahun ajaran aktif">
         <SelectValue placeholder="Tahun ajaran">
           {active && (
             <span className="whitespace-nowrap">
@@ -41,9 +41,12 @@ export function AcademicYearSelect({ years, semesterLabel }: { years: AcademicYe
           )}
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        align="end"
+        className="w-auto min-w-[max(14rem,var(--radix-select-trigger-width))] max-w-[calc(100vw-2rem)]"
+      >
         {years.map((y) => (
-          <SelectItem key={y.id} value={y.id} className="text-xs">
+          <SelectItem key={y.id} value={y.id} className="text-xs whitespace-nowrap">
             T.A {y.name}
             {y.id === activeId && semesterLabel && (
               <span className="ml-1 font-semibold uppercase text-primary">{semesterLabel}</span>

@@ -9,6 +9,7 @@ import { assignmentSchema, teacherAttendanceSchema, weekendAttendanceSchema } fr
 import { ageInYears, publicRegistrationSchema } from './spmb.schema';
 import { linkParentStudentSchema } from './parent.schema';
 import { assignTeacherPositionSchema, createPositionSchema, updatePositionSchema } from './position.schema';
+import { PERMISSIONS, PERMISSION_LABELS, PERMISSION_ROUTE_HINTS } from '@/constants/permissions';
 import { leaveRequestSchema, reviewLeaveSchema } from './leave.schema';
 
 const ID = '3f2b8c1e-5d4a-4c3b-9a2e-1f0d7c6b5a49';
@@ -266,6 +267,21 @@ describe('position schemas', () => {
     const parsed = updatePositionSchema.safeParse({ id: ID, code: 'ganti', ...base });
     expect(parsed.success).toBe(true);
     expect(parsed.success && 'code' in parsed.data).toBe(false);
+  });
+
+  it('menerima permission presensi.kelola dan periode.kelola serta seluruh permission punya label dan petunjuk rute', () => {
+    expect(
+      createPositionSchema.safeParse({
+        code: 'wakasek_kepegawaian',
+        ...base,
+        permissions: ['presensi.kelola', 'periode.kelola'],
+      }).success
+    ).toBe(true);
+
+    for (const perm of PERMISSIONS) {
+      expect(PERMISSION_LABELS[perm].trim().length).toBeGreaterThan(0);
+      expect(PERMISSION_ROUTE_HINTS[perm].trim().length).toBeGreaterThan(0);
+    }
   });
 
   it('penugasan jabatan menerima rombel/tahun ajaran kosong', () => {

@@ -38,7 +38,7 @@ export function LoginForm() {
     if (!cleanIdentifier) {
       setErrorMessage('NIS, nomor WhatsApp, atau email belum diisi.');
       toast.error('Identitas Akun Belum Diisi', {
-        description: 'Masukkan NIS (murid), nomor WhatsApp (wali murid), atau email sekolah (staf/guru).',
+        description: 'Masukkan NIS (murid), username/email (staf/guru), atau nomor WhatsApp (wali murid).',
       });
       return;
     }
@@ -101,11 +101,11 @@ export function LoginForm() {
       )}
 
       <div className="grid gap-2">
-        <Label htmlFor="identifier">NIS / No. WhatsApp / Email</Label>
+        <Label htmlFor="identifier">NIS / Username / No. WhatsApp / Email</Label>
         <Input
           id="identifier"
           type="text"
-          placeholder="20261001 · 0812… · nama@sditfajar.sch.id"
+          placeholder="20261001 · ustahmad · 0812… · nama@sditfajar.sch.id"
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
           disabled={loading}

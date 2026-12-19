@@ -169,12 +169,15 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       ...(isHomeroom || permissions.includes("tabungan.lihat") ? [link("Tabungan Siswa", "/dashboard/tabungan", PiggyBank)] : []),
       ...(permissions.includes("keuangan.verifikasi") ? [link("Keuangan", "/dashboard/guru/keuangan", Wallet)] : []),
     ]),
-    group("Data Master", Database, permissions.includes("jabatan.kelola")
-      ? [
-          link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
-          link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
-        ]
-      : []),
+    group("Data Master", Database, [
+      ...(permissions.includes("periode.kelola") ? [link("Tahun Ajaran & Periode", "/dashboard/admin/tahun-ajaran", CalendarDays)] : []),
+      ...(permissions.includes("jabatan.kelola")
+        ? [
+            link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
+            link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
+          ]
+        : []),
+    ]),
     ...(permissions.includes("spmb.kelola") ? [link("Verifikasi SPMB", "/dashboard/admin/spmb", UserCheck)] : []),
     link("Pengumuman", "/dashboard/pengumuman", Megaphone),
   ]

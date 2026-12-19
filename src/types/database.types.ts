@@ -1040,31 +1040,94 @@ export type Database = {
           },
         ]
       }
+      parent_personal_data: {
+        Row: {
+          alternate_phone: string | null
+          birth_date: string | null
+          birth_place: string | null
+          created_at: string
+          domicile_address: string | null
+          ktp_address: string | null
+          last_education: string | null
+          monthly_income: string | null
+          nik: string | null
+          parent_id: string
+          religion: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alternate_phone?: string | null
+          birth_date?: string | null
+          birth_place?: string | null
+          created_at?: string
+          domicile_address?: string | null
+          ktp_address?: string | null
+          last_education?: string | null
+          monthly_income?: string | null
+          nik?: string | null
+          parent_id: string
+          religion?: string | null
+          updated_at?: string
+        }
+        Update: {
+          alternate_phone?: string | null
+          birth_date?: string | null
+          birth_place?: string | null
+          created_at?: string
+          domicile_address?: string | null
+          ktp_address?: string | null
+          last_education?: string | null
+          monthly_income?: string | null
+          nik?: string | null
+          parent_id?: string
+          religion?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_personal_data_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: true
+            referencedRelation: "parents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parents: {
         Row: {
           address: string | null
           created_at: string
+          gender: string | null
           id: string
+          notes: string | null
           occupation: string | null
           profile_id: string
           updated_at: string
+          workplace: string | null
         }
         ComputedFields: never
         Insert: {
           address?: string | null
           created_at?: string
+          gender?: string | null
           id?: string
+          notes?: string | null
           occupation?: string | null
           profile_id: string
           updated_at?: string
+          workplace?: string | null
         }
         Update: {
           address?: string | null
           created_at?: string
+          gender?: string | null
           id?: string
+          notes?: string | null
           occupation?: string | null
           profile_id?: string
           updated_at?: string
+          workplace?: string | null
         }
         Relationships: [
           {
@@ -2297,18 +2360,101 @@ export type Database = {
           },
         ]
       }
+      student_personal_data: {
+        Row: {
+          birth_certificate_number: string | null
+          blood_type: string | null
+          child_number: number | null
+          citizenship: string | null
+          created_at: string
+          domicile_address: string | null
+          height_cm: number | null
+          kk_address: string | null
+          kk_number: string | null
+          living_with: string | null
+          medical_history: string | null
+          nik: string | null
+          religion: string | null
+          special_needs: string | null
+          student_id: string
+          total_siblings: number | null
+          transportation: string | null
+          updated_at: string
+          weight_kg: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          birth_certificate_number?: string | null
+          blood_type?: string | null
+          child_number?: number | null
+          citizenship?: string | null
+          created_at?: string
+          domicile_address?: string | null
+          height_cm?: number | null
+          kk_address?: string | null
+          kk_number?: string | null
+          living_with?: string | null
+          medical_history?: string | null
+          nik?: string | null
+          religion?: string | null
+          special_needs?: string | null
+          student_id: string
+          total_siblings?: number | null
+          transportation?: string | null
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Update: {
+          birth_certificate_number?: string | null
+          blood_type?: string | null
+          child_number?: number | null
+          citizenship?: string | null
+          created_at?: string
+          domicile_address?: string | null
+          height_cm?: number | null
+          kk_address?: string | null
+          kk_number?: string | null
+          living_with?: string | null
+          medical_history?: string | null
+          nik?: string | null
+          religion?: string | null
+          special_needs?: string | null
+          student_id?: string
+          total_siblings?: number | null
+          transportation?: string | null
+          updated_at?: string
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_personal_data_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       students: {
         Row: {
           address: string | null
           birth_date: string | null
           birth_place: string | null
           created_at: string
+          enrollment_date: string | null
           gender: string | null
+          has_kip: boolean
+          hobby: string | null
           id: string
           is_active: boolean
+          kip_number: string | null
+          nickname: string | null
           nis: string
           nisn: string | null
+          previous_school: string | null
           profile_id: string
+          special_notes: string | null
+          status: string
           updated_at: string
         }
         ComputedFields: never
@@ -2317,12 +2463,20 @@ export type Database = {
           birth_date?: string | null
           birth_place?: string | null
           created_at?: string
+          enrollment_date?: string | null
           gender?: string | null
+          has_kip?: boolean
+          hobby?: string | null
           id?: string
           is_active?: boolean
+          kip_number?: string | null
+          nickname?: string | null
           nis: string
           nisn?: string | null
+          previous_school?: string | null
           profile_id: string
+          special_notes?: string | null
+          status?: string
           updated_at?: string
         }
         Update: {
@@ -2330,12 +2484,20 @@ export type Database = {
           birth_date?: string | null
           birth_place?: string | null
           created_at?: string
+          enrollment_date?: string | null
           gender?: string | null
+          has_kip?: boolean
+          hobby?: string | null
           id?: string
           is_active?: boolean
+          kip_number?: string | null
+          nickname?: string | null
           nis?: string
           nisn?: string | null
+          previous_school?: string | null
           profile_id?: string
+          special_notes?: string | null
+          status?: string
           updated_at?: string
         }
         Relationships: [
@@ -2824,33 +2986,138 @@ export type Database = {
           },
         ]
       }
+      teacher_personal_data: {
+        Row: {
+          birth_date: string | null
+          birth_place: string | null
+          blood_type: string | null
+          created_at: string
+          domicile_address: string | null
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          emergency_contact_relation: string | null
+          ktp_address: string | null
+          marital_status: string | null
+          nik: string | null
+          religion: string | null
+          teacher_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          birth_date?: string | null
+          birth_place?: string | null
+          blood_type?: string | null
+          created_at?: string
+          domicile_address?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          emergency_contact_relation?: string | null
+          ktp_address?: string | null
+          marital_status?: string | null
+          nik?: string | null
+          religion?: string | null
+          teacher_id: string
+          updated_at?: string
+        }
+        Update: {
+          birth_date?: string | null
+          birth_place?: string | null
+          blood_type?: string | null
+          created_at?: string
+          domicile_address?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          emergency_contact_relation?: string | null
+          ktp_address?: string | null
+          marital_status?: string | null
+          nik?: string | null
+          religion?: string | null
+          teacher_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_personal_data_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: true
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teachers: {
         Row: {
           bio: string | null
           created_at: string
+          education_major: string | null
+          employment_type: string | null
+          first_name: string | null
+          gender: string | null
           id: string
           is_active: boolean
+          is_certified: boolean
+          join_date: string | null
+          last_education: string | null
+          last_name: string | null
+          niy: string | null
+          nrg: string | null
           nuptk: string
           profile_id: string
+          specialization: string | null
+          status: string
+          title_prefix: string | null
+          title_suffix: string | null
+          university: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           bio?: string | null
           created_at?: string
+          education_major?: string | null
+          employment_type?: string | null
+          first_name?: string | null
+          gender?: string | null
           id?: string
           is_active?: boolean
+          is_certified?: boolean
+          join_date?: string | null
+          last_education?: string | null
+          last_name?: string | null
+          niy?: string | null
+          nrg?: string | null
           nuptk: string
           profile_id: string
+          specialization?: string | null
+          status?: string
+          title_prefix?: string | null
+          title_suffix?: string | null
+          university?: string | null
           updated_at?: string
         }
         Update: {
           bio?: string | null
           created_at?: string
+          education_major?: string | null
+          employment_type?: string | null
+          first_name?: string | null
+          gender?: string | null
           id?: string
           is_active?: boolean
+          is_certified?: boolean
+          join_date?: string | null
+          last_education?: string | null
+          last_name?: string | null
+          niy?: string | null
+          nrg?: string | null
           nuptk?: string
           profile_id?: string
+          specialization?: string | null
+          status?: string
+          title_prefix?: string | null
+          title_suffix?: string | null
+          university?: string | null
           updated_at?: string
         }
         Relationships: [

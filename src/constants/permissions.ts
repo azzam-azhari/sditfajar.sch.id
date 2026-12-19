@@ -2,8 +2,8 @@ import type { UserRole } from '@/constants/auth';
 
 /**
  * Katalog permission jabatan. Harus sama dengan tabel public.permissions
- * (supabase/migration/012_position_permissions.sql, 014, 021, 022). Jabatan bersifat dinamis,
- * permission tidak: tiap kode di sini dicek oleh kode aplikasi dan/atau RLS.
+ * (supabase/migration/012_position_permissions.sql, 014, 021, 022, 037, 044). Jabatan bersifat
+ * dinamis, permission tidak: tiap kode di sini dicek oleh kode aplikasi dan/atau RLS.
  */
 export const PERMISSIONS = [
   'laporan.lihat_semua',
@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   'tahfidz.koordinator',
   'jabatan.kelola',
   'perizinan.setujui',
+  'presensi.kelola',
   'spmb.kelola',
   'tahsin.pengajar',
   'tabungan.lihat',
@@ -28,9 +29,25 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'tahfidz.koordinator': 'Koordinator Tahfidz',
   'jabatan.kelola': 'Kelola Jabatan',
   'perizinan.setujui': 'Setujui Perizinan Guru',
+  'presensi.kelola': 'Kelola Presensi Guru',
   'spmb.kelola': 'Kelola SPMB',
   'tahsin.pengajar': 'Pengajar Tahsin',
   'tabungan.lihat': 'Lihat Tabungan Siswa',
+};
+
+/** Ringkasan halaman/fitur yang terbuka bagi role guru ketika hak akses ini dicentang. */
+export const PERMISSION_ROUTE_HINTS: Record<Permission, string> = {
+  'laporan.lihat_semua': 'Panel Pimpinan (/dashboard/guru) · Rekap Presensi Guru (/dashboard/guru/rekap-presensi)',
+  'periode.kelola': 'Tahun Ajaran & Periode (/dashboard/admin/tahun-ajaran)',
+  'pengumuman.kelola': 'Pengumuman (/dashboard/pengumuman)',
+  'keuangan.verifikasi': 'Keuangan Sekolah (/dashboard/guru/keuangan)',
+  'tahfidz.koordinator': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',
+  'jabatan.kelola': 'Data Tenaga Pendidik (/dashboard/admin/guru) · Jabatan (/dashboard/admin/jabatan)',
+  'perizinan.setujui': 'Perizinan Guru (/dashboard/guru/perizinan)',
+  'presensi.kelola': 'Koreksi Absen & Akhir Pekan (/dashboard/guru/presensi)',
+  'spmb.kelola': 'Verifikasi SPMB (/dashboard/admin/spmb)',
+  'tahsin.pengajar': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',
+  'tabungan.lihat': 'Tabungan Siswa (/dashboard/tabungan)',
 };
 
 export function isPermission(value: string): value is Permission {

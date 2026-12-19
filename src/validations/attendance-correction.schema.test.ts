@@ -122,34 +122,95 @@ describe('attendance-correction.schema', () => {
     expect(formatDurationDot('2027-01-04T00:00:00Z', null)).toBe('-');
   });
 
-  it('menerapkan prioritas kolom Durasi: Izin > Libur > durasi aktual > -', () => {
-    // Izin selalu menang (termasuk di akhir pekan atau bila ada check-in/out)
+  it('menerapkan prioritas kolom Durasi: Izin > Libur > Alpa > durasi aktual > -', () => {
+    const today = '2027-01-06'; // Rabu
+
+    // Izin selalu menang (termasuk di akhir pekan atau bila ada check-in/out atau hari sudah lewat)
     expect(
       resolveDurationLabel({
         date: '2027-01-02', // Sabtu
         checkInIso: '2027-01-02T00:00:00Z',
         checkOutIso: '2027-01-02T07:00:00Z',
         hasLeave: true,
+        today,
+      })
+    ).toBe('Izin');
+    expect(
+      resolveDurationLabel({
+        date: '2027-01-04', // Senin lampau
+        checkInIso: null,
+        checkOutIso: null,
+        hasLeave: true,
+        today,
       })
     ).toBe('Izin');
 
-    // Akhir pekan tanpa izin -> Libur
+    // Akhir pekan tanpa izin (termasuk lampau) -> Libur
     expect(
       resolveDurationLabel({
         date: '2027-01-02', // Sabtu
         checkInIso: '2027-01-02T00:00:00Z',
         checkOutIso: '2027-01-02T07:00:00Z',
         hasLeave: false,
+        today,
       })
     ).toBe('Libur');
     expect(
       resolveDurationLabel({
-        date: '2027-01-03', // Minggu
+        date: '2027-01-03', // Minggu lampau
         checkInIso: null,
         checkOutIso: null,
         hasLeave: false,
+        today,
       })
     ).toBe('Libur');
+
+    // Hari kerja lampau tanpa catatan presensi & tanpa izin -> Alpa
+    expect(
+      resolveDurationLabel({
+        date: '2027-01-05', // Selasa lampau
+        checkInIso: null,
+        checkOutIso: null,
+        hasLeave: false,
+        hasRecord: false,
+        today,
+      })
+    ).toBe('Alpa');
+
+    // Status eksplisit 'absent' -> Alpa
+    expect(
+      resolveDurationLabel({
+        date: '2027-01-06',
+        checkInIso: null,
+        checkOutIso: null,
+        hasLeave: false,
+        hasRecord: true,
+        status: 'absent',
+        today,
+      })
+    ).toBe('Alpa');
+
+    // Hari ini atau masa depan tanpa presensi -> -
+    expect(
+      resolveDurationLabel({
+        date: '2027-01-06', // Hari ini
+        checkInIso: null,
+        checkOutIso: null,
+        hasLeave: false,
+        hasRecord: false,
+        today,
+      })
+    ).toBe('-');
+    expect(
+      resolveDurationLabel({
+        date: '2027-01-07', // Besok
+        checkInIso: null,
+        checkOutIso: null,
+        hasLeave: false,
+        hasRecord: false,
+        today,
+      })
+    ).toBe('-');
 
     // Hari kerja dengan check-in & check-out -> HH.MM
     expect(
@@ -158,16 +219,20 @@ describe('attendance-correction.schema', () => {
         checkInIso: '2027-01-04T00:00:00Z',
         checkOutIso: '2027-01-04T07:30:00Z',
         hasLeave: false,
+        hasRecord: true,
+        today,
       })
     ).toBe('07.30');
 
-    // Hari kerja tanpa check-out -> -
+    // Hari kerja lampau yang sudah check-in tanpa check-out -> - (bukan Alpa)
     expect(
       resolveDurationLabel({
         date: '2027-01-04',
         checkInIso: '2027-01-04T00:00:00Z',
         checkOutIso: null,
         hasLeave: false,
+        hasRecord: true,
+        today,
       })
     ).toBe('-');
   });

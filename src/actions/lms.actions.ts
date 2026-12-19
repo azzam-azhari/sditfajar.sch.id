@@ -596,18 +596,15 @@ export async function updateWeekendAttendanceAction(input: WeekendAttendanceInpu
   const parsed = weekendAttendanceSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
 
-  // Khusus jabatan Kepala Sekolah (bukan permission yang bisa dialihkan ke jabatan lain).
+  // Berbasis hak akses jabatan presensi.kelola (default: Kepala Sekolah).
   const supabase = await createClient();
-  const { data: principal } = await supabase
-    .from('teacher_positions')
-    .select('id, positions!inner(code, is_active)')
-    .eq('teacher_id', teacher.teacherId)
-    .eq('is_active', true)
-    .eq('positions.code', 'kepala_sekolah')
-    .eq('positions.is_active', true)
-    .limit(1);
-  if (!principal?.length) {
-    return { success: false, error: 'Hanya Kepala Sekolah yang dapat membuka atau menutup presensi akhir pekan.', code: 'FORBIDDEN' };
+  const { data: allowed } = await supabase.rpc('has_permission', { perm: 'presensi.kelola' });
+  if (allowed !== true) {
+    return {
+      success: false,
+      error: 'Anda tidak memiliki hak akses Kelola Presensi Guru untuk membuka atau menutup presensi akhir pekan.',
+      code: 'FORBIDDEN',
+    };
   }
 
   const { enabled } = parsed.data;

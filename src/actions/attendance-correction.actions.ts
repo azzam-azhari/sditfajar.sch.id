@@ -90,20 +90,13 @@ export async function reviewAttendanceCorrectionAction(
   const parsed = reviewAttendanceCorrectionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
 
-  // Khusus jabatan aktif Kepala Sekolah (pola yang sama dengan updateWeekendAttendanceAction).
+  // Berbasis hak akses jabatan presensi.kelola (default: Kepala Sekolah; admin/super admin otomatis).
   const supabase = await createClient();
-  const { data: principal } = await supabase
-    .from('teacher_positions')
-    .select('id, positions!inner(code, is_active)')
-    .eq('teacher_id', teacher.teacherId)
-    .eq('is_active', true)
-    .eq('positions.code', 'kepala_sekolah')
-    .eq('positions.is_active', true)
-    .limit(1);
-  if (!principal?.length) {
+  const { data: allowed } = await supabase.rpc('has_permission', { perm: 'presensi.kelola' });
+  if (allowed !== true) {
     return {
       success: false,
-      error: 'Hanya Kepala Sekolah yang dapat memproses pengajuan koreksi absen.',
+      error: 'Anda tidak memiliki hak akses Kelola Presensi Guru untuk memproses pengajuan koreksi.',
       code: 'FORBIDDEN',
     };
   }
