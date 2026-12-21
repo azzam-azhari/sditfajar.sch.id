@@ -19,7 +19,11 @@ export interface DetailArticleItem {
   date: string;
   /** ISO date untuk SEO (sitemap, schema). Kosong pada artikel statis. */
   publishedAt?: string;
+  updatedAt?: string;
   author: string;
+  excerpt?: string;
+  coverUrl?: string;
+  coverPath?: string;
   /** Isi artikel dalam Markdown. */
   content: string;
   tags: string[];
@@ -98,8 +102,12 @@ export async function getPublicNewsBySlug(slug: string): Promise<DetailArticleIt
         id,
         title,
         slug,
+        excerpt,
+        cover_url,
+        cover_path,
         content,
         published_at,
+        updated_at,
         profiles (
           name
         )
@@ -122,6 +130,10 @@ export async function getPublicNewsBySlug(slug: string): Promise<DetailArticleIt
           : "Terbaru",
         author: authorName || "Humas SDIT Fajar",
         publishedAt: dbPost.published_at ?? undefined,
+        updatedAt: dbPost.updated_at ?? undefined,
+        excerpt: dbPost.excerpt ?? undefined,
+        coverUrl: dbPost.cover_url ?? undefined,
+        coverPath: dbPost.cover_path ?? undefined,
         content: dbPost.content,
         tags: ["SDIT Fajar", "Warta Resmi", "Pendidikan"],
       };

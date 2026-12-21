@@ -114,7 +114,7 @@ export async function updateNewsAction(
   const isPublished = parsed.data.status === 'published';
   const publishedAt = isPublished ? new Date().toISOString() : null;
 
-  const { data: current } = await supabase.from('news_posts').select('cover_path').eq('id', id).maybeSingle();
+  const { data: current } = await supabase.from('news_posts').select('cover_path, slug').eq('id', id).maybeSingle();
   if (!current) return { success: false, error: 'Artikel berita tidak ditemukan.', code: 'NOT_FOUND' };
 
   let coverValues: { cover_url?: string | null; cover_path?: string | null } = {};
@@ -154,6 +154,12 @@ export async function updateNewsAction(
   revalidatePath('/dashboard/admin/berita');
   revalidatePath('/berita');
   revalidatePath(`/berita/${parsed.data.slug}`);
+  revalidatePath(`/berita/${parsed.data.slug}/og.jpg`);
+  if (current.slug && current.slug !== parsed.data.slug) {
+    updateTag(`news:${current.slug}`);
+    revalidatePath(`/berita/${current.slug}`);
+    revalidatePath(`/berita/${current.slug}/og.jpg`);
+  }
   return { success: true, data: undefined, message: 'Artikel berita berhasil diperbarui.' };
 }
 
@@ -163,7 +169,7 @@ export async function deleteNewsAction(id: string): Promise<ActionResult<void>> 
   if (invalidId) return invalidId;
   const supabase = await createClient();
 
-  const { data: current } = await supabase.from('news_posts').select('cover_path').eq('id', id).maybeSingle();
+  const { data: current } = await supabase.from('news_posts').select('cover_path, slug').eq('id', id).maybeSingle();
   const { error } = await supabase.from('news_posts').delete().eq('id', id);
   if (error) {
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
@@ -173,6 +179,11 @@ export async function deleteNewsAction(id: string): Promise<ActionResult<void>> 
   await writeAudit('delete_news_post', 'news_posts', id);
 
   updateTag('news');
+  if (current?.slug) {
+    updateTag(`news:${current.slug}`);
+    revalidatePath(`/berita/${current.slug}`);
+    revalidatePath(`/berita/${current.slug}/og.jpg`);
+  }
   revalidatePath('/dashboard/admin/berita');
   revalidatePath('/berita');
   return { success: true, data: undefined, message: 'Artikel berita berhasil dihapus.' };

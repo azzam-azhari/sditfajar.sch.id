@@ -51,6 +51,8 @@ export const MAPS_URL = `https://www.google.com/maps?q=${SCHOOL.geo.latitude},${
 export function pageMeta({
   title,
   description,
+  ogDescription,
+  ogImages,
   path,
   absoluteTitle = false,
   type = "website",
@@ -59,6 +61,8 @@ export function pageMeta({
 }: {
   title: string;
   description: string;
+  ogDescription?: string;
+  ogImages?: NonNullable<Metadata["openGraph"]>["images"];
   path: string;
   absoluteTitle?: boolean;
   type?: "website" | "article";
@@ -66,6 +70,7 @@ export function pageMeta({
   authors?: string[];
 }): Metadata {
   const fullTitle = absoluteTitle ? title : `${title} | ${SCHOOL.name} Depok`;
+  const resolvedOgDescription = ogDescription ?? description;
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
@@ -76,15 +81,24 @@ export function pageMeta({
       siteName: SCHOOL.name,
       url: path,
       title: fullTitle,
-      description,
-      // Artikel memakai opengraph-image miliknya sendiri; halaman lain memakai kartu default.
-      ...(type === "article" ? { publishedTime, authors } : { images: ["/opengraph-image"] }),
+      description: resolvedOgDescription,
+      // Artikel memakai opengraph-image miliknya sendiri bila ogImages tidak diberikan.
+      ...(type === "article" ? { publishedTime, authors } : {}),
+      ...(ogImages
+        ? { images: ogImages }
+        : type === "article"
+          ? {}
+          : { images: ["/opengraph-image"] }),
     },
     twitter: {
       card: "summary_large_image",
       title: fullTitle,
-      description,
-      ...(type === "article" ? {} : { images: ["/opengraph-image"] }),
+      description: resolvedOgDescription,
+      ...(ogImages
+        ? { images: ogImages }
+        : type === "article"
+          ? {}
+          : { images: ["/opengraph-image"] }),
     },
   };
 }

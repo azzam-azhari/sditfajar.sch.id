@@ -17,6 +17,12 @@ import { markdownToPlainText } from "@/lib/markdown";
 import { getPublicNewsBySlug, getPublicNewsList } from "@/lib/data/news";
 import { ShareButton } from "../_components/share-button";
 import { pageMeta, absoluteUrl, SITE_URL } from "@/lib/seo/site";
+import {
+  buildNewsDescription,
+  buildNewsOgDescription,
+  getNewsOgVersion,
+  NEWS_OG_SIZE,
+} from "@/lib/seo/news-og";
 import { JsonLd, breadcrumbSchema } from "@/components/seo/json-ld";
 
 // Slug dibaca dari URL; render memblokir sampai data artikel tersedia (pola sama dengan halaman dinamis lain).
@@ -30,22 +36,39 @@ export async function generateMetadata({ params }: DetailBeritaPageProps) {
   const { slug } = await params;
   const article = await getPublicNewsBySlug(slug);
   if (!article) notFound();
+  const description = buildNewsDescription({
+    excerpt: article.excerpt,
+    content: article.content,
+  });
+  const ogDescription = buildNewsOgDescription({
+    date: article.date,
+    excerpt: article.excerpt,
+    content: article.content,
+  });
+  const version = getNewsOgVersion(article);
+  const ogImagePath = `/berita/${slug}/og.jpg?v=${version}`;
+  const ogImageAbsolute = absoluteUrl(ogImagePath);
   return pageMeta({
     title: article.title,
-    description: summarize(firstParagraph(article.content) || "Warta resmi kegiatan dan prestasi SDIT Fajar Depok."),
+    description,
+    ogDescription,
+    ogImages: [
+      {
+        url: ogImagePath,
+        ...(ogImageAbsolute.startsWith("https://")
+          ? { secureUrl: ogImageAbsolute }
+          : {}),
+        width: NEWS_OG_SIZE.width,
+        height: NEWS_OG_SIZE.height,
+        type: "image/jpeg",
+        alt: article.title,
+      },
+    ],
     path: `/berita/${slug}`,
     type: "article",
     publishedTime: article.publishedAt,
     authors: [article.author],
   });
-}
-
-function firstParagraph(content: string): string {
-  return markdownToPlainText(content).trim().split(/\n\n+/)[0];
-}
-
-function summarize(text: string, max = 158): string {
-  return text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, "")}…`;
 }
 
 export default async function DetailBeritaPage({ params }: DetailBeritaPageProps) {
@@ -64,9 +87,14 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
             "@context": "https://schema.org",
             "@type": "NewsArticle",
             headline: article.title,
-            description: summarize(firstParagraph(article.content)),
+            description: buildNewsDescription({
+              excerpt: article.excerpt,
+              content: article.content,
+            }),
             mainEntityOfPage: absoluteUrl(`/berita/${slug}`),
-            image: absoluteUrl("/opengraph-image"),
+            image: article.coverUrl
+              ? [article.coverUrl, absoluteUrl(`/berita/${slug}/og.jpg`)]
+              : absoluteUrl(`/berita/${slug}/og.jpg`),
             ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
             author: { "@type": "Person", name: article.author },
             publisher: { "@id": `${SITE_URL}/#school` },
@@ -102,6 +130,12 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
         {/* Artikel */}
         <article className="min-w-0 lg:col-span-8">
+          {article.coverUrl && (
+            <div className="mb-6 overflow-hidden rounded-xl border border-border/60 bg-muted/20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={article.coverUrl} alt={article.title} className="aspect-video w-full object-cover" />
+            </div>
+          )}
           <header className="space-y-5 border-b border-border/80 pb-6">
             <StatusBadge status={article.category} variant="info" />
             <h1 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl">
@@ -145,7 +179,11 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
                   Kembali ke Indeks Berita
                 </Link>
               </Button>
-              <ShareButton title={article.title} />
+              <ShareButton
+                title={article.title}
+                date={article.date}
+                coverUrl={article.coverUrl}
+              />
             </div>
           </footer>
         </article>
