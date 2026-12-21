@@ -1,13 +1,17 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
+import { writeAudit, invalidIdError, revalidateDashboards } from '@/lib/actions/helpers';
 import { requirePermission, requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
 import { ACADEMIC_PERIOD_TAG } from '@/lib/data/reference';
 import { academicStartYear, semesterName, semesterSchedule } from '@/lib/academic-calendar';
-import { findHomeroomConflict, setClassroomHomeroom } from '@/lib/actions/homeroom-sync';
+import {
+  findHomeroomConflict,
+  releaseHomeroomConflicts,
+  setClassroomHomeroom,
+} from '@/lib/actions/homeroom-sync';
 import {
   academicYearSchema,
   semesterSchema,
@@ -187,8 +191,8 @@ export async function setActiveSemesterAction(id: string): Promise<ActionResult<
 /**
  * 2. CRUD ROMBEL & TINGKAT KELAS
  */
-// Wali kelas rombel tidak diatur di sini: ditetapkan lewat jabatan Wali Kelas guru
-// (Data Tenaga Pendidik → Edit Data → Jabatan) dan disinkronkan oleh lib/actions/homeroom-sync.
+// Wali kelas dapat diatur dari halaman Rombel maupun jabatan Wali Kelas guru
+// (Data Tenaga Pendidik → Edit Data → Jabatan); keduanya disinkronkan oleh lib/actions/homeroom-sync.
 
 export async function createClassroomAction(
   input: ClassroomInput
@@ -205,6 +209,31 @@ export async function createClassroomAction(
   }
 
   const supabase = await createClient();
+  const homeroomTeacherId = parsed.data.homeroom_teacher_id ?? null;
+  const transfer = Boolean(parsed.data.transfer_homeroom);
+
+  if (homeroomTeacherId) {
+    const { data: teacher, error: teacherError } = await supabase
+      .from('teachers')
+      .select('id')
+      .eq('id', homeroomTeacherId)
+      .maybeSingle();
+    if (teacherError) {
+      return { success: false, error: teacherError.message, code: 'SERVER_ERROR' };
+    }
+    if (!teacher) {
+      return { success: false, error: 'Guru wali kelas tidak ditemukan.', code: 'NOT_FOUND' };
+    }
+    if (!transfer) {
+      const conflict = await findHomeroomConflict(
+        homeroomTeacherId,
+        parsed.data.academic_year_id,
+        '00000000-0000-0000-0000-000000000000'
+      );
+      if (conflict) return conflict;
+    }
+  }
+
   const { data, error } = await supabase
     .from('classrooms')
     .insert({
@@ -220,11 +249,40 @@ export async function createClassroomAction(
     return { success: false, error: error?.message || 'Gagal membuat rombel.', code: 'SERVER_ERROR' };
   }
 
-  await writeAudit('create_classroom', 'classrooms', data.id, { name: parsed.data.name });
+  let transferredFrom: { id: string; name: string }[] = [];
+  if (homeroomTeacherId) {
+    if (transfer) {
+      const { released, error: releaseError } = await releaseHomeroomConflicts(
+        homeroomTeacherId,
+        parsed.data.academic_year_id,
+        data.id
+      );
+      if (releaseError) return releaseError;
+      transferredFrom = released;
+    }
+    const syncError = await setClassroomHomeroom(data.id, homeroomTeacherId, {
+      transferFromExisting: transfer,
+    });
+    if (syncError) return syncError;
+  }
+
+  await writeAudit('create_classroom', 'classrooms', data.id, {
+    name: parsed.data.name,
+    homeroom_teacher_id: homeroomTeacherId,
+    ...(transferredFrom.length ? { transferred_from: transferredFrom.map((c) => c.name) } : {}),
+  });
 
   revalidatePath('/dashboard/admin/rombel');
   revalidatePath('/dashboard/admin/guru');
-  return { success: true, data: { id: data.id }, message: 'Rombongan belajar berhasil dibuat.' };
+  revalidatePath('/dashboard/admin/jabatan');
+  if (homeroomTeacherId) {
+    revalidateDashboards();
+  }
+  const message =
+    transferredFrom.length > 0
+      ? `Rombongan belajar berhasil dibuat dan wali kelas dipindahkan dari rombel ${transferredFrom.map((c) => c.name).join(', ')}.`
+      : 'Rombongan belajar berhasil dibuat.';
+  return { success: true, data: { id: data.id }, message };
 }
 
 export async function updateClassroomAction(
@@ -246,43 +304,109 @@ export async function updateClassroomAction(
   const data = parsed.data;
   const supabase = await createClient();
 
-  // Tahun ajaran rombel berubah: wali kelasnya tidak boleh jadi wali 2 rombel di tahun baru.
   const { data: current } = await supabase
     .from('classrooms')
-    .select('academic_year_id, homeroom_teacher_id')
+    .select('id, name, academic_year_id, homeroom_teacher_id')
     .eq('id', id)
     .maybeSingle();
-  const yearChanged = Boolean(data.academic_year_id && current && data.academic_year_id !== current.academic_year_id);
-  if (yearChanged && current?.homeroom_teacher_id) {
-    const conflict = await findHomeroomConflict(current.homeroom_teacher_id, data.academic_year_id as string, id);
+  if (!current) {
+    return { success: false, error: 'Rombel tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+
+  const homeroomSpecified = input.homeroom_teacher_id !== undefined;
+  const targetYearId = data.academic_year_id ?? current.academic_year_id;
+  const targetTeacherId = homeroomSpecified
+    ? (data.homeroom_teacher_id ?? null)
+    : current.homeroom_teacher_id;
+  const yearChanged = targetYearId !== current.academic_year_id;
+  const teacherChanged = homeroomSpecified && targetTeacherId !== current.homeroom_teacher_id;
+  const transfer = Boolean(data.transfer_homeroom);
+
+  if (teacherChanged && targetTeacherId) {
+    const { data: teacher, error: teacherError } = await supabase
+      .from('teachers')
+      .select('id')
+      .eq('id', targetTeacherId)
+      .maybeSingle();
+    if (teacherError) {
+      return { success: false, error: teacherError.message, code: 'SERVER_ERROR' };
+    }
+    if (!teacher) {
+      return { success: false, error: 'Guru wali kelas tidak ditemukan.', code: 'NOT_FOUND' };
+    }
+  }
+
+  // Tahun ajaran atau wali kelas berubah: wali kelas tidak boleh jadi wali 2 rombel di tahun ajaran sama.
+  if (targetTeacherId && (teacherChanged || yearChanged) && !transfer) {
+    const conflict = await findHomeroomConflict(targetTeacherId, targetYearId, id);
     if (conflict) return conflict;
   }
 
-  const { error } = await supabase
-    .from('classrooms')
-    .update({
-      ...(data.name ? { name: data.name } : {}),
-      ...(data.class_id ? { class_id: data.class_id } : {}),
-      ...(data.academic_year_id ? { academic_year_id: data.academic_year_id } : {}),
-      ...(input.is_active !== undefined ? { is_active: data.is_active } : {}),
-    })
-    .eq('id', id);
-
-  if (error) {
-    return { success: false, error: error.message, code: 'SERVER_ERROR' };
+  let transferredFrom: { id: string; name: string }[] = [];
+  if (targetTeacherId && (teacherChanged || yearChanged) && transfer) {
+    const { released, error: releaseError } = await releaseHomeroomConflicts(
+      targetTeacherId,
+      targetYearId,
+      id
+    );
+    if (releaseError) return releaseError;
+    transferredFrom = released;
   }
 
-  // Samakan tahun ajaran jabatan Wali Kelas dengan tahun ajaran rombel yang baru.
-  if (yearChanged && current?.homeroom_teacher_id) {
-    const syncError = await setClassroomHomeroom(id, current.homeroom_teacher_id);
+  const updateFields: {
+    name?: string;
+    class_id?: string;
+    academic_year_id?: string;
+    is_active?: boolean;
+    homeroom_teacher_id?: string | null;
+  } = {
+    ...(data.name ? { name: data.name } : {}),
+    ...(data.class_id ? { class_id: data.class_id } : {}),
+    ...(data.academic_year_id ? { academic_year_id: data.academic_year_id } : {}),
+    ...(input.is_active !== undefined ? { is_active: data.is_active } : {}),
+    // Bila tahun ajaran & wali kelas berubah bersamaan, kosongkan wali lama dulu agar tidak
+    // sempat melanggar index uq_classrooms_homeroom_per_year pada tahun ajaran baru.
+    ...(yearChanged && teacherChanged && current.homeroom_teacher_id
+      ? { homeroom_teacher_id: null }
+      : {}),
+  };
+
+  if (Object.keys(updateFields).length > 0) {
+    const { error } = await supabase
+      .from('classrooms')
+      .update(updateFields)
+      .eq('id', id);
+
+    if (error) {
+      return { success: false, error: error.message, code: 'SERVER_ERROR' };
+    }
+  }
+
+  // Samakan wali kelas dan jabatan Wali Kelas dengan perubahan terbaru.
+  if (teacherChanged || (yearChanged && targetTeacherId)) {
+    const syncError = await setClassroomHomeroom(id, targetTeacherId, {
+      transferFromExisting: transfer,
+    });
     if (syncError) return syncError;
   }
 
-  await writeAudit('update_classroom', 'classrooms', id, input);
+  await writeAudit('update_classroom', 'classrooms', id, {
+    ...input,
+    ...(teacherChanged ? { previous_homeroom_teacher_id: current.homeroom_teacher_id } : {}),
+    ...(transferredFrom.length ? { transferred_from: transferredFrom.map((c) => c.name) } : {}),
+  });
 
   revalidatePath('/dashboard/admin/rombel');
   revalidatePath('/dashboard/admin/guru');
-  return { success: true, data: undefined, message: 'Data rombel berhasil diperbarui.' };
+  revalidatePath('/dashboard/admin/jabatan');
+  if (teacherChanged || (yearChanged && targetTeacherId)) {
+    revalidateDashboards();
+  }
+  const message =
+    transferredFrom.length > 0
+      ? `Data rombel berhasil diperbarui dan wali kelas dipindahkan dari rombel ${transferredFrom.map((c) => c.name).join(', ')}.`
+      : 'Data rombel berhasil diperbarui.';
+  return { success: true, data: undefined, message };
 }
 
 export async function deleteClassroomAction(id: string): Promise<ActionResult<void>> {

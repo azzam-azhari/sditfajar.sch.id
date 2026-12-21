@@ -806,118 +806,120 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
       {/* Dialog edit data murid (4 tab: Data Pribadi, Akademik, Kesehatan & Minat, Akun & Password) */}
       <Dialog open={editForm !== null} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
-          <DialogHeader className="border-b border-border px-5 py-4">
-            <DialogTitle className="sr-only">Edit Data Murid</DialogTitle>
-            <DialogDescription className="sr-only">
-              Perbarui foto profil, biodata pribadi, akademik, kesehatan, dan akun murid.
-            </DialogDescription>
-            {editForm && editingStudent && activeEditStatusMeta && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Avatar className="size-16 shrink-0 border border-border/80">
-                    {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${editForm.name}`} />}
-                    <AvatarFallback className="text-base">{studentInitials(editForm.name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 text-left">
-                    <p className="text-base font-semibold text-foreground truncate">
-                      {editForm.name || 'Tanpa Nama'}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-mono truncate">
-                      @{editForm.username || '-'} · NIS {editForm.nis || '-'}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
-                        <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
-                        {activeEditStatusMeta.label}
-                      </Badge>
-                      {editActiveRoomName && (
-                        <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
-                          {editActiveRoomName}
+          <Tabs value={editTab} onValueChange={(v) => setEditTab(v as StudentEditTab)} className="flex-1 min-h-0 gap-0">
+            <DialogHeader className="shrink-0 gap-3.5 border-b border-border px-5 pt-4 pb-3">
+              <DialogTitle className="sr-only">Edit Data Murid</DialogTitle>
+              <DialogDescription className="sr-only">
+                Perbarui foto profil, biodata pribadi, akademik, kesehatan, dan akun murid.
+              </DialogDescription>
+              {editForm && editingStudent && activeEditStatusMeta && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="size-16 shrink-0 border border-border/80">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${editForm.name}`} />}
+                      <AvatarFallback className="text-base">{studentInitials(editForm.name)}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 text-left">
+                      <p className="text-base font-semibold text-foreground truncate">
+                        {editForm.name || 'Tanpa Nama'}
+                      </p>
+                      <p className="text-xs text-muted-foreground font-mono truncate">
+                        @{editForm.username || '-'} · NIS {editForm.nis || '-'}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
+                          <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
+                          {activeEditStatusMeta.label}
                         </Badge>
-                      )}
-                      {computedAge && (
-                        <Badge variant="secondary" className="text-[10px] font-normal">
-                          {computedAge.label}
-                        </Badge>
-                      )}
+                        {editActiveRoomName && (
+                          <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
+                            {editActiveRoomName}
+                          </Badge>
+                        )}
+                        {computedAge && (
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            {computedAge.label}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Upload & Hapus Permanen Foto Profil Murid */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <input
-                    ref={avatarInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    aria-label="Pilih foto profil murid"
-                    onChange={handleAvatarFileChange}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs"
-                    disabled={avatarPending}
-                    onClick={() => avatarInputRef.current?.click()}
-                  >
-                    {avatarPending ? (
-                      <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                    ) : (
-                      <ImageUp className="size-3.5 mr-1.5" />
-                    )}
-                    {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
-                  </Button>
-                  {avatarUrl && (
+                  {/* Upload & Hapus Permanen Foto Profil Murid */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      aria-label="Pilih foto profil murid"
+                      onChange={handleAvatarFileChange}
+                    />
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs text-destructive hover:text-destructive"
+                      className="h-8 text-xs"
                       disabled={avatarPending}
-                      onClick={() => setConfirmRemoveAvatar(true)}
+                      onClick={() => avatarInputRef.current?.click()}
                     >
-                      <Trash2 className="size-3.5 mr-1.5" />
-                      Hapus Foto
+                      {avatarPending ? (
+                        <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                      ) : (
+                        <ImageUp className="size-3.5 mr-1.5" />
+                      )}
+                      {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
                     </Button>
-                  )}
+                    {avatarUrl && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs text-destructive hover:text-destructive"
+                        disabled={avatarPending}
+                        onClick={() => setConfirmRemoveAvatar(true)}
+                      >
+                        <Trash2 className="size-3.5 mr-1.5" />
+                        Hapus Foto
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </DialogHeader>
+              )}
 
-          {editForm && editingStudent && (
-            <Tabs value={editTab} onValueChange={(v) => setEditTab(v as StudentEditTab)} className="flex-1 min-h-0 gap-0">
-              <div className="px-5 pt-3 overflow-x-auto">
-                <TabsList className="inline-flex w-max min-w-full sm:grid sm:w-full sm:grid-cols-4">
-                  <TabsTrigger value="pribadi" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Data Pribadi
-                    {hasEditPribadiErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="akademik" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Akademik
-                    {hasEditAkademikErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="kesehatan" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Kesehatan & Minat
-                    {hasEditKesehatanErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="akun" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Akun & Password
-                    {hasEditAkunErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                </TabsList>
-              </div>
+              {editForm && editingStudent && (
+                <div className="w-full shrink-0 overflow-x-auto overflow-y-hidden sm:overflow-visible">
+                  <TabsList className="flex w-max min-w-full sm:grid sm:w-full sm:grid-cols-4">
+                    <TabsTrigger value="pribadi" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                      Data Pribadi
+                      {hasEditPribadiErrors && (
+                        <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="akademik" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                      Akademik
+                      {hasEditAkademikErrors && (
+                        <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="kesehatan" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                      Kesehatan & Minat
+                      {hasEditKesehatanErrors && (
+                        <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="akun" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                      Akun & Password
+                      {hasEditAkunErrors && (
+                        <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                      )}
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+              )}
+            </DialogHeader>
 
+            {editForm && editingStudent && (
               <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
                 <form id="edit-student-form" noValidate onSubmit={handleEditSubmit}>
                   {/* TAB 1: DATA PRIBADI */}
@@ -1657,10 +1659,10 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
                   </TabsContent>
                 </form>
               </div>
-            </Tabs>
-          )}
+            )}
+          </Tabs>
 
-          <DialogFooter className="border-t border-border px-5 py-3">
+          <DialogFooter className="shrink-0 border-t border-border px-5 py-3">
             <Button type="button" variant="outline" size="sm" className="text-xs" onClick={closeEdit}>
               Batal
             </Button>

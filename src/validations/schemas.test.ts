@@ -9,6 +9,7 @@ import { assignmentSchema, teacherAttendanceSchema, weekendAttendanceSchema } fr
 import { ageInYears, publicRegistrationSchema } from './spmb.schema';
 import { linkParentStudentSchema } from './parent.schema';
 import { assignTeacherPositionSchema, createPositionSchema, updatePositionSchema } from './position.schema';
+import { classroomSchema } from './academic.schema';
 import { PERMISSIONS, PERMISSION_LABELS, PERMISSION_ROUTE_HINTS } from '@/constants/permissions';
 import { leaveRequestSchema, reviewLeaveSchema } from './leave.schema';
 
@@ -355,5 +356,28 @@ describe('perizinan guru', () => {
     expect(reviewLeaveSchema.safeParse({ id: ID, decision: 'approved' }).success).toBe(true);
     expect(reviewLeaveSchema.safeParse({ id: ID, decision: 'rejected', note: 'Mohon lampirkan surat dokter' }).success).toBe(true);
     expect(reviewLeaveSchema.safeParse({ id: ID, decision: 'cancelled' }).success).toBe(false);
+  });
+});
+
+describe('classroomSchema', () => {
+  const base = {
+    class_id: ID,
+    academic_year_id: SEED_ID,
+    name: '1-A Abu Bakar',
+  };
+
+  it('menerima rombel dengan homeroom_teacher_id kosong, null, atau UUID valid', () => {
+    expect(classroomSchema.safeParse(base).success).toBe(true);
+    expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: null }).success).toBe(true);
+    expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: ID }).success).toBe(true);
+  });
+
+  it('menolak homeroom_teacher_id bukan UUID', () => {
+    expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: 'bukan-uuid' }).success).toBe(false);
+  });
+
+  it('menerima flag transfer_homeroom boolean opsional', () => {
+    expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: ID, transfer_homeroom: true }).success).toBe(true);
+    expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: ID, transfer_homeroom: false }).success).toBe(true);
   });
 });

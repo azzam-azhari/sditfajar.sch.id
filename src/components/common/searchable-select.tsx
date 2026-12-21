@@ -11,6 +11,9 @@ export interface SearchableOption {
   label: string;
   /** Teks kecil di bawah label, ikut dicari (mis. NUPTK). */
   hint?: string;
+  /** Badge keterangan di sisi kanan opsi, ikut dicari. */
+  badge?: string;
+  badgeVariant?: 'warning' | 'muted' | 'default';
 }
 
 interface SearchableSelectProps {
@@ -18,10 +21,12 @@ interface SearchableSelectProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  searchPlaceholder?: string;
   emptyText?: string;
   id?: string;
   invalid?: boolean;
   disabled?: boolean;
+  triggerClassName?: string;
 }
 
 /** Select dengan kotak pencarian (Popover + daftar), tanpa dependency tambahan. */
@@ -30,10 +35,12 @@ export function SearchableSelect({
   value,
   onChange,
   placeholder = 'Pilih atau ketik untuk mencari',
+  searchPlaceholder = 'Cari...',
   emptyText = 'Tidak ada hasil.',
   id,
   invalid,
   disabled,
+  triggerClassName,
 }: SearchableSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -44,7 +51,9 @@ export function SearchableSelect({
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((o) => `${o.label} ${o.hint ?? ''}`.toLowerCase().includes(q));
+    return options.filter((o) =>
+      `${o.label} ${o.hint ?? ''} ${o.badge ?? ''}`.toLowerCase().includes(q)
+    );
   }, [options, query]);
 
   const choose = (option: SearchableOption) => {
@@ -89,14 +98,20 @@ export function SearchableSelect({
           className={cn(
             'h-9 w-full justify-between bg-background px-3 text-xs font-normal shadow-xs hover:bg-background',
             !selected && 'text-muted-foreground',
-            invalid && 'border-destructive'
+            invalid && 'border-destructive',
+            triggerClassName
           )}
         >
           <span className="truncate">{selected?.label ?? placeholder}</span>
           <ChevronDown className="size-3.5 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
+      <PopoverContent
+        align="start"
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        className="w-(--radix-popover-trigger-width) p-0"
+      >
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search className="size-3.5 shrink-0 text-muted-foreground" />
           <input
@@ -107,8 +122,8 @@ export function SearchableSelect({
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Cari..."
-            aria-label="Cari"
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
             aria-controls={listId}
             className="h-9 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
@@ -130,11 +145,27 @@ export function SearchableSelect({
                   i === active && 'bg-accent text-accent-foreground'
                 )}
               >
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block truncate">{o.label}</span>
                   {o.hint && <span className="block truncate text-[11px] text-muted-foreground">{o.hint}</span>}
                 </span>
-                {o.value === value && <Check className="size-3.5 shrink-0" />}
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {o.badge && (
+                    <span
+                      className={cn(
+                        'shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-medium',
+                        o.badgeVariant === 'warning'
+                          ? 'border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                          : o.badgeVariant === 'muted'
+                            ? 'bg-muted text-muted-foreground'
+                            : 'bg-secondary text-secondary-foreground'
+                      )}
+                    >
+                      {o.badge}
+                    </span>
+                  )}
+                  {o.value === value && <Check className="size-3.5 shrink-0" />}
+                </span>
               </li>
             ))
           )}

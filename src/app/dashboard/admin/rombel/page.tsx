@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { RombelClient, ClassroomItem } from './_components/rombel-client';
+import type { TeacherOption } from './_components/rombel-helpers';
 
 export const instant = false;
 
@@ -12,6 +13,7 @@ export default async function AdminRombelPage() {
     { data: classrooms },
     { data: classes },
     { data: academicYears },
+    { data: teachers },
   ] = await Promise.all([
     supabase
       .from('classrooms')
@@ -43,8 +45,32 @@ export default async function AdminRombelPage() {
       .order('name'),
 
     supabase.from('classes').select('id, name, grade_level').order('grade_level'),
-    supabase.from('academic_years').select('id, name').order('name', { ascending: false }),
+    supabase.from('academic_years').select('id, name, is_active').order('name', { ascending: false }),
+    supabase.from('teachers').select('id, nuptk, is_active, profiles ( name )'),
   ]);
+
+  const classroomRows = (classrooms as unknown as ClassroomItem[]) || [];
+  const assignedIds = new Set(
+    classroomRows.map((c) => c.homeroom_teacher_id).filter((id): id is string => Boolean(id))
+  );
+
+  const teacherOptions: TeacherOption[] = ((teachers ?? []) as Array<{
+    id: string;
+    nuptk: string | null;
+    is_active: boolean | null;
+    profiles: { name: string } | { name: string }[] | null;
+  }>)
+    .filter((t) => Boolean(t.is_active) || assignedIds.has(t.id))
+    .map((t) => {
+      const profile = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
+      return {
+        id: t.id,
+        name: profile?.name || 'Tanpa Nama',
+        nuptk: t.nuptk ?? null,
+        is_active: Boolean(t.is_active),
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'id'));
 
   return (
     <div className="space-y-6">
@@ -58,9 +84,10 @@ export default async function AdminRombelPage() {
       </div>
 
       <RombelClient
-        initialClassrooms={(classrooms as unknown as ClassroomItem[]) || []}
+        initialClassrooms={classroomRows}
         classes={classes || []}
         academicYears={academicYears || []}
+        teachers={teacherOptions}
       />
     </div>
   );

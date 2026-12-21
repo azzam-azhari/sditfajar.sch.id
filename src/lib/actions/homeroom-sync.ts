@@ -49,10 +49,71 @@ export async function findHomeroomConflict(
   };
 }
 
+export interface SetClassroomHomeroomOptions {
+  transferFromExisting?: boolean;
+}
+
+/**
+ * Lepaskan wali kelas dari rombel lain pada tahun ajaran yang sama (dan nonaktifkan
+ * jabatan wali_kelas terkait). Harus dijalankan sebelum menetapkan guru ke rombel target
+ * agar tidak melanggar index unik uq_classrooms_homeroom_per_year.
+ */
+export async function releaseHomeroomConflicts(
+  teacherId: string,
+  academicYearId: string,
+  exceptClassroomId: string
+): Promise<{ released: { id: string; name: string }[]; error: ActionError | null }> {
+  const admin = createAdminClient();
+  const { data: conflicts, error: queryError } = await admin
+    .from('classrooms')
+    .select('id, name')
+    .eq('homeroom_teacher_id', teacherId)
+    .eq('academic_year_id', academicYearId)
+    .neq('id', exceptClassroomId);
+  if (queryError) {
+    return { released: [], error: dbError(queryError, 'Gagal memeriksa rombel wali kelas.') };
+  }
+  if (!conflicts?.length) {
+    return { released: [], error: null };
+  }
+
+  const positionId = await getHomeroomPositionId();
+  if (typeof positionId !== 'string') {
+    return { released: [], error: positionId };
+  }
+
+  const conflictIds = conflicts.map((c) => c.id);
+  const { error: releaseError } = await admin
+    .from('classrooms')
+    .update({ homeroom_teacher_id: null })
+    .in('id', conflictIds)
+    .eq('homeroom_teacher_id', teacherId);
+  if (releaseError) {
+    return { released: [], error: dbError(releaseError, 'Gagal melepas wali kelas dari rombel lama.') };
+  }
+
+  const { error: deactivateError } = await admin
+    .from('teacher_positions')
+    .update({ is_active: false })
+    .eq('position_id', positionId)
+    .eq('teacher_id', teacherId)
+    .in('classroom_id', conflictIds)
+    .eq('is_active', true);
+  if (deactivateError) {
+    return {
+      released: [],
+      error: dbError(deactivateError, 'Gagal menonaktifkan jabatan wali kelas rombel lama.'),
+    };
+  }
+
+  return { released: conflicts, error: null };
+}
+
 /** Tetapkan (atau kosongkan) wali kelas rombel, lalu samakan jabatan wali_kelas para guru. */
 export async function setClassroomHomeroom(
   classroomId: string,
-  teacherId: string | null
+  teacherId: string | null,
+  options?: SetClassroomHomeroomOptions
 ): Promise<ActionError | null> {
   const admin = createAdminClient();
   const positionId = await getHomeroomPositionId();
@@ -68,8 +129,17 @@ export async function setClassroomHomeroom(
 
   // Satu guru maksimal wali 1 rombel per tahun ajaran.
   if (teacherId) {
-    const conflict = await findHomeroomConflict(teacherId, classroom.academic_year_id, classroomId);
-    if (conflict) return conflict;
+    if (options?.transferFromExisting) {
+      const { error: releaseError } = await releaseHomeroomConflicts(
+        teacherId,
+        classroom.academic_year_id,
+        classroomId
+      );
+      if (releaseError) return releaseError;
+    } else {
+      const conflict = await findHomeroomConflict(teacherId, classroom.academic_year_id, classroomId);
+      if (conflict) return conflict;
+    }
   }
 
   const { error: updateError } = await admin

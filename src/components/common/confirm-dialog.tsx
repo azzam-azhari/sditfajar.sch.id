@@ -14,7 +14,7 @@ import {
 interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
   confirmLabel?: string;
   pendingLabel?: string;

@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { SearchableSelect } from '@/components/common/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,7 +38,13 @@ import {
   updateClassroomAction,
   deleteClassroomAction,
 } from '@/actions/academic.actions';
-import { School, Plus, CheckCircle2, XCircle, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { School, Plus, CheckCircle2, XCircle, MoreHorizontal, Pencil, Trash2, AlertTriangle } from 'lucide-react';
+import {
+  NONE_TEACHER,
+  buildTeacherSelectOptions,
+  findSameYearHomeroomClassroom,
+  type TeacherOption,
+} from './rombel-helpers';
 
 export interface ClassroomItem {
   id: string;
@@ -64,13 +71,21 @@ export interface ClassroomItem {
 interface RombelClientProps {
   initialClassrooms: ClassroomItem[];
   classes: { id: string; name: string; grade_level: number }[];
-  academicYears: { id: string; name: string }[];
+  academicYears: { id: string; name: string; is_active?: boolean }[];
+  teachers: TeacherOption[];
+}
+
+interface PendingHomeroomTransfer {
+  teacher: TeacherOption;
+  conflictClassroom: ClassroomItem;
+  revertOnCancel?: () => void;
 }
 
 export function RombelClient({
   initialClassrooms,
   classes,
   academicYears,
+  teachers,
 }: RombelClientProps) {
   const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
@@ -88,13 +103,43 @@ export function RombelClient({
   // Form State
   const [name, setName] = React.useState('');
   const [classId, setClassId] = React.useState(classes[0]?.id || '');
-  const [yearId, setYearId] = React.useState(academicYears[0]?.id || '');
+  const [yearId, setYearId] = React.useState(
+    academicYears.find((y) => y.is_active)?.id || academicYears[0]?.id || ''
+  );
+  const [homeroomTeacherId, setHomeroomTeacherId] = React.useState(NONE_TEACHER);
+  const [transferHomeroom, setTransferHomeroom] = React.useState(false);
+  const [pendingTransfer, setPendingTransfer] = React.useState<PendingHomeroomTransfer | null>(null);
+
+  const teacherOptions = React.useMemo(
+    () => buildTeacherSelectOptions(teachers, classrooms, yearId, editing?.id),
+    [teachers, classrooms, yearId, editing?.id]
+  );
+
+  const activeConflict = React.useMemo(
+    () =>
+      homeroomTeacherId !== NONE_TEACHER
+        ? findSameYearHomeroomClassroom(classrooms, homeroomTeacherId, yearId, editing?.id)
+        : null,
+    [classrooms, homeroomTeacherId, yearId, editing?.id]
+  );
+
+  const selectedTeacher = React.useMemo(
+    () =>
+      homeroomTeacherId !== NONE_TEACHER
+        ? teachers.find((t) => t.id === homeroomTeacherId) ?? null
+        : null,
+    [teachers, homeroomTeacherId]
+  );
 
   const openCreate = () => {
+    const defaultYear = academicYears.find((y) => y.is_active)?.id || academicYears[0]?.id || '';
     setEditing(null);
     setName('');
     setClassId(classes[0]?.id || '');
-    setYearId(academicYears[0]?.id || '');
+    setYearId(defaultYear);
+    setHomeroomTeacherId(NONE_TEACHER);
+    setTransferHomeroom(false);
+    setPendingTransfer(null);
     setIsFormOpen(true);
   };
 
@@ -103,15 +148,71 @@ export function RombelClient({
     setName(item.name);
     setClassId(item.class_id);
     setYearId(item.academic_year_id);
+    setHomeroomTeacherId(item.homeroom_teacher_id ?? NONE_TEACHER);
+    setTransferHomeroom(false);
+    setPendingTransfer(null);
     setIsFormOpen(true);
+  };
+
+  const handleSelectTeacher = (nextValue: string) => {
+    if (nextValue === NONE_TEACHER) {
+      setHomeroomTeacherId(NONE_TEACHER);
+      setTransferHomeroom(false);
+      return;
+    }
+    const conflict = findSameYearHomeroomClassroom(classrooms, nextValue, yearId, editing?.id);
+    if (conflict) {
+      const teacher = teachers.find((t) => t.id === nextValue);
+      if (teacher) {
+        setPendingTransfer({ teacher, conflictClassroom: conflict });
+        return;
+      }
+    }
+    setHomeroomTeacherId(nextValue);
+    setTransferHomeroom(false);
+  };
+
+  const handleYearChange = (nextYearId: string) => {
+    setYearId(nextYearId);
+    setTransferHomeroom(false);
+    if (homeroomTeacherId !== NONE_TEACHER) {
+      const conflict = findSameYearHomeroomClassroom(
+        classrooms,
+        homeroomTeacherId,
+        nextYearId,
+        editing?.id
+      );
+      if (conflict) {
+        const teacher = teachers.find((t) => t.id === homeroomTeacherId);
+        if (teacher) {
+          setPendingTransfer({
+            teacher,
+            conflictClassroom: conflict,
+            revertOnCancel: () => setHomeroomTeacherId(NONE_TEACHER),
+          });
+        }
+      }
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (homeroomTeacherId !== NONE_TEACHER && activeConflict && !transferHomeroom) {
+      if (selectedTeacher) {
+        setPendingTransfer({
+          teacher: selectedTeacher,
+          conflictClassroom: activeConflict,
+        });
+      }
+      return;
+    }
+
     const payload = {
       name,
       class_id: classId,
       academic_year_id: yearId,
+      homeroom_teacher_id: homeroomTeacherId === NONE_TEACHER ? null : homeroomTeacherId,
+      transfer_homeroom: Boolean(activeConflict && transferHomeroom),
     };
     startTransition(async () => {
       const res = editing
@@ -120,6 +221,8 @@ export function RombelClient({
 
       if (res.success) {
         toast.success(res.message);
+        setTransferHomeroom(false);
+        setPendingTransfer(null);
         setIsFormOpen(false);
         router.refresh();
       } else {
@@ -340,7 +443,7 @@ export function RombelClient({
 
               <div className="space-y-1">
                 <Label className="text-xs">Tahun Ajaran</Label>
-                <Select value={yearId} onValueChange={setYearId}>
+                <Select value={yearId} onValueChange={handleYearChange}>
                   <SelectTrigger className="text-xs h-8 w-full">
                     <SelectValue />
                   </SelectTrigger>
@@ -355,20 +458,46 @@ export function RombelClient({
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs">Wali Kelas (Guru Pembina)</Label>
-              <div className="flex min-h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted/40 px-2.5 py-1.5">
-                {editing?.teachers?.profiles?.name ? (
-                  <span className="text-xs font-medium text-foreground">{editing.teachers.profiles.name}</span>
-                ) : (
-                  <span className="text-xs text-muted-foreground italic">Belum ditetapkan</span>
-                )}
-                {editing?.teachers?.nuptk && (
-                  <span className="text-[10px] text-muted-foreground font-mono">NUPTK: {editing.teachers.nuptk}</span>
-                )}
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rombel-homeroom-teacher" className="text-xs">
+                Wali Kelas (Guru Pembina)
+              </Label>
+              <SearchableSelect
+                id="rombel-homeroom-teacher"
+                options={teacherOptions}
+                value={homeroomTeacherId}
+                onChange={handleSelectTeacher}
+                placeholder="Pilih wali kelas atau cari nama guru"
+                searchPlaceholder="Cari nama guru, NUPTK, atau rombel..."
+                emptyText="Guru tidak ditemukan."
+                triggerClassName="h-8"
+              />
+
+              {activeConflict && transferHomeroom ? (
+                <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+                  <AlertTriangle className="size-3.5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    Saat disimpan,{' '}
+                    <span className="font-semibold">{selectedTeacher?.name ?? 'guru terpilih'}</span>{' '}
+                    akan dipindahkan dari rombel{' '}
+                    <span className="font-semibold">{activeConflict.name}</span>
+                    {activeConflict.academic_years?.name ? ` (${activeConflict.academic_years.name})` : ''}{' '}
+                    ke rombel ini. Rombel lama akan menjadi belum memiliki wali kelas.
+                  </span>
+                </div>
+              ) : editing?.homeroom_teacher_id &&
+                homeroomTeacherId !== editing.homeroom_teacher_id ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Jabatan Wali Kelas{' '}
+                  <span className="font-medium text-foreground">
+                    {editing.teachers?.profiles?.name || 'wali kelas sebelumnya'}
+                  </span>{' '}
+                  untuk rombel ini akan otomatis dinonaktifkan saat perubahan disimpan.
+                </p>
+              ) : null}
+
               <p className="text-[11px] text-muted-foreground">
-                Wali kelas diatur di Data Tenaga Pendidik → Edit Data → Jabatan (Wali Kelas).
+                Satu guru maksimal menjadi wali 1 rombel per tahun ajaran. Perubahan otomatis disinkronkan dengan jabatan Wali Kelas di Data Tenaga Pendidik.
               </p>
             </div>
 
@@ -383,6 +512,52 @@ export function RombelClient({
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={pendingTransfer !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            pendingTransfer?.revertOnCancel?.();
+            setPendingTransfer(null);
+          }
+        }}
+        title={
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="size-4 text-amber-500 shrink-0" />
+            Peringatan: Guru Sudah Memiliki Rombel
+          </span>
+        }
+        description={
+          pendingTransfer && (
+            <>
+              <span className="font-semibold text-foreground">{pendingTransfer.teacher.name}</span>{' '}
+              saat ini sudah menjadi wali kelas{' '}
+              <span className="font-semibold text-foreground">
+                {pendingTransfer.conflictClassroom.name}
+              </span>
+              {pendingTransfer.conflictClassroom.academic_years?.name
+                ? ` (${pendingTransfer.conflictClassroom.academic_years.name})`
+                : ''}
+              . Satu guru hanya boleh menjadi wali 1 rombel per tahun ajaran. Jika Anda melanjutkan,
+              wali kelas pada rombel{' '}
+              <span className="font-semibold text-foreground">
+                {pendingTransfer.conflictClassroom.name}
+              </span>{' '}
+              akan dikosongkan dan dipindahkan ke rombel ini setelah Anda menekan tombol Simpan.
+            </>
+          )
+        }
+        confirmLabel="Ya, Pindahkan"
+        cancelLabel="Batal"
+        variant="default"
+        onConfirm={() => {
+          if (pendingTransfer) {
+            setHomeroomTeacherId(pendingTransfer.teacher.id);
+            setTransferHomeroom(true);
+          }
+          setPendingTransfer(null);
+        }}
+      />
 
       <ConfirmDialog
         open={!!toDelete}

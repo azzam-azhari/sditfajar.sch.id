@@ -27,6 +27,8 @@ export const classroomSchema = z.object({
   academic_year_id: z.guid('Tahun ajaran wajib dipilih'),
   name: z.string().min(2, 'Nama rombel minimal 2 karakter (misal: 1-A Abu Bakar)'),
   is_active: z.boolean().default(true),
+  homeroom_teacher_id: z.guid('Wali kelas tidak valid').nullable().optional(),
+  transfer_homeroom: z.boolean().optional(),
 });
 
 export const subjectSchema = z.object({

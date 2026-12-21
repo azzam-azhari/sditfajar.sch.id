@@ -737,126 +737,128 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
       {/* Dialog edit data wali murid (4 tab: Data Pribadi, Pekerjaan & Ekonomi, Anak / Murid, Akun & Password) */}
       <Dialog open={editForm !== null} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
-          <DialogHeader className="border-b border-border px-5 py-4">
-            <DialogTitle className="sr-only">Edit Data Wali Murid</DialogTitle>
-            <DialogDescription className="sr-only">
-              Perbarui foto profil, biodata pribadi, pekerjaan, tautan anak, dan akun wali murid.
-            </DialogDescription>
-            {editForm && editingParent && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Avatar className="size-16 shrink-0 border border-border/80">
-                    {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${editForm.name}`} />}
-                    <AvatarFallback className="text-base">{parentInitials(editForm.name)}</AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0 text-left">
-                    <p className="text-base font-semibold text-foreground truncate">
-                      {editForm.name || 'Tanpa Nama'}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-mono truncate">
-                      @{editForm.username || '-'} · {editForm.phone || '-'}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'text-[10px] gap-1.5',
-                          editForm.is_active
-                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                            : 'border-border bg-muted/40 text-muted-foreground'
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            editForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
+          <Tabs value={editTab} onValueChange={(v) => setEditTab(v as EditTab)} className="flex-1 min-h-0 gap-0">
+            <DialogHeader className="shrink-0 gap-3.5 border-b border-border px-5 pt-4 pb-3">
+              <DialogTitle className="sr-only">Edit Data Wali Murid</DialogTitle>
+              <DialogDescription className="sr-only">
+                Perbarui foto profil, biodata pribadi, pekerjaan, tautan anak, dan akun wali murid.
+              </DialogDescription>
+              {editForm && editingParent && (
+                <>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar className="size-16 shrink-0 border border-border/80">
+                        {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${editForm.name}`} />}
+                        <AvatarFallback className="text-base">{parentInitials(editForm.name)}</AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0 text-left">
+                        <p className="text-base font-semibold text-foreground truncate">
+                          {editForm.name || 'Tanpa Nama'}
+                        </p>
+                        <p className="text-xs text-muted-foreground font-mono truncate">
+                          @{editForm.username || '-'} · {editForm.phone || '-'}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px] gap-1.5',
+                              editForm.is_active
+                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                : 'border-border bg-muted/40 text-muted-foreground'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'size-1.5 rounded-full',
+                                editForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
+                              )}
+                            />
+                            {editForm.is_active ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            {editingChildrenCount} Anak Terhubung
+                          </Badge>
+                          {computedAge && (
+                            <Badge variant="outline" className="text-[10px] font-normal">
+                              {computedAge.label}
+                            </Badge>
                           )}
-                        />
-                        {editForm.is_active ? 'Aktif' : 'Nonaktif'}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px] font-normal">
-                        {editingChildrenCount} Anak Terhubung
-                      </Badge>
-                      {computedAge && (
-                        <Badge variant="outline" className="text-[10px] font-normal">
-                          {computedAge.label}
-                        </Badge>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Upload & Hapus Permanen Foto Profil Wali */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        aria-label="Pilih foto profil wali murid"
+                        onChange={handleAvatarFileChange}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        disabled={avatarPending}
+                        onClick={() => avatarInputRef.current?.click()}
+                      >
+                        {avatarPending ? (
+                          <Loader2 className="size-3.5 mr-1.5 animate-spin" />
+                        ) : (
+                          <ImageUp className="size-3.5 mr-1.5" />
+                        )}
+                        {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
+                      </Button>
+                      {avatarUrl && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs text-destructive hover:text-destructive"
+                          disabled={avatarPending}
+                          onClick={() => setConfirmRemoveAvatar(true)}
+                        >
+                          <Trash2 className="size-3.5 mr-1.5" />
+                          Hapus Foto
+                        </Button>
                       )}
                     </div>
                   </div>
-                </div>
 
-                {/* Upload & Hapus Permanen Foto Profil Wali */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <input
-                    ref={avatarInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    aria-label="Pilih foto profil wali murid"
-                    onChange={handleAvatarFileChange}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs"
-                    disabled={avatarPending}
-                    onClick={() => avatarInputRef.current?.click()}
-                  >
-                    {avatarPending ? (
-                      <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                    ) : (
-                      <ImageUp className="size-3.5 mr-1.5" />
-                    )}
-                    {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
-                  </Button>
-                  {avatarUrl && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs text-destructive hover:text-destructive"
-                      disabled={avatarPending}
-                      onClick={() => setConfirmRemoveAvatar(true)}
-                    >
-                      <Trash2 className="size-3.5 mr-1.5" />
-                      Hapus Foto
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
-          </DialogHeader>
+                  <div className="w-full shrink-0 overflow-x-auto overflow-y-hidden sm:overflow-visible">
+                    <TabsList className="flex w-max min-w-full sm:grid sm:w-full sm:grid-cols-4">
+                      <TabsTrigger value="pribadi" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                        Data Pribadi
+                        {hasEditPribadiErrors && (
+                          <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                        )}
+                      </TabsTrigger>
+                      <TabsTrigger value="pekerjaan" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                        Pekerjaan & Ekonomi
+                        {hasEditJobErrors && (
+                          <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                        )}
+                      </TabsTrigger>
+                      <TabsTrigger value="anak" className="text-xs px-3 whitespace-nowrap">
+                        Anak / Murid
+                      </TabsTrigger>
+                      <TabsTrigger value="akun" className="text-xs px-3 gap-1.5 whitespace-nowrap">
+                        Akun & Password
+                        {hasEditAkunErrors && (
+                          <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
+                        )}
+                      </TabsTrigger>
+                    </TabsList>
+                  </div>
+                </>
+              )}
+            </DialogHeader>
 
-          {editForm && editingParent && (
-            <Tabs value={editTab} onValueChange={(v) => setEditTab(v as EditTab)} className="flex-1 min-h-0 gap-0">
-              <div className="px-5 pt-3 overflow-x-auto">
-                <TabsList className="inline-flex w-max min-w-full sm:grid sm:w-full sm:grid-cols-4">
-                  <TabsTrigger value="pribadi" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Data Pribadi
-                    {hasEditPribadiErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="pekerjaan" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Pekerjaan & Ekonomi
-                    {hasEditJobErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger value="anak" className="text-xs px-3 whitespace-nowrap">
-                    Anak / Murid
-                  </TabsTrigger>
-                  <TabsTrigger value="akun" className="text-xs px-3 gap-1.5 whitespace-nowrap">
-                    Akun & Password
-                    {hasEditAkunErrors && (
-                      <span className="size-1.5 rounded-full bg-destructive shrink-0" aria-hidden="true" />
-                    )}
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-
+            {editForm && editingParent && (
               <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
                 <form id="edit-parent-form" noValidate onSubmit={handleEditSubmit}>
                   {/* TAB 1: DATA PRIBADI */}
@@ -1324,10 +1326,10 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
                   />
                 </TabsContent>
               </div>
-            </Tabs>
-          )}
+            )}
+          </Tabs>
 
-          <DialogFooter className="border-t border-border px-5 py-3 sm:justify-between gap-2">
+          <DialogFooter className="shrink-0 border-t border-border px-5 py-3 sm:justify-between gap-2">
             <p className="text-[11px] text-muted-foreground self-center text-left">
               {editTab === 'anak'
                 ? 'Perubahan tautan anak tersimpan otomatis.'

@@ -44,10 +44,11 @@ export default async function GuruTugasPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="Tugas & Penilaian"
         description="Buat tugas, pantau pengumpulan, dan beri nilai."
+        className="pb-4 sm:pb-5"
       />
       <TugasClient
         initialAssignments={(assignments ?? []) as unknown as AssignmentItem[]}
