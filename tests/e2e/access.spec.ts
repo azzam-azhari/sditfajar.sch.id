@@ -4,7 +4,7 @@ import { ROLES, storageStatePath } from './roles';
 const roleByKey = (key: string) => ROLES.find((r) => r.key === key)!;
 
 test.describe('tamu (belum login)', () => {
-  for (const path of ['/dashboard', '/dashboard/admin', '/dashboard/murid/nilai', '/ganti-password']) {
+  for (const path of ['/dashboard', '/dashboard/admin', '/dashboard/murid/nilai', '/dashboard/game-matematika', '/ganti-password']) {
     test(`${path} dialihkan ke /login`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirectTo') === path);
@@ -35,8 +35,8 @@ const FORBIDDEN: Record<string, string[]> = {
     '/dashboard/admin/jabatan',
     '/dashboard/murid',
   ],
-  murid: ['/dashboard/super-admin', '/dashboard/admin', '/dashboard/guru', '/dashboard/wali-murid'],
-  'wali-murid': ['/dashboard/super-admin', '/dashboard/admin/tagihan', '/dashboard/guru', '/dashboard/murid'],
+  murid: ['/dashboard/super-admin', '/dashboard/admin', '/dashboard/guru', '/dashboard/wali-murid', '/dashboard/game-matematika'],
+  'wali-murid': ['/dashboard/super-admin', '/dashboard/admin/tagihan', '/dashboard/guru', '/dashboard/murid', '/dashboard/game-matematika'],
 };
 
 for (const [key, paths] of Object.entries(FORBIDDEN)) {

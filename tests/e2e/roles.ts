@@ -23,6 +23,7 @@ export const ROLES: E2ERole[] = [
       '/dashboard/super-admin/audit-logs',
       '/dashboard/super-admin/import',
       '/dashboard/super-admin/pembayaran',
+      '/dashboard/game-matematika',
     ],
   },
   {
@@ -45,6 +46,7 @@ export const ROLES: E2ERole[] = [
       '/dashboard/admin/guru',
       '/dashboard/admin/jabatan',
       '/dashboard/admin/wali-murid',
+      '/dashboard/game-matematika',
     ],
   },
   {
@@ -63,6 +65,7 @@ export const ROLES: E2ERole[] = [
       '/dashboard/guru/perizinan',
       '/dashboard/guru/tahfidz',
       '/dashboard/pengumuman',
+      '/dashboard/game-matematika',
     ],
   },
   {

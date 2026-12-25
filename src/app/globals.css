@@ -172,3 +172,122 @@
     }
   }
 }
+
+/* Animasi interaktif & ceria untuk Game Hitung Cepat Matematika Kelas 1 */
+@keyframes math-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes math-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(8px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes math-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes math-score-fly {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.95);
+  }
+}
+
+@keyframes math-confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-12px) rotate(0deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(220px) rotate(540deg);
+  }
+}
+
+@keyframes math-star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.18) rotate(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@layer utilities {
+  .animate-math-float {
+    animation: math-float 3s ease-in-out infinite;
+  }
+  .animate-math-pop {
+    animation: math-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-math-shake {
+    animation: math-shake 0.42s ease-in-out both;
+  }
+  .animate-math-score-fly {
+    animation: math-score-fly 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-math-confetti {
+    animation: math-confetti-fall 2.1s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  }
+  .animate-math-star-pop {
+    animation: math-star-pop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-math-float,
+  .animate-math-pop,
+  .animate-math-shake,
+  .animate-math-score-fly,
+  .animate-math-confetti,
+  .animate-math-star-pop {
+    animation: none !important;
+  }
+}

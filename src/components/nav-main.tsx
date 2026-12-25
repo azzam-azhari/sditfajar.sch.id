@@ -31,6 +31,8 @@ export type NavGroup = {
   title: string
   icon: React.ReactNode
   items: NavLink[]
+  /** Tetap tampil sebagai dropdown meskipun baru berisi 1 submenu. */
+  alwaysCollapsible?: boolean
 }
 
 export type NavEntry = NavLink | NavGroup
@@ -45,10 +47,13 @@ export function NavMain({
   const pathname = usePathname()
 
   // Grup yang (setelah disaring permission) kosong dibuang; yang tersisa satu
-  // menu ditampilkan sebagai tautan langsung.
-  const entries = items.flatMap<NavEntry>((entry) =>
-    "items" in entry && entry.items.length < 2 ? entry.items : [entry]
-  )
+  // menu ditampilkan sebagai tautan langsung kecuali ditandai alwaysCollapsible.
+  const entries = items.flatMap<NavEntry>((entry) => {
+    if (!("items" in entry)) return [entry]
+    if (entry.items.length === 0) return []
+    if (entry.items.length < 2 && !entry.alwaysCollapsible) return entry.items
+    return [entry]
+  })
 
   return (
     <SidebarGroup>

@@ -42,6 +42,7 @@ import {
   PiggyBank,
   Trophy,
   TriangleAlert,
+  Gamepad2,
   GraduationCap as SchoolLogoIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -92,7 +93,12 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
 
   const icon = (Icon: LucideIcon) => <Icon className="size-4" />
   const link = (title: string, url: string, Icon: LucideIcon): NavLink => ({ title, url, icon: icon(Icon) })
-  const group = (title: string, Icon: LucideIcon, items: NavLink[]): NavGroup => ({ title, icon: icon(Icon), items })
+  const group = (
+    title: string,
+    Icon: LucideIcon,
+    items: NavLink[],
+    alwaysCollapsible?: boolean
+  ): NavGroup => ({ title, icon: icon(Icon), items, alwaysCollapsible })
 
   // Navigasi Admin Sekolah
   const adminKeuangan = [
@@ -118,6 +124,12 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Jadwal Pelajaran", "/dashboard/jadwal", CalendarDays),
       link("Penugasan Mengajar", "/dashboard/admin/penugasan", ShieldCheck),
     ]),
+    group(
+      "Permainan",
+      Gamepad2,
+      [link("Game Matematika", "/dashboard/game-matematika", Gamepad2)],
+      true
+    ),
     group("Keuangan", Wallet, keuangan),
     group("Informasi", Megaphone, [
       link("Berita Sekolah", "/dashboard/admin/berita", Newspaper),
@@ -155,6 +167,12 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Buku Nilai", "/dashboard/guru/nilai", GraduationCap),
       link("Tahsin & Tahfidz", "/dashboard/guru/tahfidz", BookMarked),
     ]),
+    group(
+      "Permainan",
+      Gamepad2,
+      [link("Game Matematika", "/dashboard/game-matematika", Gamepad2)],
+      true
+    ),
     group("Kehadiran", UserCheck, [
       link("Presensi Guru", "/dashboard/guru/presensi", CalendarDays),
       link("Presensi Murid", "/dashboard/guru/presensi-siswa", UserCheck),
