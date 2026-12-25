@@ -127,13 +127,13 @@ export function ParentDetailDialog({ parent, open, onOpenChange, onEdit }: Props
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
-          <DialogHeader className="border-b border-border px-5 py-4">
+          <DialogHeader className="border-b border-border px-4 sm:px-5 py-3.5 sm:py-4">
             <DialogTitle className="sr-only">Detail Data Wali Murid {fullName}</DialogTitle>
             <DialogDescription className="sr-only">
               Informasi lengkap biodata pribadi, kontak, alamat, pekerjaan, dan relasi anak wali murid.
             </DialogDescription>
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pr-6 text-left">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 pr-7 text-left">
               {avatarUrl ? (
                 <button
                   type="button"
@@ -141,28 +141,28 @@ export function ParentDetailDialog({ parent, open, onOpenChange, onEdit }: Props
                   className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Perbesar foto profil"
                 >
-                  <Avatar className="size-20 border border-border/80">
+                  <Avatar className="size-16 sm:size-20 border border-border/80">
                     <AvatarImage src={avatarUrl} alt={`Foto ${fullName}`} className="object-cover" />
-                    <AvatarFallback className="text-xl">{parentInitials(fullName)}</AvatarFallback>
+                    <AvatarFallback className="text-lg sm:text-xl">{parentInitials(fullName)}</AvatarFallback>
                   </Avatar>
                   <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                     <ZoomIn className="size-5 text-white" />
                   </span>
                 </button>
               ) : (
-                <Avatar className="size-20 shrink-0 border border-border/80">
-                  <AvatarFallback className="text-xl">{parentInitials(fullName)}</AvatarFallback>
+                <Avatar className="size-16 sm:size-20 shrink-0 border border-border/80">
+                  <AvatarFallback className="text-lg sm:text-xl">{parentInitials(fullName)}</AvatarFallback>
                 </Avatar>
               )}
 
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-base font-bold text-foreground leading-snug break-words">{fullName}</p>
-                <p className="text-xs text-muted-foreground font-mono truncate">
+                <p className="text-sm sm:text-base font-bold text-foreground leading-snug break-words">{fullName}</p>
+                <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
                   {hasCustomUsername ? `@${loginId} · ` : ''}
                   {phone}
                   {displayEmail ? ` · ${displayEmail}` : ''}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <Badge
                     variant="outline"
                     className={cn(
@@ -175,11 +175,11 @@ export function ParentDetailDialog({ parent, open, onOpenChange, onEdit }: Props
                     <span className={cn('size-1.5 rounded-full', isActive ? 'bg-emerald-500' : 'bg-muted-foreground')} />
                     {isActive ? 'Aktif' : 'Nonaktif'}
                   </Badge>
-                  <Badge variant="secondary" className="text-[10px] font-normal">
+                  <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-normal">
                     {relations.length} Anak Terhubung
                   </Badge>
                   {age && (
-                    <Badge variant="outline" className="text-[10px] font-normal">
+                    <Badge variant="secondary" className="text-[10px] font-normal">
                       {age.label}
                     </Badge>
                   )}

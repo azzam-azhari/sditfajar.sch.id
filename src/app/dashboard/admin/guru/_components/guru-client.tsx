@@ -9,11 +9,8 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  ImageUp,
-  Loader2,
   MoreHorizontal,
   Pencil,
-  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -22,6 +19,8 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { TeacherDetailDialog } from './teacher-detail-dialog';
+import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
+import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -308,7 +307,6 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
   const [avatarPending, startAvatarTransition] = React.useTransition();
-  const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>('all');
@@ -459,10 +457,8 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
     setAvatarUrl(null);
   };
 
-  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !editForm) return;
+  const handleAvatarFileSelect = (file: File) => {
+    if (!editForm) return;
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
       return;
@@ -595,14 +591,14 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
         const loginId = item.profiles?.login_identifier;
         const hasUsername = Boolean(loginId && !loginId.includes('@'));
         return (
-          <div className="flex items-center gap-2.5">
-            <Avatar size="sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar size="sm" className="shrink-0">
               {item.profiles?.avatar_url && <AvatarImage src={item.profiles.avatar_url} alt="" />}
               <AvatarFallback className="text-[10px]">{initials(item.profiles?.name ?? '')}</AvatarFallback>
             </Avatar>
-            <div className="min-w-0">
-              <span className="font-semibold text-xs text-foreground block">{item.profiles?.name || 'Tanpa Nama'}</span>
-              <span className="text-[11px] text-muted-foreground font-mono">
+            <div className="min-w-0 flex-1">
+              <span className="font-semibold text-xs text-foreground block truncate">{item.profiles?.name || 'Tanpa Nama'}</span>
+              <span className="text-[11px] text-muted-foreground font-mono block truncate">
                 {hasUsername ? `@${loginId} · ` : ''}
                 {item.profiles?.email || '-'}
               </span>
@@ -613,23 +609,25 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
     },
     {
       header: 'NUPTK',
+      mobileLabel: 'NUPTK',
       isMono: true,
       cell: (item) => <span className="font-mono text-xs text-foreground">{item.nuptk || '-'}</span>,
     },
     {
       header: 'No. WhatsApp / HP',
+      mobileLabel: 'No. WA / HP',
       isMono: true,
       cell: (item) => <span className="font-mono text-xs text-muted-foreground">{item.profiles?.phone || '-'}</span>,
     },
     {
       header: 'Jabatan',
-      cardSlot: 'full',
+      mobileLabel: 'Jabatan',
       cell: (item) => {
         const names = activePositionNames(item);
         return names.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {names.map((name) => (
-              <Badge key={name} variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
+              <Badge key={name} variant="outline" className="border-primary/40 text-primary font-mono text-[10px] max-w-full truncate">
                 {name}
               </Badge>
             ))}
@@ -655,63 +653,49 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
     {
       header: 'Aksi',
       align: 'right',
-      cardSlot: 'footer',
-      cell: (item) =>
-        canManageAccounts ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7 p-0 text-muted-foreground"
-                aria-label={`Aksi guru ${item.profiles?.name ?? ''}`}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuLabel>Aksi Guru</DropdownMenuLabel>
-              <DropdownMenuItem className="cursor-pointer" onClick={() => setViewingTeacher(item)}>
-                <Eye className="size-3.5 mr-2" />
-                Lihat Detail
-              </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer" onClick={() => openEdit(item)}>
-                <Pencil className="size-3.5 mr-2" />
-                Edit Data
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="cursor-pointer text-rose-600" onClick={() => setDeleting(item)}>
-                <Trash2 className="size-3.5 mr-2" />
-                Hapus
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <div className="inline-flex items-center justify-end gap-1">
+      cardSlot: 'action',
+      cell: (item) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
-              type="button"
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => setViewingTeacher(item)}
-              aria-label={`Lihat detail guru ${item.profiles?.name ?? ''}`}
+              size="icon"
+              className="size-7 shrink-0 p-0 text-muted-foreground hover:text-foreground"
+              aria-label={`Aksi guru ${item.profiles?.name ?? ''}`}
             >
-              <Eye className="size-3.5 mr-1" />
-              Detail
+              <MoreHorizontal className="size-4" />
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              onClick={() => setManagingPositionsFor(item)}
-              aria-label={`Kelola jabatan guru ${item.profiles?.name ?? ''}`}
-            >
-              <ShieldCheck className="size-3.5 mr-1" />
-              Jabatan
-            </Button>
-          </div>
-        ),
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuLabel>Aksi Guru</DropdownMenuLabel>
+            <DropdownMenuItem className="cursor-pointer" onClick={() => setViewingTeacher(item)}>
+              <Eye className="size-3.5 mr-2" />
+              Lihat Detail
+            </DropdownMenuItem>
+            {canManageAccounts ? (
+              <>
+                <DropdownMenuItem className="cursor-pointer" onClick={() => openEdit(item)}>
+                  <Pencil className="size-3.5 mr-2" />
+                  Edit Data
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="cursor-pointer text-destructive focus:text-destructive"
+                  onClick={() => setDeleting(item)}
+                >
+                  <Trash2 className="size-3.5 mr-2" />
+                  Hapus
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <DropdownMenuItem className="cursor-pointer" onClick={() => setManagingPositionsFor(item)}>
+                <ShieldCheck className="size-3.5 mr-2" />
+                Kelola Jabatan
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
     },
   ];
 
@@ -726,19 +710,13 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
   return (
     <div className="space-y-4">
       {/* Pencarian, filter status, tambah guru */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col lg:flex-row lg:items-center gap-2 min-w-0">
-          <div className="relative w-full lg:max-w-xs">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari nama, username, email, No. WA, NIY, atau NUPTK..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 text-xs h-9"
-              aria-label="Cari guru"
-            />
-          </div>
-          <Menubar aria-label="Filter status guru" className="h-9 w-fit max-w-full shrink-0 overflow-x-auto">
+      <AdminTableToolbar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari nama, username, email, No. WA, NIY, atau NUPTK..."
+        searchAriaLabel="Cari guru"
+        filters={
+          <Menubar aria-label="Filter status guru" className="h-9 w-full sm:w-fit max-w-full shrink-0 overflow-x-auto">
             {STATUS_FILTERS.map((option) => {
               const active = statusFilter === option.value;
               return (
@@ -748,7 +726,7 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
                   aria-pressed={active}
                   onClick={() => setStatusFilter(option.value)}
                   className={cn(
-                    'flex h-full shrink-0 items-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
+                    'flex h-full flex-auto sm:flex-none shrink-0 items-center justify-center rounded-sm px-2 sm:px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
                     'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
                     active && 'bg-muted text-foreground'
                   )}
@@ -758,27 +736,29 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
               );
             })}
           </Menubar>
-        </div>
-        {canManageAccounts && (
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" className="text-xs h-9" onClick={() => setImportOpen(true)}>
-              <Upload className="size-3.5 mr-1.5" />
-              Import
-            </Button>
-            <Button size="sm" className="text-xs h-9" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
-              <UserPlus className="size-3.5 mr-1.5" />
-              Tambah Guru
-            </Button>
-          </div>
-        )}
-      </div>
+        }
+        actions={
+          canManageAccounts ? (
+            <>
+              <Button size="sm" variant="outline" className="h-9 flex-1 sm:flex-none gap-1.5 text-xs" onClick={() => setImportOpen(true)}>
+                <Upload className="size-3.5" />
+                Import
+              </Button>
+              <Button size="sm" className="h-9 flex-1 sm:flex-none gap-1.5 text-xs" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
+                <UserPlus className="size-3.5" />
+                Tambah Guru
+              </Button>
+            </>
+          ) : undefined
+        }
+      />
 
       <ZebraDataTable
         data={filteredTeachers}
         columns={columns}
         keyExtractor={(item) => item.id}
         emptyText={teachers.length === 0 ? 'Belum ada data tenaga pendidik.' : 'Tidak ada guru yang sesuai pencarian.'}
-        mobileCards
+        mobileLayout="stacked"
       />
 
       {canManageAccounts && <ExcelImportDialog type="guru" open={importOpen} onOpenChange={setImportOpen} />}
@@ -805,69 +785,33 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
                 Perbarui foto profil, data pribadi, kepegawaian, akun, dan jabatan guru.
               </DialogDescription>
               {editForm && editingTeacher && activeEditStatusMeta && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="size-16 shrink-0 border border-border/80">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${previewFullName}`} />}
-                      <AvatarFallback className="text-base">{initials(previewFullName)}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 text-left">
-                      <p className="text-base font-semibold text-foreground truncate">{previewFullName}</p>
-                      <p className="text-xs text-muted-foreground font-mono truncate">
-                        @{editForm.username || '-'} · {editForm.email || '-'}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
-                          <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
-                          {activeEditStatusMeta.label}
+                <div className="flex items-start sm:items-center gap-3.5 pr-7 text-left">
+                  <AvatarPhotoPicker
+                    size="md"
+                    src={avatarUrl}
+                    name={previewFullName}
+                    fallback={initials(previewFullName)}
+                    pending={avatarPending}
+                    onSelectFile={handleAvatarFileSelect}
+                    onRequestRemove={() => setConfirmRemoveAvatar(true)}
+                    ariaLabel="Ubah foto profil guru"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-sm sm:text-base font-semibold text-foreground truncate">{previewFullName}</p>
+                    <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
+                      @{editForm.username || '-'} · {editForm.email || '-'}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
+                        <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
+                        {activeEditStatusMeta.label}
+                      </Badge>
+                      {computedAge && (
+                        <Badge variant="secondary" className="text-[10px] font-normal">
+                          {computedAge.label}
                         </Badge>
-                        {computedAge && (
-                          <Badge variant="secondary" className="text-[10px] font-normal">
-                            {computedAge.label}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Upload & Hapus Permanen Foto Profil (Supabase Storage: bucket images) */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <input
-                      ref={avatarInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      aria-label="Pilih foto profil guru"
-                      onChange={handleAvatarFileChange}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs"
-                      disabled={avatarPending}
-                      onClick={() => avatarInputRef.current?.click()}
-                    >
-                      {avatarPending ? (
-                        <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                      ) : (
-                        <ImageUp className="size-3.5 mr-1.5" />
                       )}
-                      {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
-                    </Button>
-                    {avatarUrl && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs text-destructive hover:text-destructive"
-                        disabled={avatarPending}
-                        onClick={() => setConfirmRemoveAvatar(true)}
-                      >
-                        <Trash2 className="size-3.5 mr-1.5" />
-                        Hapus Foto
-                      </Button>
-                    )}
+                    </div>
                   </div>
                 </div>
               )}

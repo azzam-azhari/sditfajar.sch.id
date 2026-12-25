@@ -8,9 +8,7 @@ import {
   Check,
   Eye,
   EyeOff,
-  ImageUp,
   Link2,
-  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -21,6 +19,8 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
+import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { TablePagination } from '@/components/common/table-pagination';
 import { ExcelImportDialog } from '@/components/common/excel-import-dialog';
@@ -264,7 +264,6 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
   const [search, setSearch] = React.useState(filters.q);
   const [isPending, startTransition] = React.useTransition();
   const [avatarPending, startAvatarTransition] = React.useTransition();
-  const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [createForm, setCreateForm] = React.useState<CreateForm | null>(null);
   const [editForm, setEditForm] = React.useState<EditForm | null>(null);
@@ -344,10 +343,8 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     setAvatarUrl(null);
   };
 
-  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !editForm) return;
+  const handleAvatarFileSelect = (file: File) => {
+    if (!editForm) return;
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
       return;
@@ -496,16 +493,16 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
         const phone = item.profiles?.phone ?? '';
         const hasUsername = Boolean(loginId && loginId !== phone && !loginId.includes('@'));
         return (
-          <div className="flex items-center gap-2.5">
-            <Avatar size="sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar size="sm" className="shrink-0">
               {item.profiles?.avatar_url && <AvatarImage src={item.profiles.avatar_url} alt="" />}
               <AvatarFallback className="text-[10px]">{parentInitials(item.profiles?.name ?? '')}</AvatarFallback>
             </Avatar>
-            <div className="min-w-0">
-              <span className="font-semibold text-xs text-foreground block">
+            <div className="min-w-0 flex-1">
+              <span className="font-semibold text-xs text-foreground block truncate">
                 {item.profiles?.name || 'Tanpa Nama'}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground block truncate">
                 {hasUsername ? `@${loginId}` : ''}
                 {hasUsername && item.occupation ? ' · ' : ''}
                 {item.occupation || (hasUsername ? '' : '-')}
@@ -517,18 +514,18 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     },
     {
       header: 'No. WhatsApp / HP',
+      mobileLabel: 'No. WA / HP',
       isMono: true,
-      cardSlot: 'full',
       cell: (item) => {
         const rawEmail = item.profiles?.email ?? '';
         const displayEmail = rawEmail && !rawEmail.endsWith('@wali.sdit-fajar.sch.id') ? rawEmail : null;
         return (
-          <div>
+          <div className="min-w-0">
             <span className="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400 block">
               {item.profiles?.phone || item.profiles?.login_identifier || '-'}
             </span>
             {displayEmail && (
-              <span className="text-[10px] text-muted-foreground font-mono block truncate max-w-[200px]">
+              <span className="text-[10px] text-muted-foreground font-mono block truncate max-w-full lg:max-w-[200px]">
                 {displayEmail}
               </span>
             )}
@@ -538,25 +535,25 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     },
     {
       header: 'Anak / Murid Terhubung',
-      cardSlot: 'full',
+      mobileLabel: 'Anak',
       cell: (item) => {
         const relations = item.parent_students ?? [];
         if (relations.length === 0) {
           return <span className="text-xs text-muted-foreground italic">Belum terhubung</span>;
         }
         return (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 min-w-0">
             {relations.map((rel) => {
               const room = getActiveChildClassroom(rel);
               return (
                 <div
                   key={rel.id}
-                  className="inline-flex flex-wrap items-center gap-1.5 text-xs"
+                  className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs min-w-0"
                 >
                   <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-normal px-1.5 py-0">
                     {rel.relationship}
                   </Badge>
-                  <span className="font-medium text-foreground">{rel.students?.profiles?.name || 'Tanpa Nama'}</span>
+                  <span className="font-medium text-foreground break-words">{rel.students?.profiles?.name || 'Tanpa Nama'}</span>
                   {room && (
                     <span className="text-[10px] font-mono text-muted-foreground">({room})</span>
                   )}
@@ -575,12 +572,12 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     },
     {
       header: 'Alamat Domisili',
-      cardSlot: 'full',
+      mobileLabel: 'Alamat',
       cell: (item) => {
         const personal = getParentPersonalData(item);
         const addr = personal?.domicile_address || item.address;
         return (
-          <span className="text-xs text-muted-foreground block lg:truncate lg:max-w-[220px]">
+          <span className="text-xs text-muted-foreground block break-words lg:truncate lg:max-w-[220px]">
             {addr || '-'}
           </span>
         );
@@ -609,14 +606,14 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     {
       header: 'Aksi',
       align: 'right',
-      cardSlot: 'footer',
+      cardSlot: 'action',
       cell: (item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="size-7 p-0 text-muted-foreground hover:text-foreground"
+              className="size-7 shrink-0 p-0 text-muted-foreground hover:text-foreground"
               aria-label={`Aksi wali ${item.profiles?.name ?? ''}`}
             >
               <MoreHorizontal className="size-4" />
@@ -661,22 +658,16 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
   return (
     <div className="space-y-4">
       {/* Toolbar: pencarian, filter status, import & tambah wali */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col lg:flex-row lg:items-center gap-2 min-w-0">
-          <div className="relative w-full lg:max-w-xs">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari nama, username, email, atau No. WA..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setQuery({ q: e.target.value || null, page: null }, { limitUrlUpdates: debounce(300) });
-              }}
-              className="pl-8 text-xs h-9"
-              aria-label="Cari wali murid"
-            />
-          </div>
-          <Menubar aria-label="Filter status wali murid" className="h-9 w-fit max-w-full shrink-0 overflow-x-auto">
+      <AdminTableToolbar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setQuery({ q: val || null, page: null }, { limitUrlUpdates: debounce(300) });
+        }}
+        searchPlaceholder="Cari nama, username, email, atau No. WA..."
+        searchAriaLabel="Cari wali murid"
+        filters={
+          <Menubar aria-label="Filter status wali murid" className="h-9 w-full sm:w-fit max-w-full shrink-0 overflow-x-auto">
             {STATUS_FILTERS.map((option) => {
               const active = filters.status === option.value;
               return (
@@ -686,7 +677,7 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
                   aria-pressed={active}
                   onClick={() => setQuery({ status: option.value === 'all' ? null : option.value, page: null })}
                   className={cn(
-                    'flex h-full shrink-0 items-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
+                    'flex h-full flex-auto sm:flex-none shrink-0 items-center justify-center rounded-sm px-1.5 sm:px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
                     'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
                     active && 'bg-muted text-foreground'
                   )}
@@ -696,17 +687,18 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
               );
             })}
           </Menubar>
-        </div>
-
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="h-9 gap-1 text-xs" onClick={() => setImportOpen(true)}>
-            <Upload className="size-3.5" /> Import
-          </Button>
-          <Button size="sm" className="h-9 gap-1 text-xs" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
-            <Plus className="size-3.5" /> Tambah Wali
-          </Button>
-        </div>
-      </div>
+        }
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="h-9 flex-1 sm:flex-none gap-1.5 text-xs" onClick={() => setImportOpen(true)}>
+              <Upload className="size-3.5" /> Import
+            </Button>
+            <Button size="sm" className="h-9 flex-1 sm:flex-none gap-1.5 text-xs" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
+              <Plus className="size-3.5" /> Tambah Wali
+            </Button>
+          </>
+        }
+      />
 
       <div aria-busy={isLoading} className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')}>
         <ZebraDataTable
@@ -718,7 +710,7 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
               ? 'Tidak ada wali murid yang cocok dengan filter.'
               : 'Belum ada data wali murid terdaftar.'
           }
-          mobileCards
+          mobileLayout="stacked"
         />
         <TablePagination page={page} pageSize={pageSize} total={total} />
       </div>
@@ -745,87 +737,51 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
               </DialogDescription>
               {editForm && editingParent && (
                 <>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Avatar className="size-16 shrink-0 border border-border/80">
-                        {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${editForm.name}`} />}
-                        <AvatarFallback className="text-base">{parentInitials(editForm.name)}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 text-left">
-                        <p className="text-base font-semibold text-foreground truncate">
-                          {editForm.name || 'Tanpa Nama'}
-                        </p>
-                        <p className="text-xs text-muted-foreground font-mono truncate">
-                          @{editForm.username || '-'} · {editForm.phone || '-'}
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              'text-[10px] gap-1.5',
-                              editForm.is_active
-                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                : 'border-border bg-muted/40 text-muted-foreground'
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                'size-1.5 rounded-full',
-                                editForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
-                              )}
-                            />
-                            {editForm.is_active ? 'Aktif' : 'Nonaktif'}
-                          </Badge>
-                          <Badge variant="secondary" className="text-[10px] font-normal">
-                            {editingChildrenCount} Anak Terhubung
-                          </Badge>
-                          {computedAge && (
-                            <Badge variant="outline" className="text-[10px] font-normal">
-                              {computedAge.label}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Upload & Hapus Permanen Foto Profil Wali */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <input
-                        ref={avatarInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="sr-only"
-                        aria-label="Pilih foto profil wali murid"
-                        onChange={handleAvatarFileChange}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        disabled={avatarPending}
-                        onClick={() => avatarInputRef.current?.click()}
-                      >
-                        {avatarPending ? (
-                          <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                        ) : (
-                          <ImageUp className="size-3.5 mr-1.5" />
-                        )}
-                        {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
-                      </Button>
-                      {avatarUrl && (
-                        <Button
-                          type="button"
+                  <div className="flex items-start sm:items-center gap-3.5 pr-7 text-left">
+                    <AvatarPhotoPicker
+                      size="md"
+                      src={avatarUrl}
+                      name={editForm.name || 'Wali Murid'}
+                      fallback={parentInitials(editForm.name)}
+                      pending={avatarPending}
+                      onSelectFile={handleAvatarFileSelect}
+                      onRequestRemove={() => setConfirmRemoveAvatar(true)}
+                      ariaLabel="Ubah foto profil wali murid"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm sm:text-base font-semibold text-foreground truncate">
+                        {editForm.name || 'Tanpa Nama'}
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
+                        @{editForm.username || '-'} · {editForm.phone || '-'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <Badge
                           variant="outline"
-                          size="sm"
-                          className="h-8 text-xs text-destructive hover:text-destructive"
-                          disabled={avatarPending}
-                          onClick={() => setConfirmRemoveAvatar(true)}
+                          className={cn(
+                            'text-[10px] gap-1.5',
+                            editForm.is_active
+                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                              : 'border-border bg-muted/40 text-muted-foreground'
+                          )}
                         >
-                          <Trash2 className="size-3.5 mr-1.5" />
-                          Hapus Foto
-                        </Button>
-                      )}
+                          <span
+                            className={cn(
+                              'size-1.5 rounded-full',
+                              editForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
+                            )}
+                          />
+                          {editForm.is_active ? 'Aktif' : 'Nonaktif'}
+                        </Badge>
+                        <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-normal">
+                          {editingChildrenCount} Anak Terhubung
+                        </Badge>
+                        {computedAge && (
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            {computedAge.label}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
 

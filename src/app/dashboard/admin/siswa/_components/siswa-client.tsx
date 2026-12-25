@@ -8,17 +8,16 @@ import Link from 'next/link';
 import {
   Eye,
   EyeOff,
-  ImageUp,
-  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
   Sparkles,
   Star,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
+import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { TablePagination } from '@/components/common/table-pagination';
 import { ExcelImportDialog } from '@/components/common/excel-import-dialog';
@@ -30,7 +29,6 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Menubar } from '@/components/ui/menubar';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -91,7 +89,7 @@ const EMPTY_SELECT = '__none__';
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const STATUS_FILTER_OPTIONS = [
-  { value: 'all', label: 'Semua' },
+  { value: 'all', label: 'Semua Status' },
   { value: 'active', label: 'Aktif' },
   { value: 'inactive', label: 'Nonaktif' },
 ] as const;
@@ -323,7 +321,6 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
   const [search, setSearch] = React.useState(filters.q);
   const [isPending, startTransition] = React.useTransition();
   const [avatarPending, startAvatarTransition] = React.useTransition();
-  const avatarInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [createForm, setCreateForm] = React.useState<CreateForm | null>(null);
   const [editForm, setEditForm] = React.useState<EditForm | null>(null);
@@ -420,10 +417,8 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     setAvatarUrl(null);
   };
 
-  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !editForm) return;
+  const handleAvatarFileSelect = (file: File) => {
+    if (!editForm) return;
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
       return;
@@ -598,32 +593,22 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
 
   const columns: ZebraColumn<StudentItem>[] = [
     {
-      header: 'NIS / NISN',
-      isMono: true,
-      cell: (item) => (
-        <div>
-          <span className="font-mono text-xs font-bold text-primary block">{item.nis}</span>
-          <span className="font-mono text-[10px] text-muted-foreground">{item.nisn || 'NISN: -'}</span>
-        </div>
-      ),
-    },
-    {
       header: 'Nama Lengkap Murid',
       cardSlot: 'title',
       cell: (item) => {
         const loginId = item.profiles?.login_identifier;
         const hasCustomUsername = Boolean(loginId && loginId !== item.nis && !loginId.includes('@'));
         return (
-          <div className="flex items-center gap-2.5">
-            <Avatar size="sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Avatar size="sm" className="shrink-0">
               {item.profiles?.avatar_url && <AvatarImage src={item.profiles.avatar_url} alt="" />}
               <AvatarFallback className="text-[10px]">{studentInitials(item.profiles?.name ?? '')}</AvatarFallback>
             </Avatar>
-            <div className="min-w-0">
-              <span className="font-semibold text-xs text-foreground block">
+            <div className="min-w-0 flex-1">
+              <span className="font-semibold text-xs text-foreground block truncate">
                 {item.profiles?.name || 'Tanpa Nama'}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground block truncate">
                 {hasCustomUsername ? `@${loginId} · ` : ''}
                 {item.gender === 'L' ? 'Laki-laki' : 'Perempuan'} • {item.birth_place || '-'},{' '}
                 {item.birth_date || '-'}
@@ -634,11 +619,23 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
       },
     },
     {
+      header: 'NIS / NISN',
+      mobileLabel: 'NIS / NISN',
+      isMono: true,
+      cell: (item) => (
+        <div className="flex flex-wrap items-baseline gap-x-1.5 lg:block">
+          <span className="font-mono text-xs font-bold text-primary lg:block">{item.nis}</span>
+          <span className="font-mono text-[10px] text-muted-foreground">{item.nisn || 'NISN: -'}</span>
+        </div>
+      ),
+    },
+    {
       header: 'Rombongan Belajar',
+      mobileLabel: 'Rombel',
       cell: (item) => {
         const activeRoom = item.class_students?.[0]?.classrooms?.name;
         return activeRoom ? (
-          <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[11px]">
+          <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[11px] max-w-full truncate">
             {activeRoom}
           </Badge>
         ) : (
@@ -648,7 +645,6 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     },
     {
       header: 'Status',
-      cardSlot: 'title',
       cell: (item) => {
         const status = resolveStudentStatus(item.status, item.is_active);
         const meta = STUDENT_STATUS_META[status];
@@ -663,20 +659,20 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     {
       header: 'Aksi',
       align: 'right',
-      cardSlot: 'footer',
+      cardSlot: 'action',
       cell: (item) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="size-7 p-0 text-muted-foreground hover:text-foreground"
+              className="size-7 shrink-0 p-0 text-muted-foreground hover:text-foreground"
               aria-label={`Aksi murid ${item.profiles?.name ?? ''}`}
             >
               <MoreHorizontal className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuContent align="end" className="w-48">
             <DropdownMenuLabel>Aksi Murid</DropdownMenuLabel>
             <DropdownMenuItem onClick={() => setViewingStudent(item)} className="cursor-pointer">
               <Eye className="size-3.5 mr-2" />
@@ -719,24 +715,18 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-1 flex-col lg:flex-row lg:items-center gap-2 min-w-0">
-          <div className="relative w-full lg:max-w-xs">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari NIS, NISN, username, atau nama murid..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setQuery({ q: e.target.value || null, page: null }, { limitUrlUpdates: debounce(300) });
-              }}
-              className="pl-8 text-xs h-9"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+      <AdminTableToolbar
+        search={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setQuery({ q: val || null, page: null }, { limitUrlUpdates: debounce(300) });
+        }}
+        searchPlaceholder="Cari NIS, NISN, username, atau nama murid..."
+        searchAriaLabel="Cari murid"
+        filters={
+          <>
             <Select value={filters.kelas} onValueChange={(v) => setQuery({ kelas: v === 'all' ? null : v, page: null })}>
-              <SelectTrigger className="w-[150px] text-xs h-9">
+              <SelectTrigger className="min-w-0 flex-1 sm:flex-none sm:w-[155px] text-xs h-9" aria-label="Filter kelas murid">
                 <SelectValue placeholder="Semua Kelas" />
               </SelectTrigger>
               <SelectContent>
@@ -749,37 +739,31 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
               </SelectContent>
             </Select>
 
-            <Menubar aria-label="Filter status murid" className="h-9 w-fit max-w-full shrink-0 overflow-x-auto">
-              {STATUS_FILTER_OPTIONS.map((option) => {
-                const active = filters.status === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setQuery({ status: option.value === 'all' ? null : option.value, page: null })}
-                    className={cn(
-                      'flex h-full shrink-0 items-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
-                      'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
-                      active && 'bg-muted text-foreground'
-                    )}
-                  >
+            <Select value={filters.status} onValueChange={(v) => setQuery({ status: v === 'all' ? null : v, page: null })}>
+              <SelectTrigger className="min-w-0 flex-1 sm:flex-none sm:w-[140px] text-xs h-9" aria-label="Filter status murid">
+                <SelectValue placeholder="Semua Status" />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_FILTER_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
                     {option.label}
-                  </button>
-                );
-              })}
-            </Menubar>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="h-9 gap-1 text-xs" onClick={() => setImportOpen(true)}>
-            <Upload className="size-3.5" /> Import
-          </Button>
-          <Button size="sm" className="h-9 gap-1 text-xs" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
-            <Plus className="size-3.5" /> Tambah Murid
-          </Button>
-        </div>
-      </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        }
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="h-9 flex-1 sm:flex-none gap-1.5 text-xs" onClick={() => setImportOpen(true)}>
+              <Upload className="size-3.5" /> Import
+            </Button>
+            <Button size="sm" className="h-9 flex-1 sm:flex-none gap-1.5 text-xs" onClick={() => setCreateForm({ ...EMPTY_CREATE })}>
+              <Plus className="size-3.5" /> Tambah Murid
+            </Button>
+          </>
+        }
+      />
 
       <div aria-busy={isLoading} className={cn('space-y-3 transition-opacity', isLoading && 'opacity-60')}>
         <ZebraDataTable
@@ -787,7 +771,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
           columns={columns}
           keyExtractor={(s) => s.id}
           emptyText="Tidak ada data murid yang sesuai."
-          mobileCards
+          mobileLayout="stacked"
         />
         <TablePagination page={page} pageSize={pageSize} total={total} />
       </div>
@@ -813,76 +797,40 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
                 Perbarui foto profil, biodata pribadi, akademik, kesehatan, dan akun murid.
               </DialogDescription>
               {editForm && editingStudent && activeEditStatusMeta && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Avatar className="size-16 shrink-0 border border-border/80">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={`Foto ${editForm.name}`} />}
-                      <AvatarFallback className="text-base">{studentInitials(editForm.name)}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 text-left">
-                      <p className="text-base font-semibold text-foreground truncate">
-                        {editForm.name || 'Tanpa Nama'}
-                      </p>
-                      <p className="text-xs text-muted-foreground font-mono truncate">
-                        @{editForm.username || '-'} · NIS {editForm.nis || '-'}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
-                          <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
-                          {activeEditStatusMeta.label}
+                <div className="flex items-start sm:items-center gap-3.5 pr-7 text-left">
+                  <AvatarPhotoPicker
+                    size="md"
+                    src={avatarUrl}
+                    name={editForm.name || 'Murid'}
+                    fallback={studentInitials(editForm.name)}
+                    pending={avatarPending}
+                    onSelectFile={handleAvatarFileSelect}
+                    onRequestRemove={() => setConfirmRemoveAvatar(true)}
+                    ariaLabel="Ubah foto profil murid"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-sm sm:text-base font-semibold text-foreground truncate">
+                      {editForm.name || 'Tanpa Nama'}
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
+                      @{editForm.username || '-'} · NIS {editForm.nis || '-'}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
+                        <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
+                        {activeEditStatusMeta.label}
+                      </Badge>
+                      {editActiveRoomName && (
+                        <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
+                          {editActiveRoomName}
                         </Badge>
-                        {editActiveRoomName && (
-                          <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
-                            {editActiveRoomName}
-                          </Badge>
-                        )}
-                        {computedAge && (
-                          <Badge variant="secondary" className="text-[10px] font-normal">
-                            {computedAge.label}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Upload & Hapus Permanen Foto Profil Murid */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <input
-                      ref={avatarInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="sr-only"
-                      aria-label="Pilih foto profil murid"
-                      onChange={handleAvatarFileChange}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs"
-                      disabled={avatarPending}
-                      onClick={() => avatarInputRef.current?.click()}
-                    >
-                      {avatarPending ? (
-                        <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                      ) : (
-                        <ImageUp className="size-3.5 mr-1.5" />
                       )}
-                      {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
-                    </Button>
-                    {avatarUrl && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs text-destructive hover:text-destructive"
-                        disabled={avatarPending}
-                        onClick={() => setConfirmRemoveAvatar(true)}
-                      >
-                        <Trash2 className="size-3.5 mr-1.5" />
-                        Hapus Foto
-                      </Button>
-                    )}
+                      {computedAge && (
+                        <Badge variant="secondary" className="text-[10px] font-normal">
+                          {computedAge.label}
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

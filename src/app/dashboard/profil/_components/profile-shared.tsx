@@ -4,20 +4,16 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  Camera,
   KeyRound,
   Loader2,
   Lock,
   Pencil,
   Save,
-  Trash2,
-  Upload,
   X,
-  ZoomIn,
 } from 'lucide-react';
 import { uploadMyAvatarAction, removeMyAvatarAction } from '@/actions/profile.actions';
+import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -334,15 +330,11 @@ export function ProfileSidebarCard({
   onOpenPassword,
 }: ProfileSidebarCardProps) {
   const router = useRouter();
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [avatarPending, startAvatarTransition] = React.useTransition();
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = React.useState(false);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handleAvatarFileSelect = (file: File) => {
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
       return;
@@ -388,57 +380,17 @@ export function ProfileSidebarCard({
         <div className="px-4 pb-5 sm:px-5 space-y-4">
           {/* Avatar + Identitas Utama */}
           <div className="flex flex-col items-center text-center">
-            <div className="relative -mt-12 shrink-0">
-              {avatarUrl ? (
-                <button
-                  type="button"
-                  onClick={() => setPreviewOpen(true)}
-                  className="group relative block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label="Perbesar foto profil"
-                >
-                  <Avatar className="size-24 ring-4 ring-card border border-border/80 shadow-sm">
-                    <AvatarImage
-                      src={avatarUrl}
-                      alt={`Foto ${name}`}
-                      className="object-cover"
-                    />
-                    <AvatarFallback className="bg-primary/10 text-primary text-2xl font-semibold">
-                      {getInitials(name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
-                    <ZoomIn className="size-5 text-white" />
-                  </span>
-                </button>
-              ) : (
-                <Avatar className="size-24 ring-4 ring-card border border-border/80 shadow-sm">
-                  <AvatarFallback className="bg-primary/10 text-primary text-2xl font-semibold">
-                    {getInitials(name)}
-                  </AvatarFallback>
-                </Avatar>
-              )}
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={avatarPending}
-                aria-label={avatarUrl ? 'Ganti foto profil' : 'Unggah foto profil'}
-                title={avatarUrl ? 'Ganti foto profil' : 'Unggah foto profil'}
-                className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105 disabled:opacity-60 cursor-pointer"
-              >
-                {avatarPending ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Camera className="size-3.5" />
-                )}
-              </button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={handleFileChange}
+            <div className="-mt-12 shrink-0">
+              <AvatarPhotoPicker
+                size="lg"
+                src={avatarUrl}
+                name={name}
+                fallback={getInitials(name)}
+                pending={avatarPending}
+                onSelectFile={handleAvatarFileSelect}
+                onRequestRemove={() => setConfirmRemoveOpen(true)}
+                onPreview={avatarUrl ? () => setPreviewOpen(true) : undefined}
+                ariaLabel={avatarUrl ? 'Kelola foto profil' : 'Unggah foto profil'}
               />
             </div>
 
@@ -458,41 +410,6 @@ export function ProfileSidebarCard({
               {statusBadge}
               {extraBadges}
             </div>
-
-            {/* Kontrol Foto Kompak */}
-            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 px-2.5 text-xs gap-1.5"
-                disabled={avatarPending}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {avatarPending ? (
-                  <Loader2 className="size-3 animate-spin" />
-                ) : (
-                  <Upload className="size-3" />
-                )}
-                {avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}
-              </Button>
-              {avatarUrl && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
-                  disabled={avatarPending}
-                  onClick={() => setConfirmRemoveOpen(true)}
-                >
-                  <Trash2 className="size-3" />
-                  Hapus
-                </Button>
-              )}
-            </div>
-            <p className="mt-1.5 text-[10px] text-muted-foreground">
-              JPG, PNG, WebP · maks. 5 MB
-            </p>
           </div>
 
           {/* Ringkasan Cepat */}

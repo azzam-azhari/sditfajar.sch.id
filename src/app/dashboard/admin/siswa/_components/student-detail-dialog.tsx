@@ -141,13 +141,13 @@ export function StudentDetailDialog({ student, open, onOpenChange, onEdit }: Pro
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
-          <DialogHeader className="border-b border-border px-5 py-4">
+          <DialogHeader className="border-b border-border px-4 sm:px-5 py-3.5 sm:py-4">
             <DialogTitle className="sr-only">Detail Data Murid {fullName}</DialogTitle>
             <DialogDescription className="sr-only">
               Informasi lengkap biodata pribadi, alamat, wali murid, akademik, dan kesehatan murid.
             </DialogDescription>
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pr-6 text-left">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 pr-7 text-left">
               {avatarUrl ? (
                 <button
                   type="button"
@@ -155,22 +155,22 @@ export function StudentDetailDialog({ student, open, onOpenChange, onEdit }: Pro
                   className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Perbesar foto profil"
                 >
-                  <Avatar className="size-20 border border-border/80">
+                  <Avatar className="size-16 sm:size-20 border border-border/80">
                     <AvatarImage src={avatarUrl} alt={`Foto ${fullName}`} className="object-cover" />
-                    <AvatarFallback className="text-xl">{studentInitials(fullName)}</AvatarFallback>
+                    <AvatarFallback className="text-lg sm:text-xl">{studentInitials(fullName)}</AvatarFallback>
                   </Avatar>
                   <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                     <ZoomIn className="size-5 text-white" />
                   </span>
                 </button>
               ) : (
-                <Avatar className="size-20 shrink-0 border border-border/80">
-                  <AvatarFallback className="text-xl">{studentInitials(fullName)}</AvatarFallback>
+                <Avatar className="size-16 sm:size-20 shrink-0 border border-border/80">
+                  <AvatarFallback className="text-lg sm:text-xl">{studentInitials(fullName)}</AvatarFallback>
                 </Avatar>
               )}
 
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-base font-bold text-foreground leading-snug break-words">
+                <p className="text-sm sm:text-base font-bold text-foreground leading-snug break-words">
                   {fullName}
                   {student.nickname ? (
                     <span className="text-xs font-normal text-muted-foreground ml-1.5">
@@ -178,11 +178,11 @@ export function StudentDetailDialog({ student, open, onOpenChange, onEdit }: Pro
                     </span>
                   ) : null}
                 </p>
-                <p className="text-xs text-muted-foreground font-mono truncate">
+                <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
                   {hasCustomUsername ? `@${loginId} · ` : ''}NIS {student.nis}
                   {student.nisn ? ` · NISN ${student.nisn}` : ''}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <Badge variant="outline" className={cn('text-[10px] font-medium gap-1.5', statusMeta.badgeClass)}>
                     <span className={cn('size-1.5 rounded-full', statusMeta.dotClass)} />
                     {statusMeta.label}
