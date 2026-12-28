@@ -64,6 +64,13 @@ export function playCorrectSound(streak = 1): void {
   }
 }
 
+export function playCoinSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  playTone(ctx, 987.77, 0, 0.09, 'sine', 0.13);
+  playTone(ctx, 1318.51, 0.07, 0.22, 'triangle', 0.12);
+}
+
 export function playWrongSound(): void {
   const ctx = getAudioContext();
   if (!ctx) return;

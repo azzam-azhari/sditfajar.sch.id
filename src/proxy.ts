@@ -147,9 +147,10 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
-    // Game Hitung Cepat Kelas 1: khusus semua guru, admin, dan super admin
+    // Game edukasi: khusus semua guru, admin, dan super admin
     if (
-      matchesRoute(pathname, '/dashboard/game-matematika') &&
+      (matchesRoute(pathname, '/dashboard/game-matematika') ||
+        matchesRoute(pathname, '/dashboard/game-jam-kantin')) &&
       role !== 'super_admin' &&
       role !== 'admin' &&
       role !== 'guru'
