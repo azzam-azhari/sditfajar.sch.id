@@ -5,7 +5,7 @@ import { EditorHeader } from '../_components/editor-header';
 export const instant = false;
 
 export default async function TulisBeritaPage() {
-  const { profile } = await requireRole(['admin', 'super_admin']);
+  const { profile } = await requireRole(['super_admin', 'admin', 'guru']);
 
   return (
     <div className="space-y-6">

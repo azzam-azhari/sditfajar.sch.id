@@ -1,6 +1,7 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { roleHasAllPermissions } from '@/constants/permissions';
 import { NewsEditor } from '../../_components/news-editor';
 import { EditorHeader } from '../../_components/editor-header';
 import type { NewsItem } from '../../_components/berita-client';
@@ -8,7 +9,7 @@ import type { NewsItem } from '../../_components/berita-client';
 export const instant = false;
 
 export default async function EditBeritaPage({ params }: { params: Promise<{ id: string }> }) {
-  const { profile } = await requireRole(['admin', 'super_admin']);
+  const { user, profile } = await requireRole(['super_admin', 'admin', 'guru']);
   const { id } = await params;
   const supabase = await createClient();
 
@@ -23,6 +24,7 @@ export default async function EditBeritaPage({ params }: { params: Promise<{ id:
       cover_url,
       cover_path,
       status,
+      author_id,
       published_at,
       created_at,
       profiles (
@@ -34,6 +36,10 @@ export default async function EditBeritaPage({ params }: { params: Promise<{ id:
 
   if (!data) notFound();
   const post = data as unknown as NewsItem;
+
+  if (!roleHasAllPermissions(profile.role) && post.author_id !== user.id) {
+    redirect('/dashboard/berita');
+  }
 
   return (
     <div className="space-y-6">

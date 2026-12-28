@@ -27,7 +27,7 @@ function coverError(file: File | null): string | null {
   return null;
 }
 
-const LIST_PATH = '/dashboard/admin/berita';
+const LIST_PATH = '/dashboard/berita';
 
 export function NewsEditor({
   post,

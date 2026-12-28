@@ -147,7 +147,7 @@ export default async function AdminDashboardPage() {
               </Button>
 
               <Button asChild variant="outline" className="w-full justify-between text-xs h-9">
-                <Link href="/dashboard/admin/berita">
+                <Link href="/dashboard/berita">
                   <span className="flex items-center gap-2">
                     <Newspaper className="size-3.5 text-primary" />
                     Publikasi Berita Sekolah

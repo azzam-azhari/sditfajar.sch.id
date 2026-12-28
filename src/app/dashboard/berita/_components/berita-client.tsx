@@ -27,6 +27,7 @@ export interface NewsItem {
   cover_url: string | null;
   cover_path: string | null;
   status: 'draft' | 'published' | 'archived';
+  author_id: string;
   published_at: string | null;
   created_at: string;
   profiles?: {
@@ -38,10 +39,20 @@ export interface NewsItem {
  * Daftar dibaca langsung dari prop (tanpa salinan state): dengan cacheComponents, state halaman yang pernah
  * dibuka bertahan, sehingga salinan state akan menampilkan data lama setelah tambah/edit/hapus.
  */
-export function BeritaClient({ posts }: { posts: NewsItem[] }) {
+export function BeritaClient({
+  posts,
+  currentUserId,
+  canManageAll,
+}: {
+  posts: NewsItem[];
+  currentUserId: string;
+  canManageAll: boolean;
+}) {
   const [isPending, startTransition] = React.useTransition();
 
   const [toDelete, setToDelete] = React.useState<NewsItem | null>(null);
+
+  const canModify = (item: NewsItem) => canManageAll || item.author_id === currentUserId;
 
   const confirmDelete = () => {
     if (!toDelete) return;
@@ -93,6 +104,9 @@ export function BeritaClient({ posts }: { posts: NewsItem[] }) {
       cell: (item) => (
         <span className="text-xs text-foreground font-medium">
           {item.profiles?.name || 'Humas SDIT Fajar'}
+          {!canManageAll && item.author_id === currentUserId && (
+            <span className="ml-1 text-[11px] font-normal text-muted-foreground">(Anda)</span>
+          )}
         </span>
       ),
     },
@@ -110,47 +124,61 @@ export function BeritaClient({ posts }: { posts: NewsItem[] }) {
       header: 'Aksi',
       align: 'right',
       cardSlot: 'footer',
-      cell: (item) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7 p-0 text-muted-foreground hover:text-foreground"
-              aria-label={`Aksi berita ${item.title}`}
-            >
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
-            <DropdownMenuLabel>Aksi Berita</DropdownMenuLabel>
-            {item.status === 'published' && (
-              <DropdownMenuItem asChild>
-                <Link href={`/berita/${item.slug}`} target="_blank" className="cursor-pointer">
-                  <Globe className="size-3.5 mr-2 text-primary" />
-                  Lihat Publikasi
-                </Link>
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem asChild className="cursor-pointer">
-              <Link href={`/dashboard/admin/berita/${item.id}/edit`}>
-                <Edit className="size-3.5 mr-2" />
-                Edit Artikel
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              disabled={isPending}
-              onClick={() => setToDelete(item)}
-              className="cursor-pointer"
-            >
-              <Trash2 className="size-3.5 mr-2" />
-              Hapus Berita
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+      cell: (item) => {
+        const editable = canModify(item);
+        const hasActions = item.status === 'published' || editable;
+
+        if (!hasActions) {
+          return <span className="text-xs text-muted-foreground">—</span>;
+        }
+
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 p-0 text-muted-foreground hover:text-foreground"
+                aria-label={`Aksi berita ${item.title}`}
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuLabel>Aksi Berita</DropdownMenuLabel>
+              {item.status === 'published' && (
+                <DropdownMenuItem asChild>
+                  <Link href={`/berita/${item.slug}`} target="_blank" className="cursor-pointer">
+                    <Globe className="size-3.5 mr-2 text-primary" />
+                    Lihat Publikasi
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {editable && (
+                <>
+                  {item.status === 'published' && <DropdownMenuSeparator />}
+                  <DropdownMenuItem asChild className="cursor-pointer">
+                    <Link href={`/dashboard/berita/${item.id}/edit`}>
+                      <Edit className="size-3.5 mr-2" />
+                      Edit Artikel
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={isPending}
+                    onClick={() => setToDelete(item)}
+                    className="cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5 mr-2" />
+                    Hapus Berita
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
     },
   ];
 
@@ -161,7 +189,7 @@ export function BeritaClient({ posts }: { posts: NewsItem[] }) {
           Total artikel tersimpan: <span className="font-semibold text-foreground">{posts.length}</span> berita.
         </p>
         <Button asChild size="sm" className="text-xs h-9">
-          <Link href="/dashboard/admin/berita/baru">
+          <Link href="/dashboard/berita/baru">
             <Plus className="size-3.5 mr-1.5" />
             Tulis Berita Baru
           </Link>

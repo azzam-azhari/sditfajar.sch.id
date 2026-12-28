@@ -3,8 +3,10 @@ import {
   MATH_LEVELS,
   calculatePointsForCorrect,
   calculateResultSummary,
+  determineDuelWinner,
   generateChoices,
   generateQuestion,
+  generateQuestionDeck,
   type AnswerRecord,
   type MathQuestion,
 } from './math-grade1';
@@ -131,5 +133,66 @@ describe('math-grade1 engine', () => {
     expect(high.score).toBe(62);
     expect(high.stars).toBe(3);
     expect(high.headline).toContain('MasyaAllah');
+  });
+
+  it('generateQuestionDeck menghasilkan 25 soal valid tanpa soal identik berurutan', () => {
+    const rng = makeSeededRng(777);
+    const deck = generateQuestionDeck('mixed_20', 25, undefined, 1, rng);
+
+    expect(deck).toHaveLength(25);
+    for (let i = 0; i < deck.length; i += 1) {
+      const q = deck[i];
+      expect(q.answer).toBeGreaterThanOrEqual(0);
+      expect(q.answer).toBeLessThanOrEqual(20);
+      expect(q.choices).toHaveLength(4);
+      expect(new Set(q.choices).size).toBe(4);
+      expect(q.choices).toContain(q.answer);
+      if (i > 0) {
+        expect(q.key).not.toBe(deck[i - 1].key);
+      }
+    }
+  });
+
+  it('determineDuelWinner menangani race finish, skor, tie-breaker, dan seri', () => {
+    const p1HigherScore = [makeRecord(true, 16, 1), makeRecord(true, 14, 2)];
+    const p2LowerScore = [makeRecord(true, 10, 1)];
+
+    // 1. Race finish menang mutlak meski skor lebih rendah
+    const race = determineDuelWinner(
+      { name: 'Aisyah', records: p1HigherScore, maxStreak: 2 },
+      { name: 'Budi', records: p2LowerScore, maxStreak: 1 },
+      2
+    );
+    expect(race.winner).toBe(2);
+    expect(race.reason).toBe('race_finish');
+    expect(race.headline).toContain('Budi');
+
+    // 2. Mode waktu: skor lebih tinggi menang
+    const byScore = determineDuelWinner(
+      { name: 'Aisyah', records: p1HigherScore, maxStreak: 2 },
+      { name: 'Budi', records: p2LowerScore, maxStreak: 1 },
+      null
+    );
+    expect(byScore.winner).toBe(1);
+    expect(byScore.reason).toBe('score');
+
+    // 3. Tie-breaker jumlah benar saat skor sama
+    const byCorrect = determineDuelWinner(
+      { name: 'Aisyah', records: [makeRecord(true, 20, 1)], maxStreak: 1 },
+      { name: 'Budi', records: [makeRecord(true, 10, 1), makeRecord(true, 10, 2)], maxStreak: 2 },
+      null
+    );
+    expect(byCorrect.winner).toBe(2);
+    expect(byCorrect.reason).toBe('correct_count');
+
+    // 4. Seri sempurna
+    const draw = determineDuelWinner(
+      { name: 'Aisyah', records: [makeRecord(true, 10, 1), makeRecord(false, 0, 2)], maxStreak: 1 },
+      { name: 'Budi', records: [makeRecord(true, 10, 1), makeRecord(false, 0, 2)], maxStreak: 1 },
+      null
+    );
+    expect(draw.winner).toBe('draw');
+    expect(draw.reason).toBe('draw');
+    expect(draw.headline).toContain('Seri');
   });
 });

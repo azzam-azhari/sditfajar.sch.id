@@ -3,11 +3,16 @@
 import { createClient } from '@/lib/supabase/server';
 import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import { requireRole } from '@/lib/supabase/auth-helpers';
+import { type UserRole } from '@/constants/auth';
+import { roleHasAllPermissions } from '@/constants/permissions';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
 import { randomUUID } from 'crypto';
 import { newsPostSchema, NewsPostInput } from '@/validations/news.schema';
 import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
+
+const NEWS_STAFF_ROLES: UserRole[] = ['super_admin', 'admin', 'guru'];
+const NEWS_DASHBOARD_PATH = '/dashboard/berita';
 
 type CoverChange = { file: File | null; remove: boolean };
 
@@ -32,7 +37,7 @@ export async function createNewsAction(
   input: NewsPostInput,
   cover: File | null = null
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  const { user } = await requireRole(NEWS_STAFF_ROLES);
   const parsed = newsPostSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -86,7 +91,7 @@ export async function createNewsAction(
   await writeAudit('create_news_post', 'news_posts', data.id, { title: parsed.data.title, status: parsed.data.status });
 
   updateTag('news');
-  revalidatePath('/dashboard/admin/berita');
+  revalidatePath(NEWS_DASHBOARD_PATH);
   revalidatePath('/berita');
   return { success: true, data: { id: data.id }, message: 'Artikel berita berhasil disimpan.' };
 }
@@ -96,7 +101,7 @@ export async function updateNewsAction(
   input: NewsPostInput,
   coverChange: CoverChange = { file: null, remove: false }
 ): Promise<ActionResult<void>> {
-  await requireRole(['admin', 'super_admin']);
+  const { user, profile } = await requireRole(NEWS_STAFF_ROLES);
   const invalidId = invalidIdError(id);
   if (invalidId) return invalidId;
   const parsed = newsPostSchema.safeParse(input);
@@ -111,11 +116,23 @@ export async function updateNewsAction(
 
   const supabase = await createClient();
 
-  const isPublished = parsed.data.status === 'published';
-  const publishedAt = isPublished ? new Date().toISOString() : null;
-
-  const { data: current } = await supabase.from('news_posts').select('cover_path, slug').eq('id', id).maybeSingle();
+  const { data: current } = await supabase
+    .from('news_posts')
+    .select('author_id, cover_path, slug, published_at')
+    .eq('id', id)
+    .maybeSingle();
   if (!current) return { success: false, error: 'Artikel berita tidak ditemukan.', code: 'NOT_FOUND' };
+
+  if (!roleHasAllPermissions(profile.role) && current.author_id !== user.id) {
+    return {
+      success: false,
+      error: 'Anda hanya dapat mengubah artikel berita yang Anda buat sendiri.',
+      code: 'FORBIDDEN',
+    };
+  }
+
+  const isPublished = parsed.data.status === 'published';
+  const publishedAt = isPublished ? (current.published_at ?? new Date().toISOString()) : null;
 
   let coverValues: { cover_url?: string | null; cover_path?: string | null } = {};
   if (hasFile(coverChange.file)) {
@@ -128,7 +145,7 @@ export async function updateNewsAction(
     coverValues = { cover_url: null, cover_path: null };
   }
 
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('news_posts')
     .update({
       title: parsed.data.title,
@@ -139,11 +156,18 @@ export async function updateNewsAction(
       status: parsed.data.status,
       published_at: publishedAt,
     })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
 
-  if (error) {
+  if (error || !updated?.length) {
     await removeNewsCover(coverValues.cover_path);
-    return { success: false, error: error.message, code: 'SERVER_ERROR' };
+    return error
+      ? { success: false, error: error.message, code: 'SERVER_ERROR' }
+      : {
+          success: false,
+          error: 'Anda hanya dapat mengubah artikel berita yang Anda buat sendiri.',
+          code: 'FORBIDDEN',
+        };
   }
   if ('cover_path' in coverValues) await removeNewsCover(current.cover_path);
 
@@ -151,7 +175,8 @@ export async function updateNewsAction(
 
   updateTag('news');
   updateTag(`news:${parsed.data.slug}`);
-  revalidatePath('/dashboard/admin/berita');
+  revalidatePath(NEWS_DASHBOARD_PATH);
+  revalidatePath(`${NEWS_DASHBOARD_PATH}/${id}/edit`);
   revalidatePath('/berita');
   revalidatePath(`/berita/${parsed.data.slug}`);
   revalidatePath(`/berita/${parsed.data.slug}/og.jpg`);
@@ -164,27 +189,54 @@ export async function updateNewsAction(
 }
 
 export async function deleteNewsAction(id: string): Promise<ActionResult<void>> {
-  await requireRole(['admin', 'super_admin']);
+  const { user, profile } = await requireRole(NEWS_STAFF_ROLES);
   const invalidId = invalidIdError(id);
   if (invalidId) return invalidId;
   const supabase = await createClient();
 
-  const { data: current } = await supabase.from('news_posts').select('cover_path, slug').eq('id', id).maybeSingle();
-  const { error } = await supabase.from('news_posts').delete().eq('id', id);
+  const { data: current } = await supabase
+    .from('news_posts')
+    .select('author_id, cover_path, slug')
+    .eq('id', id)
+    .maybeSingle();
+  if (!current) {
+    return { success: false, error: 'Artikel berita tidak ditemukan.', code: 'NOT_FOUND' };
+  }
+
+  if (!roleHasAllPermissions(profile.role) && current.author_id !== user.id) {
+    return {
+      success: false,
+      error: 'Anda hanya dapat menghapus artikel berita yang Anda buat sendiri.',
+      code: 'FORBIDDEN',
+    };
+  }
+
+  const { data: deleted, error } = await supabase
+    .from('news_posts')
+    .delete()
+    .eq('id', id)
+    .select('id');
   if (error) {
     return { success: false, error: error.message, code: 'SERVER_ERROR' };
   }
-  await removeNewsCover(current?.cover_path);
+  if (!deleted?.length) {
+    return {
+      success: false,
+      error: 'Anda hanya dapat menghapus artikel berita yang Anda buat sendiri.',
+      code: 'FORBIDDEN',
+    };
+  }
+  await removeNewsCover(current.cover_path);
 
   await writeAudit('delete_news_post', 'news_posts', id);
 
   updateTag('news');
-  if (current?.slug) {
+  if (current.slug) {
     updateTag(`news:${current.slug}`);
     revalidatePath(`/berita/${current.slug}`);
     revalidatePath(`/berita/${current.slug}/og.jpg`);
   }
-  revalidatePath('/dashboard/admin/berita');
+  revalidatePath(NEWS_DASHBOARD_PATH);
   revalidatePath('/berita');
   return { success: true, data: undefined, message: 'Artikel berita berhasil dihapus.' };
 }

@@ -132,7 +132,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     ),
     group("Keuangan", Wallet, keuangan),
     group("Informasi", Megaphone, [
-      link("Berita Sekolah", "/dashboard/admin/berita", Newspaper),
+      link("Berita Sekolah", "/dashboard/berita", Newspaper),
       link("Pengumuman", "/dashboard/pengumuman", Megaphone),
     ]),
     link("Marketplace", "/dashboard/marketplace", ShoppingBag),
@@ -197,7 +197,10 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
         : []),
     ]),
     ...(permissions.includes("spmb.kelola") ? [link("Verifikasi SPMB", "/dashboard/admin/spmb", UserCheck)] : []),
-    link("Pengumuman", "/dashboard/pengumuman", Megaphone),
+    group("Informasi", Megaphone, [
+      link("Berita Sekolah", "/dashboard/berita", Newspaper),
+      link("Pengumuman", "/dashboard/pengumuman", Megaphone),
+    ]),
   ]
 
   const studentNav: NavEntry[] = [

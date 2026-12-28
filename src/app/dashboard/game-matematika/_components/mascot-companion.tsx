@@ -21,11 +21,11 @@ export function MascotCompanion({
   const showSparkles = mood === 'happy' || mood === 'celebrate';
 
   return (
-    <div className={cn('flex items-center gap-3 sm:gap-4', className)}>
+    <div className={cn('flex min-w-0 items-center gap-2.5 sm:gap-4', className)}>
       <div
         className={cn(
           'relative shrink-0 select-none',
-          compact ? 'size-14 sm:size-16' : 'size-18 sm:size-22',
+          compact ? 'size-11 sm:size-14' : 'size-14 sm:size-18',
           mood === 'happy' && 'animate-math-pop',
           (mood === 'idle' || mood === 'playing' || mood === 'celebrate') && 'animate-math-float'
         )}
@@ -122,7 +122,7 @@ export function MascotCompanion({
       <div
         key={message}
         className={cn(
-          'animate-math-pop relative rounded-2xl border-2 px-4 py-2.5 text-sm font-semibold leading-snug shadow-sm sm:text-base',
+          'animate-math-pop relative min-w-0 rounded-2xl border-2 px-3 py-2 text-xs font-semibold leading-snug shadow-sm sm:px-4 sm:py-2.5 sm:text-sm md:text-base',
           mood === 'happy' && 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100',
           mood === 'celebrate' && 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100',
           mood === 'encourage' && 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-100',

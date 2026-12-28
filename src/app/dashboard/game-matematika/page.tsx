@@ -8,11 +8,12 @@ export default async function GameMatematikaPage() {
   const { profile } = await requireRole(['super_admin', 'admin', 'guru']);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title="Hitung Cepat Matematika Kelas 1"
         description="Game latihan penjumlahan dan pengurangan interaktif untuk siswa Kelas 1 SD. Cocok dimainkan bersama di kelas maupun lewat proyektor."
         badge="Matematika Fase A"
+        className="pb-4 sm:pb-6"
       />
       <MathGameClient teacherName={profile.name} />
     </div>

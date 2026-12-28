@@ -157,6 +157,27 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
+    // Kompatibilitas URL lama: /dashboard/admin/berita/* -> /dashboard/berita/*
+    if (matchesRoute(pathname, '/dashboard/admin/berita')) {
+      if (role === 'super_admin' || role === 'admin' || role === 'guru') {
+        const target = pathname.replace('/dashboard/admin/berita', '/dashboard/berita');
+        const url = new URL(target, request.url);
+        url.search = request.nextUrl.search;
+        return NextResponse.redirect(url, 308);
+      }
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // Berita Sekolah: khusus semua guru, admin, dan super admin
+    if (
+      matchesRoute(pathname, '/dashboard/berita') &&
+      role !== 'super_admin' &&
+      role !== 'admin' &&
+      role !== 'guru'
+    ) {
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
     // Rute berbasis permission jabatan (khusus guru)
     const permissionRoute =
       role === 'guru' ? GURU_PERMISSION_ROUTES.find((r) => matchesRoute(pathname, r.path)) : undefined;

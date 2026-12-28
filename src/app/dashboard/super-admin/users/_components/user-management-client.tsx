@@ -40,6 +40,7 @@ import {
   createStaffUserAction,
 } from '@/actions/super-admin.actions';
 import { Search, UserPlus, KeyRound, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
+import { DEFAULT_USER_PAGE_SIZE, parseUserPageSize } from './user-pagination';
 
 const ROLE_FILTER_OPTIONS = [
   { value: 'all', label: 'Semua Role' },
@@ -72,15 +73,23 @@ interface UserManagementClientProps {
 
 export function UserManagementClient({ users, total, page, pageSize, filters }: UserManagementClientProps) {
   const router = useRouter();
-  // Filter di URL (?q=&role=&page=); shallow:false membuat server memuat ulang halaman sesuai filter.
+  // Filter di URL (?q=&role=&page=&limit=); shallow:false membuat server memuat ulang halaman sesuai filter.
   const [isLoading, startLoading] = React.useTransition();
   const [, setQuery] = useQueryStates(
-    { q: parseAsString, role: parseAsString, page: parseAsInteger },
+    { q: parseAsString, role: parseAsString, page: parseAsInteger, limit: parseAsInteger },
     { history: 'replace', shallow: false, startTransition: startLoading }
   );
   const [search, setSearch] = React.useState(filters.q);
   const selectedRole = filters.role;
   const [isPending, startTransition] = React.useTransition();
+
+  const handlePageSizeChange = (value: string) => {
+    const nextSize = parseUserPageSize(value);
+    setQuery({
+      limit: nextSize === DEFAULT_USER_PAGE_SIZE ? null : nextSize,
+      page: null,
+    });
+  };
 
   // State Dialog Tambah Staf
   const [isAddOpen, setIsAddOpen] = React.useState(false);
@@ -324,7 +333,28 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
           columns={columns}
           emptyText="Tidak ada data pengguna yang sesuai dengan filter pencarian."
         />
-        <TablePagination page={page} pageSize={pageSize} total={total} />
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          pageSizeSelector={
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground whitespace-nowrap">Tampilkan</span>
+              <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+                <SelectTrigger aria-label="Jumlah data per halaman" className="h-8 w-20 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="min-w-20">
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="25">25</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                  <SelectItem value="100">100</SelectItem>
+                  <SelectItem value="250">250</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        />
       </div>
 
       {/* Dialog Tambah Staf Baru */}

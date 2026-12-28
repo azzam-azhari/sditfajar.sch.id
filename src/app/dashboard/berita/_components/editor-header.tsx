@@ -5,7 +5,7 @@ export function EditorHeader({ title }: { title: string }) {
   return (
     <div className="space-y-2">
       <Link
-        href="/dashboard/admin/berita"
+        href="/dashboard/berita"
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" />

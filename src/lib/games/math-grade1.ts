@@ -297,3 +297,119 @@ export function calculateResultSummary(
     encouragement,
   };
 }
+
+export type PlayerMode = 'solo' | 'multiplayer';
+
+export interface DuelPlayerStats {
+  name: string;
+  records: AnswerRecord[];
+  maxStreak: number;
+}
+
+export interface DuelPlayerSummary extends GameResultSummary {
+  name: string;
+}
+
+export interface DuelResult {
+  winner: 1 | 2 | 'draw';
+  reason: 'race_finish' | 'score' | 'correct_count' | 'accuracy' | 'draw';
+  headline: string;
+  subtext: string;
+  p1: DuelPlayerSummary;
+  p2: DuelPlayerSummary;
+}
+
+export function generateQuestionDeck(
+  level: MathLevelId,
+  count: number,
+  startPreviousKey?: string,
+  startIndex = 1,
+  rng: () => number = Math.random
+): MathQuestion[] {
+  const safeCount = Math.max(0, Math.floor(count));
+  const deck: MathQuestion[] = [];
+  let prevKey = startPreviousKey;
+
+  for (let i = 0; i < safeCount; i += 1) {
+    const question = generateQuestion(level, prevKey, startIndex + i, rng);
+    deck.push(question);
+    prevKey = question.key;
+  }
+
+  return deck;
+}
+
+export function determineDuelWinner(
+  p1: DuelPlayerStats,
+  p2: DuelPlayerStats,
+  finishedFirst: 1 | 2 | null = null
+): DuelResult {
+  const p1Summary: DuelPlayerSummary = {
+    name: p1.name,
+    ...calculateResultSummary(p1.records, p1.maxStreak),
+  };
+  const p2Summary: DuelPlayerSummary = {
+    name: p2.name,
+    ...calculateResultSummary(p2.records, p2.maxStreak),
+  };
+
+  if (finishedFirst === 1 || finishedFirst === 2) {
+    const winnerSummary = finishedFirst === 1 ? p1Summary : p2Summary;
+    return {
+      winner: finishedFirst,
+      reason: 'race_finish',
+      headline: `🏆 Selamat ${winnerSummary.name} Menang!`,
+      subtext: 'Tercepat mencapai garis finis!',
+      p1: p1Summary,
+      p2: p2Summary,
+    };
+  }
+
+  if (p1Summary.score !== p2Summary.score) {
+    const winner: 1 | 2 = p1Summary.score > p2Summary.score ? 1 : 2;
+    const winnerSummary = winner === 1 ? p1Summary : p2Summary;
+    return {
+      winner,
+      reason: 'score',
+      headline: `🏆 Selamat ${winnerSummary.name} Menang!`,
+      subtext: `Unggul dengan skor ${winnerSummary.score} poin!`,
+      p1: p1Summary,
+      p2: p2Summary,
+    };
+  }
+
+  if (p1Summary.correctCount !== p2Summary.correctCount) {
+    const winner: 1 | 2 = p1Summary.correctCount > p2Summary.correctCount ? 1 : 2;
+    const winnerSummary = winner === 1 ? p1Summary : p2Summary;
+    return {
+      winner,
+      reason: 'correct_count',
+      headline: `🏆 Selamat ${winnerSummary.name} Menang!`,
+      subtext: 'Skor sama, unggul jumlah jawaban benar!',
+      p1: p1Summary,
+      p2: p2Summary,
+    };
+  }
+
+  if (p1Summary.accuracy !== p2Summary.accuracy) {
+    const winner: 1 | 2 = p1Summary.accuracy > p2Summary.accuracy ? 1 : 2;
+    const winnerSummary = winner === 1 ? p1Summary : p2Summary;
+    return {
+      winner,
+      reason: 'accuracy',
+      headline: `🏆 Selamat ${winnerSummary.name} Menang!`,
+      subtext: 'Skor sama, unggul akurasi jawaban!',
+      p1: p1Summary,
+      p2: p2Summary,
+    };
+  }
+
+  return {
+    winner: 'draw',
+    reason: 'draw',
+    headline: '🤝 Wah, Seri! Sama Hebat!',
+    subtext: 'Keduanya hebat berhitung dengan hasil seimbang!',
+    p1: p1Summary,
+    p2: p2Summary,
+  };
+}

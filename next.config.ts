@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
       { source: "/pendaftaran", destination: "/spmb", permanent: true },
       { source: "/pendaftaran/:path*", destination: "/spmb/:path*", permanent: true },
       { source: "/dashboard/admin/pendaftaran", destination: "/dashboard/admin/spmb", permanent: true },
+      { source: "/dashboard/admin/berita", destination: "/dashboard/berita", permanent: true },
+      { source: "/dashboard/admin/berita/:path*", destination: "/dashboard/berita/:path*", permanent: true },
     ];
   },
   /* config options here */

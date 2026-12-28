@@ -223,3 +223,153 @@ describe('Perizinan guru (teacher_leave_requests, migrasi 014 & 016)', () => {
     expect(error?.message).toMatch(/rentang tanggal/i);
   });
 });
+
+describe('Berita sekolah (news_posts, migrasi 049)', () => {
+  const stamp = Date.now();
+  const guruSlug = `qa-it-berita-guru-${stamp}`;
+  const adminDraftSlug = `qa-it-berita-admin-draft-${stamp}`;
+  let sitiId: string;
+  let adminId: string;
+  let guruPostId: string;
+  let adminDraftId: string;
+
+  beforeAll(async () => {
+    const [{ data: sitiUser }, { data: adminUser }] = await Promise.all([
+      guruSiti.auth.getUser(),
+      admin.auth.getUser(),
+    ]);
+    sitiId = sitiUser.user!.id;
+    adminId = adminUser.user!.id;
+
+    const { data: adminPost, error } = await admin
+      .from('news_posts')
+      .insert({
+        title: 'QA-IT Draf Admin',
+        slug: adminDraftSlug,
+        content: 'Isi draf berita admin untuk pengujian RLS.',
+        status: 'draft',
+        author_id: adminId,
+      })
+      .select('id')
+      .single();
+    if (error || !adminPost) throw new Error(`Gagal membuat draf berita admin: ${error?.message}`);
+    adminDraftId = adminPost.id;
+  });
+
+  afterAll(async () => {
+    await service.from('news_posts').delete().like('slug', 'qa-it-berita-%');
+  });
+
+  it('guru dapat membuat draf, menerbitkan, membaca, dan menghapus berita miliknya sendiri', async () => {
+    const created = await guruSiti
+      .from('news_posts')
+      .insert({
+        title: 'QA-IT Berita Guru',
+        slug: guruSlug,
+        content: 'Isi berita yang ditulis dan diterbitkan oleh guru.',
+        status: 'draft',
+        author_id: sitiId,
+      })
+      .select('id')
+      .single();
+    expect(created.error).toBeNull();
+    guruPostId = created.data!.id;
+
+    const published = await guruSiti
+      .from('news_posts')
+      .update({ status: 'published', published_at: new Date().toISOString() })
+      .eq('id', guruPostId)
+      .select('id, status')
+      .single();
+    expect(published.error).toBeNull();
+    expect(published.data?.status).toBe('published');
+
+    // Kontrol anon: berita terbit bisa dibaca tanpa error fungsi is_teacher()
+    const anonPub = await anon.from('news_posts').select('id').eq('id', guruPostId);
+    expect(anonPub.error).toBeNull();
+    expect(anonPub.data ?? []).toHaveLength(1);
+
+    const ownRead = await guruSiti.from('news_posts').select('id').eq('id', guruPostId);
+    expect(ownRead.error).toBeNull();
+    expect(ownRead.data ?? []).toHaveLength(1);
+
+    const del = await guruSiti.from('news_posts').delete().eq('id', guruPostId).select('id');
+    expect(del.error).toBeNull();
+    expect(del.data ?? []).toHaveLength(1);
+  });
+
+  it('guru tidak dapat memalsukan author_id saat menambah berita', async () => {
+    const { error } = await guruSiti.from('news_posts').insert({
+      title: 'QA-IT Spoof Author',
+      slug: `qa-it-berita-spoof-${stamp}`,
+      content: 'Percobaan memalsukan penulis berita lain.',
+      status: 'draft',
+      author_id: adminId,
+    });
+    expect(error?.message).toMatch(/row-level security/i);
+  });
+
+  it('guru dapat membaca draf penulis lain, namun tidak dapat mengubah atau menghapusnya', async () => {
+    const read = await guruSiti.from('news_posts').select('id').eq('id', adminDraftId);
+    expect(read.error).toBeNull();
+    expect(read.data ?? []).toHaveLength(1);
+
+    const upd = await guruSiti.from('news_posts').update({ title: 'Hacked' }).eq('id', adminDraftId).select('id');
+    const del = await guruSiti.from('news_posts').delete().eq('id', adminDraftId).select('id');
+    expect(upd.data ?? []).toHaveLength(0);
+    expect(del.data ?? []).toHaveLength(0);
+  });
+
+  it('admin dapat mengubah dan menghapus berita buatan guru', async () => {
+    const slug = `qa-it-berita-guru-admin-${stamp}`;
+    const created = await guruSiti
+      .from('news_posts')
+      .insert({
+        title: 'QA-IT Berita Guru untuk Admin',
+        slug,
+        content: 'Artikel guru yang kemudian dikelola oleh admin.',
+        status: 'draft',
+        author_id: sitiId,
+      })
+      .select('id')
+      .single();
+    expect(created.error).toBeNull();
+    const postId = created.data!.id;
+
+    const upd = await admin.from('news_posts').update({ title: 'QA-IT Diedit Admin' }).eq('id', postId).select('id');
+    expect(upd.error).toBeNull();
+    expect(upd.data ?? []).toHaveLength(1);
+
+    const del = await admin.from('news_posts').delete().eq('id', postId).select('id');
+    expect(del.error).toBeNull();
+    expect(del.data ?? []).toHaveLength(1);
+  });
+
+  it('anon tidak dapat membaca draf berita', async () => {
+    const res = await anon.from('news_posts').select('id').eq('id', adminDraftId);
+    expect(res.error).toBeNull();
+    expect(res.data ?? []).toHaveLength(0);
+  });
+
+  it('murid dan wali murid tidak dapat membaca draf maupun menambah berita', async () => {
+    expect((await countRows(muridQa, 'news_posts', 'id', adminDraftId)).n).toBe(0);
+    expect((await countRows(waliQa, 'news_posts', 'id', adminDraftId)).n).toBe(0);
+
+    const muridIns = await muridQa.from('news_posts').insert({
+      title: 'QA-IT Murid Hack',
+      slug: `qa-it-berita-murid-${stamp}`,
+      content: 'Murid seharusnya tidak boleh membuat berita.',
+      status: 'published',
+      author_id: (await muridQa.auth.getUser()).data.user!.id,
+    });
+    const waliIns = await waliQa.from('news_posts').insert({
+      title: 'QA-IT Wali Hack',
+      slug: `qa-it-berita-wali-${stamp}`,
+      content: 'Wali seharusnya tidak boleh membuat berita.',
+      status: 'published',
+      author_id: (await waliQa.auth.getUser()).data.user!.id,
+    });
+    expect(muridIns.error).not.toBeNull();
+    expect(waliIns.error).not.toBeNull();
+  });
+});
