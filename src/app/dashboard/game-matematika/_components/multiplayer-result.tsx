@@ -227,11 +227,11 @@ export function MultiplayerResult({
         </div>
 
         {/* Tombol Aksi */}
-        <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:mt-6 sm:gap-3">
+        <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-2.5 pb-1 sm:mt-6 sm:gap-3">
           <button
             type="button"
             onClick={onRematch}
-            className="inline-flex items-center gap-2 rounded-2xl border-2 border-emerald-400 border-b-4 border-b-emerald-700 bg-emerald-500 px-6 py-3 text-base font-black text-white shadow-md transition-all hover:brightness-105 active:translate-y-0.5 active:border-b-2"
+            className="game-btn-3d game-btn-3d-emerald inline-flex items-center gap-2 rounded-2xl border-2 border-emerald-500 bg-emerald-500 px-6 py-3 text-base font-black text-white hover:brightness-105"
           >
             <RotateCcw className="size-5" />
             Tanding Ulang!

@@ -55,10 +55,10 @@ interface ClockCanteenSoloPlayProps {
 }
 
 const CHOICE_STYLES = [
-  'border-sky-300 border-b-sky-500 bg-sky-50 text-sky-900 hover:bg-sky-100 dark:border-sky-700 dark:border-b-sky-500 dark:bg-sky-950/60 dark:text-sky-100 dark:hover:bg-sky-900/70',
-  'border-amber-300 border-b-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:border-b-amber-500 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:bg-amber-900/70',
-  'border-violet-300 border-b-violet-500 bg-violet-50 text-violet-900 hover:bg-violet-100 dark:border-violet-700 dark:border-b-violet-500 dark:bg-violet-950/60 dark:text-violet-100 dark:hover:bg-violet-900/70',
-  'border-teal-300 border-b-teal-500 bg-teal-50 text-teal-900 hover:bg-teal-100 dark:border-teal-700 dark:border-b-teal-500 dark:bg-teal-950/60 dark:text-teal-100 dark:hover:bg-teal-900/70',
+  'game-btn-3d-sky border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100/90 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-100 dark:hover:bg-sky-900/70',
+  'game-btn-3d-amber border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100/90 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:bg-amber-900/70',
+  'game-btn-3d-violet border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100/90 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-100 dark:hover:bg-violet-900/70',
+  'game-btn-3d-teal border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100/90 dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-100 dark:hover:bg-teal-900/70',
 ] as const;
 
 export function ClockCanteenSoloPlay({
@@ -258,7 +258,7 @@ export function ClockCanteenSoloPlay({
       <QuestionStage question={question} showVisualAid={showVisualAid} />
 
       {/* 4 Tombol Pilihan Jawaban 3D */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+      <div className="grid grid-cols-2 gap-3 pb-1 sm:gap-4">
         {question.choices.map((choice, idx) => {
           const isSelected = selectedValue === choice.value;
           const isCorrectChoice = choice.value === question.answerValue;
@@ -268,12 +268,12 @@ export function ClockCanteenSoloPlay({
           if (revealMode) {
             if (isCorrectChoice) {
               stateClass =
-                'animate-math-pop border-emerald-500 border-b-emerald-700 bg-emerald-500 text-white shadow-md ring-2 ring-emerald-200 dark:ring-emerald-900';
+                'animate-math-pop game-btn-3d-emerald border-emerald-500 bg-emerald-500 text-white';
             } else if (isSelected && !isCorrectChoice) {
               stateClass =
-                'animate-math-shake border-rose-400 border-b-rose-700 bg-rose-500 text-white shadow-sm';
+                'animate-math-shake game-btn-3d-rose border-rose-500 bg-rose-500 text-white';
             } else {
-              stateClass = 'border-border bg-muted/50 text-muted-foreground opacity-50';
+              stateClass = 'game-btn-3d-flat border-border bg-muted/50 text-muted-foreground opacity-50';
             }
           }
 
@@ -284,8 +284,7 @@ export function ClockCanteenSoloPlay({
               disabled={revealMode}
               onClick={() => onSelectChoice(choice.value)}
               className={cn(
-                'relative flex h-14 items-center justify-center rounded-2xl border-2 border-b-[5px] px-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring sm:h-18 lg:h-20',
-                !revealMode && 'hover:-translate-y-0.5 active:translate-y-1 active:border-b-2',
+                'game-btn-3d relative flex h-14 items-center justify-center rounded-2xl border-2 px-3 sm:h-18 lg:h-20',
                 stateClass
               )}
             >
@@ -315,11 +314,11 @@ export function ClockCanteenSoloPlay({
 
       {/* Tombol Lanjut Manual saat Mode Jeda Bahas Guru aktif */}
       {waitingManualNext && (
-        <div className="flex justify-center pt-1">
+        <div className="flex justify-center pt-1 pb-1">
           <button
             type="button"
             onClick={onManualNext}
-            className="animate-math-pop inline-flex items-center gap-2 rounded-2xl border-2 border-violet-400 border-b-4 border-b-violet-700 bg-violet-600 px-6 py-3 text-sm font-black text-white shadow-md transition-all hover:brightness-105 active:translate-y-0.5 active:border-b-2 sm:text-base"
+            className="animate-math-pop game-btn-3d game-btn-3d-violet-solid inline-flex items-center gap-2 rounded-2xl border-2 border-violet-600 bg-violet-600 px-6 py-3 text-sm font-black text-white hover:brightness-105 sm:text-base"
           >
             <span>{isLastQuestion ? 'Lihat Hasil Akhir' : 'Soal Berikutnya'}</span>
             <ArrowRight className="size-4 sm:size-5" />

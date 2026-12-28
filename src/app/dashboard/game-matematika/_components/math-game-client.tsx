@@ -77,10 +77,10 @@ let cachedScoresRaw: string | null | undefined = undefined;
 let cachedScoresSnapshot: LocalScoreEntry[] = EMPTY_SCORES;
 
 const CHOICE_STYLES = [
-  'border-sky-300 border-b-sky-500 bg-sky-50 text-sky-900 hover:bg-sky-100 dark:border-sky-700 dark:border-b-sky-500 dark:bg-sky-950/60 dark:text-sky-100 dark:hover:bg-sky-900/70',
-  'border-amber-300 border-b-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:border-b-amber-500 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:bg-amber-900/70',
-  'border-violet-300 border-b-violet-500 bg-violet-50 text-violet-900 hover:bg-violet-100 dark:border-violet-700 dark:border-b-violet-500 dark:bg-violet-950/60 dark:text-violet-100 dark:hover:bg-violet-900/70',
-  'border-teal-300 border-b-teal-500 bg-teal-50 text-teal-900 hover:bg-teal-100 dark:border-teal-700 dark:border-b-teal-500 dark:bg-teal-950/60 dark:text-teal-100 dark:hover:bg-teal-900/70',
+  'game-btn-3d-sky border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100/90 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-100 dark:hover:bg-sky-900/70',
+  'game-btn-3d-amber border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100/90 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100 dark:hover:bg-amber-900/70',
+  'game-btn-3d-violet border-violet-300 bg-violet-50 text-violet-900 hover:bg-violet-100/90 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-100 dark:hover:bg-violet-900/70',
+  'game-btn-3d-teal border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100/90 dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-100 dark:hover:bg-teal-900/70',
 ] as const;
 
 const LEVEL_LIST_STYLES: Record<
@@ -741,22 +741,25 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
         'bg-gradient-to-br from-sky-50 via-white to-amber-50/80 transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/60',
         isFullscreen
           ? 'fixed inset-0 z-50 h-[100dvh] w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-none border-0 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:p-6 lg:p-8'
-          : 'relative w-full min-w-0 overflow-x-clip rounded-2xl border-2 border-sky-200/80 p-2.5 shadow-sm sm:rounded-3xl sm:p-4 lg:p-5 dark:border-sky-900/60'
+          : 'relative w-full min-w-0 overflow-hidden rounded-2xl border-2 border-sky-200/80 p-2.5 shadow-sm sm:rounded-3xl sm:p-4 lg:p-5 dark:border-sky-900/60'
       )}
     >
       {/* Dekorasi latar belakang ringan & ceria */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" hidden={!isFullscreen} aria-hidden="true">
-        <div className="absolute -top-10 -right-10 size-44 rounded-full bg-amber-200/30 blur-2xl dark:bg-amber-500/10" />
-        <div className="absolute -bottom-12 -left-10 size-48 rounded-full bg-sky-200/30 blur-2xl dark:bg-sky-500/10" />
+        <div className="absolute -top-8 -right-8 size-44 rounded-full bg-amber-200/30 blur-2xl dark:bg-amber-500/10" />
+        <div className="absolute -bottom-8 -left-8 size-48 rounded-full bg-sky-200/30 blur-2xl dark:bg-sky-500/10" />
       </div>
       {!isFullscreen && (
-        <>
-          <div className="pointer-events-none absolute -top-10 -right-10 size-40 rounded-full bg-amber-200/35 blur-2xl dark:bg-amber-500/10" />
-          <div className="pointer-events-none absolute -bottom-12 -left-10 size-44 rounded-full bg-sky-200/35 blur-2xl dark:bg-sky-500/10" />
-          <div className="pointer-events-none absolute top-4 right-16 hidden text-amber-400/50 sm:block animate-math-float">
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          aria-hidden="true"
+        >
+          <div className="absolute -top-8 -right-8 size-40 rounded-full bg-amber-200/35 blur-2xl dark:bg-amber-500/10" />
+          <div className="absolute -bottom-8 -left-8 size-44 rounded-full bg-sky-200/35 blur-2xl dark:bg-sky-500/10" />
+          <div className="absolute top-4 right-16 hidden text-amber-400/50 sm:block animate-math-float">
             <Sparkles className="size-6" />
           </div>
-        </>
+        </div>
       )}
 
       <div className={cn('relative z-10 flex w-full min-w-0 flex-col', isFullscreen && 'min-h-full')}>
@@ -804,15 +807,15 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
               <div className="min-w-0 space-y-4 sm:space-y-5">
                 {/* Selector Jumlah Pemain: Solo vs 2 Pemain */}
                 <section className="space-y-2.5">
-                  <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                  <div className="grid grid-cols-2 gap-2 pb-1 sm:gap-3">
                     <button
                       type="button"
                       onClick={() => selectPlayerMode('solo')}
                       className={cn(
-                        'flex min-w-0 items-center gap-2 rounded-2xl border-2 border-b-4 px-2.5 py-2.5 text-left transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:gap-2.5 sm:px-4 sm:py-3',
+                        'game-btn-3d game-btn-3d-sm flex min-w-0 items-center gap-2 rounded-2xl border-2 px-2.5 py-2.5 text-left sm:gap-2.5 sm:px-4 sm:py-3',
                         playerMode === 'solo'
-                          ? 'border-primary border-b-primary/80 bg-primary/10 text-primary shadow-xs ring-2 ring-primary/20'
-                          : 'border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
+                          ? 'game-btn-3d-primary border-primary bg-primary/10 text-primary'
+                          : 'game-btn-3d-neutral border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
                       )}
                     >
                       <span
@@ -832,10 +835,10 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                       type="button"
                       onClick={() => selectPlayerMode('multiplayer')}
                       className={cn(
-                        'flex min-w-0 items-center gap-2 rounded-2xl border-2 border-b-4 px-2.5 py-2.5 text-left transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:gap-2.5 sm:px-4 sm:py-3',
+                        'game-btn-3d game-btn-3d-sm flex min-w-0 items-center gap-2 rounded-2xl border-2 px-2.5 py-2.5 text-left sm:gap-2.5 sm:px-4 sm:py-3',
                         playerMode === 'multiplayer'
-                          ? 'border-orange-400 border-b-orange-600 bg-gradient-to-r from-sky-50 to-orange-50 text-foreground shadow-xs ring-2 ring-orange-300/60 dark:from-sky-950/50 dark:to-orange-950/50'
-                          : 'border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
+                          ? 'game-btn-3d-orange border-orange-400 bg-gradient-to-r from-sky-50 to-orange-50 text-foreground dark:border-orange-600 dark:from-sky-950/50 dark:to-orange-950/50'
+                          : 'game-btn-3d-neutral border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
                       )}
                     >
                       <span
@@ -949,7 +952,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                   </span>
                   Pilih Mode Main
                 </h2>
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="grid grid-cols-3 gap-2 pb-1 sm:gap-3">
                   {GAME_MODES.map((mode) => {
                     const isSelected = selectedMode === mode.id;
                     return (
@@ -961,10 +964,10 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                           setSelectedMode(mode.id);
                         }}
                         className={cn(
-                          'flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-b-4 px-1.5 py-2.5 text-center font-bold transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:px-4 sm:py-3',
+                          'game-btn-3d game-btn-3d-sm flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1.5 py-2.5 text-center font-bold sm:px-4 sm:py-3',
                           isSelected
-                            ? 'border-amber-400 border-b-amber-600 bg-amber-300 text-amber-950 shadow-sm dark:border-amber-500 dark:border-b-amber-700 dark:bg-amber-400 dark:text-amber-950'
-                            : 'border-border bg-white/90 text-foreground hover:bg-amber-50/70 dark:bg-card dark:hover:bg-amber-950/30'
+                            ? 'game-btn-3d-amber-solid border-amber-400 bg-amber-300 text-amber-950 dark:border-amber-500 dark:bg-amber-400 dark:text-amber-950'
+                            : 'game-btn-3d-neutral border-border bg-white/90 text-foreground hover:bg-amber-50/70 dark:bg-card dark:hover:bg-amber-950/30'
                         )}
                       >
                         <span className="text-xl sm:text-2xl" aria-hidden="true">
@@ -1046,10 +1049,10 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                 type="button"
                 onClick={startGame}
                 className={cn(
-                  'flex w-full items-center justify-center gap-3 rounded-2xl border-2 border-b-[6px] px-6 py-4 text-lg font-black tracking-wide text-white shadow-lg transition-all duration-150 hover:brightness-105 active:translate-y-1 active:border-b-2 focus-visible:outline-none focus-visible:ring-4 sm:text-2xl',
+                  'game-btn-3d game-btn-3d-lg mb-1 flex w-full items-center justify-center gap-3 rounded-2xl border-2 px-6 py-4 text-lg font-black tracking-wide text-white hover:brightness-105 sm:text-2xl',
                   playerMode === 'multiplayer'
-                    ? 'border-orange-400 border-b-orange-700 bg-gradient-to-r from-sky-500 to-orange-500 focus-visible:ring-orange-300'
-                    : 'border-emerald-400 border-b-emerald-700 bg-gradient-to-b from-emerald-400 to-emerald-500 focus-visible:ring-emerald-300'
+                    ? 'game-btn-3d-orange-solid border-orange-500 bg-gradient-to-r from-sky-500 to-orange-500'
+                    : 'game-btn-3d-emerald border-emerald-500 bg-gradient-to-b from-emerald-400 to-emerald-500'
                 )}
               >
                 {playerMode === 'multiplayer' ? <Swords className="size-6 sm:size-7" /> : <Play className="size-7 fill-white" />}
@@ -1356,7 +1359,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
               )}
 
               {/* 4 Tombol Pilihan Ganda 3D Besar */}
-              <div className="grid grid-cols-2 gap-2.5 pt-0.5 sm:gap-4">
+              <div className="grid grid-cols-2 gap-3 pt-0.5 pb-1.5 sm:gap-4">
                 {currentQuestion.choices.map((choice, idx) => {
                   const isSelected = selectedChoice === choice;
                   const isCorrectChoice = choice === currentQuestion.answer;
@@ -1366,12 +1369,12 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                   if (revealMode) {
                     if (isCorrectChoice) {
                       stateClass =
-                        'animate-math-pop border-emerald-500 border-b-emerald-700 bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-200 dark:ring-emerald-900';
+                        'animate-math-pop game-btn-3d-emerald border-emerald-500 bg-emerald-500 text-white';
                     } else if (isSelected && !isCorrectChoice) {
                       stateClass =
-                        'animate-math-shake border-rose-400 border-b-rose-700 bg-rose-500 text-white shadow-md';
+                        'animate-math-shake game-btn-3d-rose border-rose-500 bg-rose-500 text-white';
                     } else {
-                      stateClass = 'border-border bg-muted/50 text-muted-foreground opacity-50';
+                      stateClass = 'game-btn-3d-flat border-border bg-muted/50 text-muted-foreground opacity-50';
                     }
                   }
 
@@ -1382,8 +1385,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                       disabled={revealMode}
                       onClick={() => handleSelectAnswer(choice)}
                       className={cn(
-                        'relative flex h-16 items-center justify-center rounded-2xl border-2 border-b-[6px] px-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring min-[400px]:h-18 sm:h-22 sm:px-4 lg:h-24',
-                        !revealMode && 'hover:-translate-y-0.5 hover:shadow-md active:translate-y-1 active:border-b-2',
+                        'game-btn-3d game-btn-3d-lg relative flex h-16 items-center justify-center rounded-2xl border-2 px-3 min-[400px]:h-18 sm:h-22 sm:px-4 lg:h-24',
                         stateClass
                       )}
                     >
@@ -1561,11 +1563,11 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
               </div>
 
               {/* Tombol Aksi Utama */}
-              <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:mt-6 sm:gap-3">
+              <div className="relative z-10 mt-5 flex flex-wrap items-center justify-center gap-2.5 pb-1 sm:mt-6 sm:gap-3">
                 <button
                   type="button"
                   onClick={startGame}
-                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-emerald-400 border-b-4 border-b-emerald-700 bg-emerald-500 px-6 py-3 text-base font-black text-white shadow-md transition-all hover:brightness-105 active:translate-y-0.5 active:border-b-2"
+                  className="game-btn-3d game-btn-3d-emerald inline-flex items-center gap-2 rounded-2xl border-2 border-emerald-500 bg-emerald-500 px-6 py-3 text-base font-black text-white hover:brightness-105"
                 >
                   <RotateCcw className="size-5" />
                   Main Lagi

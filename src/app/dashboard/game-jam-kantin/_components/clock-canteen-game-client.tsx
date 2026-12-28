@@ -443,21 +443,24 @@ export function ClockCanteenGameClient({ teacherName }: { teacherName: string })
         'bg-gradient-to-br from-sky-50 via-white to-amber-50/80 transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/60',
         isFullscreen
           ? 'fixed inset-0 z-50 h-[100dvh] w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-none border-0 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:p-6 lg:p-8'
-          : 'relative w-full min-w-0 overflow-x-clip rounded-2xl border-2 border-sky-200/80 p-2.5 shadow-sm sm:rounded-3xl sm:p-4 lg:p-5 dark:border-sky-900/60'
+          : 'relative w-full min-w-0 overflow-hidden rounded-2xl border-2 border-sky-200/80 p-2.5 shadow-sm sm:rounded-3xl sm:p-4 lg:p-5 dark:border-sky-900/60'
       )}
     >
       <div className="pointer-events-none fixed inset-0 overflow-hidden" hidden={!isFullscreen} aria-hidden="true">
-        <div className="absolute -top-10 -right-10 size-44 rounded-full bg-amber-200/30 blur-2xl dark:bg-amber-500/10" />
-        <div className="absolute -bottom-12 -left-10 size-48 rounded-full bg-sky-200/30 blur-2xl dark:bg-sky-500/10" />
+        <div className="absolute -top-8 -right-8 size-44 rounded-full bg-amber-200/30 blur-2xl dark:bg-amber-500/10" />
+        <div className="absolute -bottom-8 -left-8 size-48 rounded-full bg-sky-200/30 blur-2xl dark:bg-sky-500/10" />
       </div>
       {!isFullscreen && (
-        <>
-          <div className="pointer-events-none absolute -top-10 -right-10 size-40 rounded-full bg-amber-200/35 blur-2xl dark:bg-amber-500/10" />
-          <div className="pointer-events-none absolute -bottom-12 -left-10 size-44 rounded-full bg-sky-200/35 blur-2xl dark:bg-sky-500/10" />
-          <div className="pointer-events-none absolute top-4 right-16 hidden text-amber-400/50 sm:block animate-math-float">
+        <div
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          aria-hidden="true"
+        >
+          <div className="absolute -top-8 -right-8 size-40 rounded-full bg-amber-200/35 blur-2xl dark:bg-amber-500/10" />
+          <div className="absolute -bottom-8 -left-8 size-44 rounded-full bg-sky-200/35 blur-2xl dark:bg-sky-500/10" />
+          <div className="absolute top-4 right-16 hidden text-amber-400/50 sm:block animate-math-float">
             <Sparkles className="size-6" />
           </div>
-        </>
+        </div>
       )}
 
       <div className={cn('relative z-10 flex w-full min-w-0 flex-col', isFullscreen && 'min-h-full')}>

@@ -279,6 +279,109 @@
   .animate-math-star-pop {
     animation: math-star-pop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
+
+  /* Tombol 3D halus berbasis box-shadow ledge (bebas sudut patah/miter border) */
+  .game-btn-3d {
+    --btn-3d-depth: 4px;
+    --btn-3d-ledge: #cbd5e1;
+    box-shadow: 0 var(--btn-3d-depth) 0 0 var(--btn-3d-ledge);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      filter 140ms ease;
+  }
+  .game-btn-3d-sm {
+    --btn-3d-depth: 3px;
+  }
+  .game-btn-3d-lg {
+    --btn-3d-depth: 5px;
+  }
+  .game-btn-3d:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 calc(var(--btn-3d-depth) + 1px) 0 0 var(--btn-3d-ledge);
+  }
+  .game-btn-3d:active:not(:disabled) {
+    transform: translateY(calc(var(--btn-3d-depth) - 1px));
+    box-shadow: 0 1px 0 0 var(--btn-3d-ledge);
+  }
+  .game-btn-3d:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .game-btn-3d-sky {
+    --btn-3d-ledge: #38bdf8;
+  }
+  .dark .game-btn-3d-sky {
+    --btn-3d-ledge: #075985;
+  }
+  .game-btn-3d-amber {
+    --btn-3d-ledge: #fbbf24;
+  }
+  .dark .game-btn-3d-amber {
+    --btn-3d-ledge: #92400e;
+  }
+  .game-btn-3d-amber-solid {
+    --btn-3d-ledge: #d97706;
+  }
+  .dark .game-btn-3d-amber-solid {
+    --btn-3d-ledge: #b45309;
+  }
+  .game-btn-3d-violet {
+    --btn-3d-ledge: #a78bfa;
+  }
+  .dark .game-btn-3d-violet {
+    --btn-3d-ledge: #5b21b6;
+  }
+  .game-btn-3d-violet-solid {
+    --btn-3d-ledge: #5b21b6;
+  }
+  .dark .game-btn-3d-violet-solid {
+    --btn-3d-ledge: #4c1d95;
+  }
+  .game-btn-3d-teal {
+    --btn-3d-ledge: #2dd4bf;
+  }
+  .dark .game-btn-3d-teal {
+    --btn-3d-ledge: #115e59;
+  }
+  .game-btn-3d-orange {
+    --btn-3d-ledge: #fb923c;
+  }
+  .dark .game-btn-3d-orange {
+    --btn-3d-ledge: #9a3412;
+  }
+  .game-btn-3d-orange-solid {
+    --btn-3d-ledge: #c2410c;
+  }
+  .dark .game-btn-3d-orange-solid {
+    --btn-3d-ledge: #9a3412;
+  }
+  .game-btn-3d-emerald {
+    --btn-3d-ledge: #047857;
+  }
+  .dark .game-btn-3d-emerald {
+    --btn-3d-ledge: #065f46;
+  }
+  .game-btn-3d-rose {
+    --btn-3d-ledge: #be123c;
+  }
+  .dark .game-btn-3d-rose {
+    --btn-3d-ledge: #9f1239;
+  }
+  .game-btn-3d-primary {
+    --btn-3d-ledge: color-mix(in oklab, var(--primary) 72%, black);
+  }
+  .game-btn-3d-neutral {
+    --btn-3d-ledge: #cbd5e1;
+  }
+  .dark .game-btn-3d-neutral {
+    --btn-3d-ledge: #334155;
+  }
+  .game-btn-3d-flat {
+    --btn-3d-ledge: transparent;
+    box-shadow: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -289,5 +392,8 @@
   .animate-math-confetti,
   .animate-math-star-pop {
     animation: none !important;
+  }
+  .game-btn-3d {
+    transition: none !important;
   }
 }

@@ -66,9 +66,9 @@ const P1_KEY_LABELS = ['Q', 'W', 'A', 'S'] as const;
 const P2_KEY_LABELS = ['I', 'O', 'K', 'L'] as const;
 
 const P1_CHOICE_IDLE =
-  'border-sky-300 border-b-sky-500 bg-sky-50 text-sky-900 hover:bg-sky-100 dark:border-sky-700 dark:border-b-sky-500 dark:bg-sky-950/60 dark:text-sky-100 dark:hover:bg-sky-900/70';
+  'game-btn-3d-sky border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100/90 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-100 dark:hover:bg-sky-900/70';
 const P2_CHOICE_IDLE =
-  'border-orange-300 border-b-orange-500 bg-orange-50 text-orange-900 hover:bg-orange-100 dark:border-orange-700 dark:border-b-orange-500 dark:bg-orange-950/60 dark:text-orange-100 dark:hover:bg-orange-900/70';
+  'game-btn-3d-orange border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100/90 dark:border-orange-700 dark:bg-orange-950/60 dark:text-orange-100 dark:hover:bg-orange-900/70';
 
 interface PlayerPanelProps {
   playerNumber: 1 | 2;
@@ -171,7 +171,7 @@ function PlayerPanel({
       <QuestionStage question={question} showVisualAid={showVisualAid} compact />
 
       {/* 4 Tombol Pilihan Jawaban 3D */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5 pb-1 sm:gap-3">
         {question.choices.map((choice, idx) => {
           const isSelected = selectedValue === choice.value;
           const isCorrectChoice = choice.value === question.answerValue;
@@ -181,12 +181,12 @@ function PlayerPanel({
           if (revealMode) {
             if (isCorrectChoice) {
               stateClass =
-                'animate-math-pop border-emerald-500 border-b-emerald-700 bg-emerald-500 text-white shadow-md ring-2 ring-emerald-200 dark:ring-emerald-900';
+                'animate-math-pop game-btn-3d-emerald border-emerald-500 bg-emerald-500 text-white';
             } else if (isSelected && !isCorrectChoice) {
               stateClass =
-                'animate-math-shake border-rose-400 border-b-rose-700 bg-rose-500 text-white shadow-sm';
+                'animate-math-shake game-btn-3d-rose border-rose-500 bg-rose-500 text-white';
             } else {
-              stateClass = 'border-border bg-muted/50 text-muted-foreground opacity-50';
+              stateClass = 'game-btn-3d-flat border-border bg-muted/50 text-muted-foreground opacity-50';
             }
           }
 
@@ -197,8 +197,7 @@ function PlayerPanel({
               disabled={disabled || revealMode}
               onClick={() => onSelect(choice.value)}
               className={cn(
-                'relative flex h-11 items-center justify-center rounded-xl border-2 border-b-[5px] px-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring min-[400px]:h-12 sm:h-15 sm:rounded-2xl lg:h-16',
-                !revealMode && !disabled && 'hover:-translate-y-0.5 active:translate-y-1 active:border-b-2',
+                'game-btn-3d relative flex h-11 items-center justify-center rounded-xl border-2 px-2 min-[400px]:h-12 sm:h-15 sm:rounded-2xl lg:h-16',
                 stateClass
               )}
             >

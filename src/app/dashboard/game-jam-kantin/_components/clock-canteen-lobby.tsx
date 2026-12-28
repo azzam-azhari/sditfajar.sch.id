@@ -193,15 +193,15 @@ export function ClockCanteenLobby({
         {/* Kolom Kiri: Mode Pemain, 6 Materi & 3 Mode Waktu/Soal */}
         <div className="min-w-0 space-y-4 sm:space-y-5">
           {/* Selector Solo vs Duel 2 Pemain */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 gap-2 pb-1 sm:gap-3">
             <button
               type="button"
               onClick={() => onSelectPlayerMode('solo')}
               className={cn(
-                'flex min-w-0 items-center gap-2 rounded-2xl border-2 border-b-4 px-2.5 py-2.5 text-left transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:gap-2.5 sm:px-4 sm:py-3',
+                'game-btn-3d game-btn-3d-sm flex min-w-0 items-center gap-2 rounded-2xl border-2 px-2.5 py-2.5 text-left sm:gap-2.5 sm:px-4 sm:py-3',
                 playerMode === 'solo'
-                  ? 'border-primary border-b-primary/80 bg-primary/10 text-primary shadow-xs ring-2 ring-primary/20'
-                  : 'border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
+                  ? 'game-btn-3d-primary border-primary bg-primary/10 text-primary'
+                  : 'game-btn-3d-neutral border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
               )}
             >
               <span
@@ -221,10 +221,10 @@ export function ClockCanteenLobby({
               type="button"
               onClick={() => onSelectPlayerMode('multiplayer')}
               className={cn(
-                'flex min-w-0 items-center gap-2 rounded-2xl border-2 border-b-4 px-2.5 py-2.5 text-left transition-all duration-150 active:translate-y-0.5 active:border-b-2 sm:gap-2.5 sm:px-4 sm:py-3',
+                'game-btn-3d game-btn-3d-sm flex min-w-0 items-center gap-2 rounded-2xl border-2 px-2.5 py-2.5 text-left sm:gap-2.5 sm:px-4 sm:py-3',
                 playerMode === 'multiplayer'
-                  ? 'border-orange-400 border-b-orange-600 bg-gradient-to-r from-sky-50 to-orange-50 text-foreground shadow-xs ring-2 ring-orange-300/60 dark:from-sky-950/50 dark:to-orange-950/50'
-                  : 'border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
+                  ? 'game-btn-3d-orange border-orange-400 bg-gradient-to-r from-sky-50 to-orange-50 text-foreground dark:border-orange-600 dark:from-sky-950/50 dark:to-orange-950/50'
+                  : 'game-btn-3d-neutral border-border bg-white/90 text-foreground hover:bg-muted/40 dark:bg-card'
               )}
             >
               <span
@@ -498,10 +498,10 @@ export function ClockCanteenLobby({
                 type="button"
                 onClick={onStart}
                 className={cn(
-                  'inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl border-2 border-b-[5px] px-5 text-base font-black text-white shadow-md transition-all hover:brightness-105 active:translate-y-0.5 active:border-b-2',
+                  'game-btn-3d mb-1 inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl border-2 px-5 text-base font-black text-white hover:brightness-105',
                   playerMode === 'multiplayer'
-                    ? 'border-orange-400 border-b-orange-700 bg-gradient-to-r from-sky-500 to-orange-500'
-                    : 'border-emerald-400 border-b-emerald-700 bg-emerald-500'
+                    ? 'game-btn-3d-orange-solid border-orange-500 bg-gradient-to-r from-sky-500 to-orange-500'
+                    : 'game-btn-3d-emerald border-emerald-500 bg-emerald-500'
                 )}
               >
                 {playerMode === 'multiplayer' ? <Swords className="size-5" /> : <Play className="size-5 fill-current" />}
