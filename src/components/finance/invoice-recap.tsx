@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { debounce, useQueryStates } from 'nuqs';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, Banknote, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Download, Eye,
+  AlertTriangle, Banknote, CalendarClock, CheckCircle2, Download, Eye,
   FileText, FilterX, MoreHorizontal, Pencil, Receipt, Search, Wallet, XCircle,
 } from 'lucide-react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -135,7 +137,7 @@ export function InvoiceRecap({
   const [searchDraft, setSearchDraft] = React.useState(params.q);
   const [isExporting, startExport] = React.useTransition();
 
-  const { rows: items, total, all, summary, page, pageCount, today } = recap;
+  const { rows: items, total, all, summary, page, pageSize, pageCount, today } = recap;
 
   const hasFilter = !!(params.q || params.status !== 'all' || params.jenis !== 'all' || params.kelas !== 'all' || params.bulan || params.dari || params.sampai);
   /** Ubah filter dan kembali ke halaman 1. */
@@ -354,21 +356,17 @@ export function InvoiceRecap({
           </ul>
 
           {/* Pagination */}
-          {pageCount > 1 && (
-            <nav aria-label="Halaman daftar tagihan" className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                Halaman <span className="font-mono">{page}</span> dari <span className="font-mono">{pageCount}</span>
-              </p>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="h-9 text-xs" disabled={page <= 1} onClick={() => setParams({ hal: page - 1 })}>
-                  <ChevronLeft className="size-3.5" /> Sebelumnya
-                </Button>
-                <Button variant="outline" size="sm" className="h-9 text-xs" disabled={page >= pageCount} onClick={() => setParams({ hal: page + 1 })}>
-                  Berikutnya <ChevronRight className="size-3.5" />
-                </Button>
-              </div>
-            </nav>
-          )}
+          <DataTablePagination
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            disabled={isLoading}
+            onPageChange={(nextPage) => setParams({ hal: clampPage(nextPage, total, pageSize) })}
+            onPageSizeChange={(nextSize) => {
+              const valid = parsePageSize(nextSize);
+              setParams({ limit: valid === DEFAULT_PAGE_SIZE ? null : valid, hal: 1 });
+            }}
+          />
         </>
       )}
     </div>

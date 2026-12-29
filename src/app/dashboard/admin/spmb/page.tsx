@@ -3,6 +3,7 @@ import { Constants } from '@/types/database.types';
 import { requirePermission, requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { clampPage, getPaginationRange, parsePage, parsePageSize } from '@/lib/pagination';
 import { SpmbVerificationClient, ApplicationItem } from './_components/spmb-verification-client';
 
 export const instant = false;
@@ -13,6 +14,7 @@ interface PageProps {
     status?: string;
     wave?: string;
     page?: string;
+    limit?: string;
   }>;
 }
 
@@ -24,15 +26,21 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
   const searchParams = await props.searchParams;
   const supabase = await createClient();
 
-  const PAGE_SIZE = 10;
-  const currentPage = Math.max(1, parseInt(searchParams.page || '1', 10));
-  const from = (currentPage - 1) * PAGE_SIZE;
-  const to = from + PAGE_SIZE - 1;
+  const currentPage = parsePage(searchParams.page);
+  const pageSize = parsePageSize(searchParams.limit);
+  const { from, to } = getPaginationRange(currentPage, pageSize);
+
+  const status = Constants.public.Enums.registration_status.find((s) => s === searchParams.status);
+  const cleanSearch = (searchParams.search ?? '').trim().replace(/[^\p{L}\p{N}\s@.+-]/gu, '');
 
   // Bangun query Supabase dengan filter server-side
-  let query = supabase
-    .from('student_registration_applications')
-    .select(`
+  const buildQuery = (headOnly = false) => {
+    let query = supabase
+      .from('student_registration_applications')
+      .select(
+        headOnly
+          ? 'id'
+          : `
       id,
       admission_wave_id,
       registration_number,
@@ -78,48 +86,88 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
         file_size,
         file_url
       )
-    `, { count: 'exact' });
+    `,
+        headOnly ? { count: 'exact', head: true } : { count: 'exact' }
+      );
 
-  // Filter Status
-  const status = Constants.public.Enums.registration_status.find((s) => s === searchParams.status);
-  if (status) {
-    query = query.eq('status', status);
-  }
+    if (status) {
+      query = query.eq('status', status);
+    }
 
-  // Filter Gelombang
-  if (searchParams.wave && searchParams.wave !== 'all') {
-    query = query.eq('admission_wave_id', searchParams.wave);
-  }
+    if (searchParams.wave && searchParams.wave !== 'all') {
+      query = query.eq('admission_wave_id', searchParams.wave);
+    }
 
-  // Pencarian (search)
-  if (searchParams.search && searchParams.search.trim()) {
-    // Buang karakter sintaks filter PostgREST (koma, kurung, kutip) dan wildcard
-    // sebelum dirangkai ke .or(), lalu bungkus nilai dengan tanda kutip.
-    const s = searchParams.search.trim().replace(/[^\p{L}\p{N}\s@.+-]/gu, '');
-    if (s) {
+    if (cleanSearch) {
       query = query.or(
         ['student_name', 'registration_number', 'parent_name', 'parent_phone']
-          .map((column) => `${column}.ilike."%${s}%"`)
+          .map((column) => `${column}.ilike."%${cleanSearch}%"`)
           .join(',')
       );
     }
-  }
 
-  query = query.order('created_at', { ascending: false }).range(from, to);
+    return query;
+  };
 
   const [
-    { data: applications, count },
+    initialRes,
     { data: waves },
     { data: classrooms },
   ] = await Promise.all([
-    query,
+    buildQuery().order('created_at', { ascending: false }).range(from, to),
     supabase.from('admission_waves').select('id, title, wave_number').order('wave_number'),
     supabase.from('classrooms').select('id, name').eq('is_active', true),
   ]);
 
+  if (initialRes.error && initialRes.error.code !== 'PGRST103') {
+    throw new Error(`Gagal memuat data pendaftaran SPMB: ${initialRes.error.message}`);
+  }
+
+  let applications = initialRes.data ?? [];
+  let totalCount = initialRes.count ?? 0;
+  let effectivePage = currentPage;
+
+  if (initialRes.error?.code === 'PGRST103') {
+    const countRes = await buildQuery(true);
+    if (countRes.error) {
+      throw new Error(`Gagal memuat data pendaftaran SPMB: ${countRes.error.message}`);
+    }
+    totalCount = countRes.count ?? 0;
+    effectivePage = clampPage(currentPage, totalCount, pageSize);
+    if (totalCount > 0) {
+      const clampedRange = getPaginationRange(effectivePage, pageSize);
+      const clampedRes = await buildQuery()
+        .order('created_at', { ascending: false })
+        .range(clampedRange.from, clampedRange.to);
+      if (clampedRes.error) {
+        throw new Error(`Gagal memuat data pendaftaran SPMB: ${clampedRes.error.message}`);
+      }
+      applications = clampedRes.data ?? [];
+      totalCount = clampedRes.count ?? totalCount;
+    } else {
+      applications = [];
+    }
+  } else {
+    const clampedPage = clampPage(currentPage, totalCount, pageSize);
+    if (totalCount > 0 && currentPage > clampedPage) {
+      effectivePage = clampedPage;
+      const clampedRange = getPaginationRange(effectivePage, pageSize);
+      const clampedRes = await buildQuery()
+        .order('created_at', { ascending: false })
+        .range(clampedRange.from, clampedRange.to);
+      if (clampedRes.error) {
+        throw new Error(`Gagal memuat data pendaftaran SPMB: ${clampedRes.error.message}`);
+      }
+      applications = clampedRes.data ?? [];
+      totalCount = clampedRes.count ?? totalCount;
+    } else if (totalCount === 0) {
+      effectivePage = 1;
+    }
+  }
+
   // Batch generate signed URL untuk private bucket 'registration-files'
   const adminClient = createAdminClient();
-  const rawApplications = (applications || []) as unknown as ApplicationItem[];
+  const rawApplications = applications as unknown as ApplicationItem[];
   const allDocPaths = rawApplications
     .flatMap((app) => (app.student_registration_documents || []).map((d) => d.file_path))
     .filter(Boolean);
@@ -167,8 +215,9 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
         applications={enrichedApplications}
         waves={waves || []}
         classrooms={classrooms || []}
-        totalCount={count || 0}
-        pageSize={PAGE_SIZE}
+        totalCount={totalCount}
+        page={effectivePage}
+        pageSize={pageSize}
       />
     </div>
   );

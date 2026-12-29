@@ -10,7 +10,8 @@ import { MonthYearFilter } from '@/components/common/month-year-filter';
 import { SearchableSelect } from '@/components/common/searchable-select';
 import { SavingTypeBadge, SAVING_TYPE_LABEL, type SavingType } from '@/components/common/saving-type-badge';
 import { StatCard } from '@/components/common/stat-card';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -153,6 +154,8 @@ export function SavingsClient(props: Props) {
   const depositedToday = new Set(props.dayRows.filter((r) => r.type === 'deposit').map((r) => r.studentId));
   const notYet = props.roster.filter((s) => !depositedToday.has(s.studentId));
   const studentOptions = props.roster.map((s) => ({ value: s.studentId, label: s.name, hint: s.nis }));
+  const dayPagination = useTablePagination(props.dayRows);
+  const recapPagination = useTablePagination(props.recap);
 
   const totals = props.recap.reduce(
     (acc, r) => ({ deposit: acc.deposit + r.deposit, withdrawal: acc.withdrawal + r.withdrawal }),
@@ -235,11 +238,12 @@ export function SavingsClient(props: Props) {
               )}
               <ZebraDataTable<SavingRow>
                 mobileCards
-                data={props.dayRows}
+                data={dayPagination.paginatedItems}
                 keyExtractor={(r) => r.id}
                 emptyText="Belum ada transaksi pada tanggal ini."
                 columns={savingColumns(false, true)}
               />
+              <DataTablePagination {...dayPagination.paginationProps} />
             </div>
           </TabsContent>
         )}
@@ -272,7 +276,7 @@ export function SavingsClient(props: Props) {
             emptyText="Belum ada transaksi tabungan."
             columns={savingColumns(true, props.canWrite)}
           />
-          <TablePagination page={props.page} pageSize={props.pageSize} total={props.historyTotal} />
+          <DataTablePagination page={props.page} pageSize={props.pageSize} total={props.historyTotal} />
         </TabsContent>
 
         <TabsContent value="rekap" className="space-y-4">
@@ -283,7 +287,7 @@ export function SavingsClient(props: Props) {
           </div>
           <ZebraDataTable<RecapRow>
             mobileCards
-            data={props.recap}
+            data={recapPagination.paginatedItems}
             keyExtractor={(r) => r.studentId}
             emptyText="Belum ada murid aktif di rombel ini."
             columns={[
@@ -296,6 +300,7 @@ export function SavingsClient(props: Props) {
               { header: 'Terakhir', cell: (r) => (r.lastDate ? formatDate(r.lastDate) : '-'), isMono: true },
             ]}
           />
+          <DataTablePagination {...recapPagination.paginationProps} />
         </TabsContent>
       </Tabs>
 

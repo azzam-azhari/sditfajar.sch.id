@@ -4,7 +4,9 @@ import * as React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { TimeSelect } from '@/components/common/time-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -50,6 +52,7 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
   const [open, setOpen] = React.useState(false);
   const [toDelete, setToDelete] = React.useState<ScheduleSlot | null>(null);
   const [form, setForm] = React.useState<FormState>({ id: null, optionKey: '', day: '1', start: '07:30', end: '08:40', room: '' });
+  const pagination = useTablePagination(slots);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -134,32 +137,35 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
 
       <WeeklySchedule slots={slots} showTeacher />
 
-      <ZebraDataTable<ScheduleSlot>
-        data={slots}
-        keyExtractor={(s) => s.id}
-        emptyText="Belum ada jadwal pelajaran."
-        columns={[
-          { header: 'Hari', cell: (s) => DAY_LABELS[s.day_of_week] },
-          { header: 'Jam', isMono: true, cell: (s) => `${formatTime(s.start_time)}–${formatTime(s.end_time)}` },
-          { header: 'Mapel', cell: (s) => s.subjects?.name ?? '-' },
-          { header: 'Guru', cell: (s) => s.teachers?.profiles?.name ?? '-' },
-          { header: 'Ruang', cell: (s) => s.room ?? '-' },
-          {
-            header: 'Aksi',
-            align: 'right',
-            cell: (s) => (
-              <div className="flex justify-end gap-1">
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label="Ubah jadwal" onClick={() => openEdit(s)}>
-                  <Pencil className="size-3.5" />
-                </Button>
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" aria-label="Hapus jadwal" onClick={() => setToDelete(s)}>
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </div>
-            ),
-          },
-        ]}
-      />
+      <div className="space-y-3">
+        <ZebraDataTable<ScheduleSlot>
+          data={pagination.paginatedItems}
+          keyExtractor={(s) => s.id}
+          emptyText="Belum ada jadwal pelajaran."
+          columns={[
+            { header: 'Hari', cell: (s) => DAY_LABELS[s.day_of_week] },
+            { header: 'Jam', isMono: true, cell: (s) => `${formatTime(s.start_time)}–${formatTime(s.end_time)}` },
+            { header: 'Mapel', cell: (s) => s.subjects?.name ?? '-' },
+            { header: 'Guru', cell: (s) => s.teachers?.profiles?.name ?? '-' },
+            { header: 'Ruang', cell: (s) => s.room ?? '-' },
+            {
+              header: 'Aksi',
+              align: 'right',
+              cell: (s) => (
+                <div className="flex justify-end gap-1">
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label="Ubah jadwal" onClick={() => openEdit(s)}>
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" aria-label="Hapus jadwal" onClick={() => setToDelete(s)}>
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+        />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md rounded-2xl">

@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -182,6 +184,8 @@ export function MapelClient({
       })
       .sort((a, b) => compareSubjects(a, b, sort.key, sort.dir));
   }, [subjects, search, rombelFilter, rombels, sort]);
+
+  const pagination = useTablePagination(filtered);
 
   // Klik kolom baru → naik; klik kolom yang sama → balik arah.
   const toggleSort = (key: SortKey) =>
@@ -434,13 +438,16 @@ export function MapelClient({
         </Button>
       </div>
 
-      <ZebraDataTable
-        data={filtered}
-        columns={columns}
-        keyExtractor={(item) => item.id}
-        emptyText={hasActiveFilter ? 'Tidak ada mata pelajaran yang cocok dengan filter.' : 'Belum ada mata pelajaran.'}
-        mobileCards
-      />
+      <div className="space-y-3">
+        <ZebraDataTable
+          data={pagination.paginatedItems}
+          columns={columns}
+          keyExtractor={(item) => item.id}
+          emptyText={hasActiveFilter ? 'Tidak ada mata pelajaran yang cocok dengan filter.' : 'Belum ada mata pelajaran.'}
+          mobileCards
+        />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       {/* Modal Tambah / Edit Mapel */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>

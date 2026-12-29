@@ -10,7 +10,7 @@ import { DatePicker } from '@/components/common/date-picker';
 import { FileDropzone } from '@/components/common/file-dropzone';
 import { RowActionsMenu } from '@/components/common/row-actions-menu';
 import { SearchableSelect, type SearchableOption } from '@/components/common/searchable-select';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { TableSearch } from '@/components/common/table-search';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
@@ -214,7 +214,7 @@ export function AchievementsClient(props: Props) {
             : []),
         ]}
       />
-      <TablePagination page={props.page} pageSize={props.pageSize} total={props.total} />
+      <DataTablePagination page={props.page} pageSize={props.pageSize} total={props.total} />
 
       <Dialog open={open} onOpenChange={(o) => !isPending && setOpen(o)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">

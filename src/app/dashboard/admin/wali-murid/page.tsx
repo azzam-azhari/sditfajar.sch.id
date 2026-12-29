@@ -1,5 +1,6 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { clampPage, getPaginationRange, parsePage, parsePageSize } from '@/lib/pagination';
 import {
   WaliMuridClient,
   type ParentItem,
@@ -8,16 +9,16 @@ import {
 
 export const instant = false;
 
-const PAGE_SIZE = 20;
 const STATUS_FILTERS = ['all', 'active', 'inactive', 'unlinked'] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export default async function AdminWaliMuridPage(props: {
-  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; page?: string; limit?: string }>;
 }) {
   await requireRole(['admin', 'super_admin']);
   const params = await props.searchParams;
-  const page = Math.max(1, parseInt(params.page || '1', 10) || 1);
+  const page = parsePage(params.page);
+  const pageSize = parsePageSize(params.limit);
   const statusFilter: StatusFilter = (STATUS_FILTERS as readonly string[]).includes(params.status ?? '')
     ? (params.status as StatusFilter)
     : 'all';
@@ -52,10 +53,13 @@ export default async function AdminWaliMuridPage(props: {
     linkedParentIds = [...new Set((links ?? []).map((l) => l.parent_id))];
   }
 
-  let parentQuery = supabase
-    .from('parents')
-    .select(
-      `id,
+  const buildParentQuery = (headOnly = false) => {
+    let parentQuery = supabase
+      .from('parents')
+      .select(
+        headOnly
+          ? 'id'
+          : `id,
        profile_id,
        gender,
        occupation,
@@ -96,21 +100,23 @@ export default async function AdminWaliMuridPage(props: {
            class_students ( status, left_at, classrooms ( name ) )
          )
        )`,
-      { count: 'exact' }
-    );
+        headOnly ? { count: 'exact', head: true } : { count: 'exact' }
+      );
 
-  if (matchedProfileIds) parentQuery = parentQuery.in('profile_id', matchedProfileIds);
-  if (statusFilter === 'unlinked' && linkedParentIds.length > 0) {
-    parentQuery = parentQuery.not('id', 'in', `(${linkedParentIds.join(',')})`);
-  }
+    if (matchedProfileIds) parentQuery = parentQuery.in('profile_id', matchedProfileIds);
+    if (statusFilter === 'unlinked' && linkedParentIds.length > 0) {
+      parentQuery = parentQuery.not('id', 'in', `(${linkedParentIds.join(',')})`);
+    }
+    return parentQuery;
+  };
 
-  const from = (page - 1) * PAGE_SIZE;
+  const { from, to } = getPaginationRange(page, pageSize);
   const emptyProfileMatch = matchedProfileIds !== null && matchedProfileIds.length === 0;
 
-  const [{ data: parents, count, error }, { data: studentRows }] = await Promise.all([
+  const [initialRes, { data: studentRows }] = await Promise.all([
     emptyProfileMatch
       ? Promise.resolve({ data: [], count: 0, error: null })
-      : parentQuery.order('created_at', { ascending: false }).range(from, from + PAGE_SIZE - 1),
+      : buildParentQuery().order('created_at', { ascending: false }).range(from, to),
     // Daftar murid aktif untuk pencarian tautan anak di tab "Anak / Murid".
     supabase
       .from('students')
@@ -118,7 +124,49 @@ export default async function AdminWaliMuridPage(props: {
       .eq('is_active', true),
   ]);
 
-  if (error) throw new Error(`Gagal memuat data wali murid: ${error.message}`);
+  if (initialRes.error && initialRes.error.code !== 'PGRST103') {
+    throw new Error(`Gagal memuat data wali murid: ${initialRes.error.message}`);
+  }
+
+  let parents = initialRes.data ?? [];
+  let total = initialRes.count ?? 0;
+  let effectivePage = page;
+
+  if (!emptyProfileMatch) {
+    if (initialRes.error?.code === 'PGRST103') {
+      const countRes = await buildParentQuery(true);
+      if (countRes.error) throw new Error(`Gagal memuat data wali murid: ${countRes.error.message}`);
+      total = countRes.count ?? 0;
+      effectivePage = clampPage(page, total, pageSize);
+      if (total > 0) {
+        const clampedRange = getPaginationRange(effectivePage, pageSize);
+        const clampedRes = await buildParentQuery()
+          .order('created_at', { ascending: false })
+          .range(clampedRange.from, clampedRange.to);
+        if (clampedRes.error) throw new Error(`Gagal memuat data wali murid: ${clampedRes.error.message}`);
+        parents = clampedRes.data ?? [];
+        total = clampedRes.count ?? total;
+      } else {
+        parents = [];
+      }
+    } else {
+      const clampedPage = clampPage(page, total, pageSize);
+      if (total > 0 && page > clampedPage) {
+        effectivePage = clampedPage;
+        const clampedRange = getPaginationRange(effectivePage, pageSize);
+        const clampedRes = await buildParentQuery()
+          .order('created_at', { ascending: false })
+          .range(clampedRange.from, clampedRange.to);
+        if (clampedRes.error) throw new Error(`Gagal memuat data wali murid: ${clampedRes.error.message}`);
+        parents = clampedRes.data ?? [];
+        total = clampedRes.count ?? total;
+      } else if (total === 0) {
+        effectivePage = 1;
+      }
+    }
+  } else {
+    effectivePage = 1;
+  }
 
   type StudentRow = {
     id: string;
@@ -151,11 +199,11 @@ export default async function AdminWaliMuridPage(props: {
       </div>
 
       <WaliMuridClient
-        parents={(parents as unknown as ParentItem[]) ?? []}
+        parents={parents as unknown as ParentItem[]}
         students={students}
-        total={count ?? 0}
-        page={page}
-        pageSize={PAGE_SIZE}
+        total={total}
+        page={effectivePage}
+        pageSize={pageSize}
         filters={{ q: params.q ?? '', status: statusFilter }}
       />
     </div>

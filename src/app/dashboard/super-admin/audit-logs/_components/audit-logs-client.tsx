@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +61,8 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
       return matchAction || matchEntity || matchActor;
     });
   }, [logs, search, entity, actor]);
+
+  const pagination = useTablePagination(filtered);
 
   const columns: ZebraColumn<AuditLogItem>[] = [
     {
@@ -177,11 +181,14 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
         )}
       </div>
 
-      <ZebraDataTable
-        data={filtered}
-        columns={columns}
-        emptyText={hasFilter ? 'Tidak ada audit log yang cocok dengan filter.' : 'Belum ada rekam audit log sistem yang tercatat.'}
-      />
+      <div className="space-y-3">
+        <ZebraDataTable
+          data={pagination.paginatedItems}
+          columns={columns}
+          emptyText={hasFilter ? 'Tidak ada audit log yang cocok dengan filter.' : 'Belum ada rekam audit log sistem yang tercatat.'}
+        />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       {/* Modal Detail JSON Metadata */}
       <Dialog open={!!selectedMeta} onOpenChange={() => setSelectedMeta(null)}>

@@ -1,10 +1,20 @@
 'use client';
 
 import * as React from 'react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { deleteNewsAction } from '@/actions/news.actions';
-import { Plus, Edit, Trash2, Globe, MoreHorizontal } from 'lucide-react';
+import { Plus, Edit, Trash2, Globe, MoreHorizontal, Search, X, RotateCcw, ImageIcon } from 'lucide-react';
 import Link from 'next/link';
 
 export interface NewsItem {
@@ -35,6 +45,8 @@ export interface NewsItem {
   };
 }
 
+type StatusFilter = 'all' | 'published' | 'draft';
+
 /**
  * Daftar dibaca langsung dari prop (tanpa salinan state): dengan cacheComponents, state halaman yang pernah
  * dibuka bertahan, sehingga salinan state akan menampilkan data lama setelah tambah/edit/hapus.
@@ -51,6 +63,63 @@ export function BeritaClient({
   const [isPending, startTransition] = React.useTransition();
 
   const [toDelete, setToDelete] = React.useState<NewsItem | null>(null);
+  const [search, setSearch] = React.useState('');
+  const [authorFilter, setAuthorFilter] = React.useState<string>('all');
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>('all');
+
+  const authorOptions = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of posts) {
+      const baseName = item.profiles?.name || 'Humas SDIT Fajar';
+      const key = item.author_id || baseName;
+      if (!map.has(key)) {
+        const label = !canManageAll && item.author_id === currentUserId ? `${baseName} (Anda)` : baseName;
+        map.set(key, label);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  }, [posts, canManageAll, currentUserId]);
+
+  const effectiveAuthorFilter =
+    authorFilter === 'all' || authorOptions.some((a) => a.id === authorFilter) ? authorFilter : 'all';
+
+  const filteredPosts = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return posts.filter((item) => {
+      const authorName = item.profiles?.name || 'Humas SDIT Fajar';
+      const authorKey = item.author_id || authorName;
+
+      if (effectiveAuthorFilter !== 'all' && authorKey !== effectiveAuthorFilter) {
+        return false;
+      }
+      if (statusFilter === 'published' && item.status !== 'published') {
+        return false;
+      }
+      if (statusFilter === 'draft' && item.status === 'published') {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.slug.toLowerCase().includes(q) ||
+        authorName.toLowerCase().includes(q) ||
+        (item.excerpt?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [posts, search, effectiveAuthorFilter, statusFilter]);
+
+  const hasActiveFilter = Boolean(search.trim()) || effectiveAuthorFilter !== 'all' || statusFilter !== 'all';
+
+  const pagination = useTablePagination(filteredPosts);
+
+  const resetFilters = () => {
+    setSearch('');
+    setAuthorFilter('all');
+    setStatusFilter('all');
+    pagination.resetPage();
+  };
 
   const canModify = (item: NewsItem) => canManageAll || item.author_id === currentUserId;
 
@@ -74,13 +143,30 @@ export function BeritaClient({
       header: 'Judul Warta Berita',
       cardSlot: 'title',
       cell: (item) => (
-        <div className="min-w-0 break-words">
-          <span className="font-semibold text-xs text-foreground block">
-            {item.title}
-          </span>
-          <span className="text-[11px] text-muted-foreground font-mono">
-            /{item.slug}
-          </span>
+        <div className="flex min-w-0 items-center gap-3">
+          {item.cover_url ? (
+            <div className="h-10 w-16 shrink-0 overflow-hidden rounded-md border border-border/60 bg-muted/20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.cover_url}
+                alt=""
+                loading="lazy"
+                className="size-full object-cover"
+              />
+            </div>
+          ) : (
+            <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-border/80 bg-muted/30 text-muted-foreground/70">
+              <ImageIcon className="size-4" />
+            </div>
+          )}
+          <div className="min-w-0 flex-1 break-words">
+            <span className="font-semibold text-xs text-foreground block">
+              {item.title}
+            </span>
+            <span className="text-[11px] text-muted-foreground font-mono">
+              /{item.slug}
+            </span>
+          </div>
         </div>
       ),
     },
@@ -184,11 +270,87 @@ export function BeritaClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <p className="text-xs text-muted-foreground">
-          Total artikel tersimpan: <span className="font-semibold text-foreground">{posts.length}</span> berita.
-        </p>
-        <Button asChild size="sm" className="text-xs h-9">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="flex flex-1 flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+          <div className="relative flex-1 min-w-0 sm:min-w-52 sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Cari judul, slug, atau penerbit..."
+              aria-label="Cari artikel berita"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                pagination.resetPage();
+              }}
+              className="h-9 pl-8 pr-8 text-xs"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => {
+                  setSearch('');
+                  pagination.resetPage();
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <Select
+            value={effectiveAuthorFilter}
+            onValueChange={(v) => {
+              setAuthorFilter(v);
+              pagination.resetPage();
+            }}
+          >
+            <SelectTrigger aria-label="Filter penerbit" className="h-9 w-full sm:w-48 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Penerbit</SelectItem>
+              {authorOptions.map((author) => (
+                <SelectItem key={author.id} value={author.id}>
+                  {author.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => {
+              setStatusFilter(v as StatusFilter);
+              pagination.resetPage();
+            }}
+          >
+            <SelectTrigger aria-label="Filter status" className="h-9 w-full sm:w-44 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Status</SelectItem>
+              <SelectItem value="published">Terbit (Publik)</SelectItem>
+              <SelectItem value="draft">Konsep (Draft)</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {hasActiveFilter && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={resetFilters}
+              className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground self-start sm:self-auto"
+            >
+              <RotateCcw className="size-3.5 mr-1" />
+              Reset
+            </Button>
+          )}
+        </div>
+
+        <Button asChild size="sm" className="text-xs h-9 shrink-0">
           <Link href="/dashboard/berita/baru">
             <Plus className="size-3.5 mr-1.5" />
             Tulis Berita Baru
@@ -196,7 +358,20 @@ export function BeritaClient({
         </Button>
       </div>
 
-      <ZebraDataTable data={posts} columns={columns} keyExtractor={(p) => p.id} mobileCards emptyText="Belum ada artikel berita yang dibuat." />
+      <div className="space-y-3">
+        <ZebraDataTable
+          data={pagination.paginatedItems}
+          columns={columns}
+          keyExtractor={(p) => p.id}
+          mobileCards
+          emptyText={
+            hasActiveFilter
+              ? 'Tidak ada artikel berita yang cocok dengan filter.'
+              : 'Belum ada artikel berita yang dibuat.'
+          }
+        />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       <ConfirmDialog
         open={!!toDelete}

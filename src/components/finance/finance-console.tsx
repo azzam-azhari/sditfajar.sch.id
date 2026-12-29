@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Check, FileText, Plus, Receipt, X } from 'lucide-react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,6 +66,7 @@ export interface FinanceRecapView {
   all: number;
   summary: RecapSummary;
   page: number;
+  pageSize: number;
   pageCount: number;
   /** Tanggal hari ini (YYYY-MM-DD, zona sekolah) yang dipakai server untuk "lewat tempo". */
   today: string;
@@ -90,7 +93,8 @@ export function FinanceConsole({
   const router = useRouter();
   const searchParams = useSearchParams();
   // Link rekap berfilter (?status=, ?bulan=, …) langsung membuka tab Tagihan.
-  const hasRecapParams = ['q', 'status', 'jenis', 'kelas', 'bulan', 'dari', 'sampai', 'hal'].some((k) => searchParams.has(k));
+  const hasRecapParams = ['q', 'status', 'jenis', 'kelas', 'bulan', 'dari', 'sampai', 'hal', 'limit'].some((k) => searchParams.has(k));
+  const pendingPagination = useTablePagination(pendingInvoices);
   const [isPending, startTransition] = React.useTransition();
   const run: Run = (fn, after) =>
     startTransition(async () => {
@@ -146,9 +150,9 @@ export function FinanceConsole({
         )}
       </div>
 
-      <TabsContent value="verifikasi">
+      <TabsContent value="verifikasi" className="space-y-3">
         <ZebraDataTable<FinanceInvoice>
-          data={pendingInvoices}
+          data={pendingPagination.paginatedItems}
           keyExtractor={(i) => i.id}
           emptyText="Tidak ada bukti pembayaran yang menunggu verifikasi."
           columns={[
@@ -198,6 +202,7 @@ export function FinanceConsole({
             },
           ]}
         />
+        <DataTablePagination {...pendingPagination.paginationProps} />
       </TabsContent>
 
       <TabsContent value="tagihan" className="space-y-3">

@@ -1,8 +1,9 @@
 import { createClient } from '@/lib/supabase/server';
 import { classroomOf, getInvoiceRecap, getInvoices, getProofsForInvoices, type InvoiceRow } from '@/lib/data/payment';
 import { jakartaMonth, jakartaToday } from '@/lib/date';
+import { clampPage, parsePage, parsePageSize } from '@/lib/pagination';
 import { FinanceConsole, type FinanceInvoice } from './finance-console';
-import { RECAP_PAGE_SIZE, loadRecapParams } from './invoice-recap-params';
+import { loadRecapParams } from './invoice-recap-params';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -34,6 +35,8 @@ export async function FinanceConsoleSection({
   searchParams: SearchParams;
 }) {
   const params = await loadRecapParams(searchParams);
+  const pageSize = parsePageSize(params.limit);
+  const requestedPage = parsePage(params.hal);
   const today = jakartaToday();
   const filters = {
     q: params.q,
@@ -47,7 +50,7 @@ export async function FinanceConsoleSection({
   const supabase = await createClient();
 
   const [firstRecap, pendingInvoices, { data: classrooms }, { data: students }] = await Promise.all([
-    getInvoiceRecap(filters, today, { page: params.hal, pageSize: RECAP_PAGE_SIZE }),
+    getInvoiceRecap(filters, today, { page: requestedPage, pageSize }),
     // Tab verifikasi: hanya tagihan yang menunggu verifikasi bukti transfer.
     getInvoices({ status: 'pending' }, { throwOnError: true }),
     supabase
@@ -61,10 +64,10 @@ export async function FinanceConsoleSection({
   ]);
 
   // Halaman di URL melewati halaman terakhir (mis. setelah filter menyempit): tampilkan halaman terakhir.
-  const pageCount = Math.max(1, Math.ceil(firstRecap.total / RECAP_PAGE_SIZE));
-  const page = Math.min(Math.max(1, params.hal), pageCount);
+  const pageCount = Math.max(1, Math.ceil(firstRecap.total / pageSize));
+  const page = clampPage(requestedPage, firstRecap.total, pageSize);
   const recap =
-    page === params.hal ? firstRecap : await getInvoiceRecap(filters, today, { page, pageSize: RECAP_PAGE_SIZE });
+    page === requestedPage ? firstRecap : await getInvoiceRecap(filters, today, { page, pageSize });
 
   const proofs = await getProofsForInvoices(recap.rows.map((r) => r.id));
   const rows: FinanceInvoice[] = recap.rows.map((r) => ({ ...r, proofs: proofs.get(r.id) ?? [] }));
@@ -72,7 +75,7 @@ export async function FinanceConsoleSection({
 
   return (
     <FinanceConsole
-      recap={{ rows, total: recap.total, all: recap.all, summary: recap.summary, page, pageCount, today }}
+      recap={{ rows, total: recap.total, all: recap.all, summary: recap.summary, page, pageSize, pageCount, today }}
       pendingInvoices={pendingInvoices
         .map(toFinanceInvoice)
         .filter((i) => i.proofs.some((p) => p.status === 'pending'))}

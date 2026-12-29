@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { debounce, parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,7 @@ import {
   createStaffUserAction,
 } from '@/actions/super-admin.actions';
 import { Search, UserPlus, KeyRound, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
-import { DEFAULT_USER_PAGE_SIZE, parseUserPageSize } from './user-pagination';
+import { DEFAULT_USER_PAGE_SIZE, USER_PAGE_SIZE_OPTIONS, parseUserPageSize } from './user-pagination';
 
 const ROLE_FILTER_OPTIONS = [
   { value: 'all', label: 'Semua Role' },
@@ -83,8 +83,14 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
   const selectedRole = filters.role;
   const [isPending, startTransition] = React.useTransition();
 
-  const handlePageSizeChange = (value: string) => {
-    const nextSize = parseUserPageSize(value);
+  const handlePageChange = (nextPage: number) => {
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const clamped = Math.min(Math.max(1, nextPage), totalPages);
+    setQuery({ page: clamped <= 1 ? null : clamped });
+  };
+
+  const handlePageSizeChange = (value: number) => {
+    const nextSize = parseUserPageSize(String(value));
     setQuery({
       limit: nextSize === DEFAULT_USER_PAGE_SIZE ? null : nextSize,
       page: null,
@@ -333,27 +339,13 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
           columns={columns}
           emptyText="Tidak ada data pengguna yang sesuai dengan filter pencarian."
         />
-        <TablePagination
+        <DataTablePagination
           page={page}
           pageSize={pageSize}
           total={total}
-          pageSizeSelector={
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground whitespace-nowrap">Tampilkan</span>
-              <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-                <SelectTrigger aria-label="Jumlah data per halaman" className="h-8 w-20 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="min-w-20">
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="25">25</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                  <SelectItem value="100">100</SelectItem>
-                  <SelectItem value="250">250</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          }
+          pageSizeOptions={USER_PAGE_SIZE_OPTIONS}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
         />
       </div>
 

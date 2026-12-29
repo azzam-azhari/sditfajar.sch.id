@@ -19,7 +19,8 @@ import {
 import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
 import { ExcelImportDialog } from '@/components/common/excel-import-dialog';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DatePicker } from '@/components/common/date-picker';
@@ -315,7 +316,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
   const router = useRouter();
   const [isLoading, startLoading] = React.useTransition();
   const [, setQuery] = useQueryStates(
-    { q: parseAsString, kelas: parseAsString, status: parseAsString, page: parseAsInteger },
+    { q: parseAsString, kelas: parseAsString, status: parseAsString, page: parseAsInteger, limit: parseAsInteger },
     { history: 'replace', shallow: false, startTransition: startLoading }
   );
   const [search, setSearch] = React.useState(filters.q);
@@ -773,7 +774,20 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
           emptyText="Tidak ada data murid yang sesuai."
           mobileLayout="stacked"
         />
-        <TablePagination page={page} pageSize={pageSize} total={total} />
+        <DataTablePagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          disabled={isLoading}
+          onPageChange={(nextPage) => {
+            const clamped = clampPage(nextPage, total, pageSize);
+            setQuery({ page: clamped <= 1 ? null : clamped });
+          }}
+          onPageSizeChange={(nextSize) => {
+            const valid = parsePageSize(nextSize);
+            setQuery({ limit: valid === DEFAULT_PAGE_SIZE ? null : valid, page: null });
+          }}
+        />
       </div>
 
       {/* Dialog lihat detail murid (read-only + avatar zoom) */}

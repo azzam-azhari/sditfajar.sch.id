@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isPathInFolder } from '@/lib/supabase/storage';
 import { roleHasAllPermissions } from '@/constants/permissions';
+import { clampPage, getPaginationRange, parsePage, parsePageSize } from '@/lib/pagination';
 import { ACHIEVEMENT_LEVELS, type AchievementLevel } from '@/validations/student-records.schema';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
@@ -10,38 +11,94 @@ import { AchievementsClient, type AchievementRow } from './_components/achieveme
 
 export const instant = false;
 
-const PAGE_SIZE = 20;
-
 export default async function PrestasiPage(props: {
-  searchParams: Promise<{ q?: string; tingkat?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; tingkat?: string; page?: string; limit?: string }>;
 }) {
   const { user, profile } = await requireRole(['super_admin', 'admin', 'guru', 'murid', 'wali_murid']);
   const params = await props.searchParams;
   const search = (params.q ?? '').trim();
   const level = params.tingkat && Object.hasOwn(ACHIEVEMENT_LEVELS, params.tingkat) ? (params.tingkat as AchievementLevel) : null;
-  const page = Math.max(1, parseInt(params.page || '1', 10) || 1);
-  const from = (page - 1) * PAGE_SIZE;
+  const page = parsePage(params.page);
+  const pageSize = parsePageSize(params.limit);
+  const { from, to } = getPaginationRange(page, pageSize);
 
   const isAdmin = roleHasAllPermissions(profile.role);
   const isStaff = isAdmin || profile.role === 'guru';
 
   const supabase = await createClient();
-  let query = supabase
-    .from('student_achievements')
-    .select('id, student_name, class_name, title, level, placement, achieved_on, description, photo_path, recorded_by', { count: 'exact' })
-    .order('achieved_on', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, from + PAGE_SIZE - 1);
-  if (search) query = query.ilike('student_name', `%${search.replace(/[\\%_]/g, '\\$&')}%`);
-  if (level) query = query.eq('level', level);
+  const buildSelectQuery = () => {
+    let query = supabase
+      .from('student_achievements')
+      .select('id, student_name, class_name, title, level, placement, achieved_on, description, photo_path, recorded_by', { count: 'exact' });
+    if (search) query = query.ilike('student_name', `%${search.replace(/[\\%_]/g, '\\$&')}%`);
+    if (level) query = query.eq('level', level);
+    return query;
+  };
 
-  const [{ data, count, error }, { data: students }] = await Promise.all([
-    query,
+  const buildCountQuery = () => {
+    let query = supabase.from('student_achievements').select('id', { count: 'exact', head: true });
+    if (search) query = query.ilike('student_name', `%${search.replace(/[\\%_]/g, '\\$&')}%`);
+    if (level) query = query.eq('level', level);
+    return query;
+  };
+
+  const [initialRes, { data: students }] = await Promise.all([
+    buildSelectQuery()
+      .order('achieved_on', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(from, to),
     isStaff ? supabase.rpc('student_record_options') : Promise.resolve({ data: [] }),
   ]);
-  if (error) {
-    console.error('[Prestasi] Gagal memuat data:', error.code, error.message);
+  if (initialRes.error && initialRes.error.code !== 'PGRST103') {
+    console.error('[Prestasi] Gagal memuat data:', initialRes.error.code, initialRes.error.message);
     return <EmptyState title="Data prestasi belum dapat dimuat" description="Coba muat ulang halaman. Bila berlanjut, hubungi admin sekolah." />;
+  }
+
+  let data = initialRes.data ?? [];
+  let total = initialRes.count ?? 0;
+  let effectivePage = page;
+
+  if (initialRes.error?.code === 'PGRST103') {
+    const countRes = await buildCountQuery();
+    if (countRes.error) {
+      console.error('[Prestasi] Gagal memuat data:', countRes.error.code, countRes.error.message);
+      return <EmptyState title="Data prestasi belum dapat dimuat" description="Coba muat ulang halaman. Bila berlanjut, hubungi admin sekolah." />;
+    }
+    total = countRes.count ?? 0;
+    effectivePage = clampPage(page, total, pageSize);
+    if (total > 0) {
+      const clampedRange = getPaginationRange(effectivePage, pageSize);
+      const clampedRes = await buildSelectQuery()
+        .order('achieved_on', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(clampedRange.from, clampedRange.to);
+      if (clampedRes.error) {
+        console.error('[Prestasi] Gagal memuat data:', clampedRes.error.code, clampedRes.error.message);
+        return <EmptyState title="Data prestasi belum dapat dimuat" description="Coba muat ulang halaman. Bila berlanjut, hubungi admin sekolah." />;
+      }
+      data = clampedRes.data ?? [];
+      total = clampedRes.count ?? total;
+    } else {
+      data = [];
+    }
+  } else {
+    const clampedPage = clampPage(page, total, pageSize);
+    if (total > 0 && page > clampedPage) {
+      effectivePage = clampedPage;
+      const clampedRange = getPaginationRange(effectivePage, pageSize);
+      const clampedRes = await buildSelectQuery()
+        .order('achieved_on', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(clampedRange.from, clampedRange.to);
+      if (clampedRes.error) {
+        console.error('[Prestasi] Gagal memuat data:', clampedRes.error.code, clampedRes.error.message);
+        return <EmptyState title="Data prestasi belum dapat dimuat" description="Coba muat ulang halaman. Bila berlanjut, hubungi admin sekolah." />;
+      }
+      data = clampedRes.data ?? [];
+      total = clampedRes.count ?? total;
+    } else if (total === 0) {
+      effectivePage = 1;
+    }
   }
 
   // Bucket privat: tautan foto dibuat untuk baris yang sudah lolos RLS, dan hanya untuk berkas di folder baris itu.
@@ -73,9 +130,9 @@ export default async function PrestasiPage(props: {
       />
       <AchievementsClient
         rows={rows}
-        total={count ?? 0}
-        page={page}
-        pageSize={PAGE_SIZE}
+        total={total}
+        page={effectivePage}
+        pageSize={pageSize}
         search={search}
         level={level}
         canCreate={isStaff}

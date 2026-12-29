@@ -11,7 +11,8 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DatePicker } from '@/components/common/date-picker';
 import { SearchableSelect, type SearchableOption } from '@/components/common/searchable-select';
 import { FileDropzone } from '@/components/common/file-dropzone';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -138,7 +139,7 @@ export function LeaveClient({
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
   const [, setQuery] = useQueryStates(
-    { q: parseAsString, status: parseAsString, kategori: parseAsString, page: parseAsInteger },
+    { q: parseAsString, status: parseAsString, kategori: parseAsString, page: parseAsInteger, limit: parseAsInteger },
     { shallow: false }
   );
 
@@ -447,7 +448,19 @@ export function LeaveClient({
           mobileCards
         />
 
-        <TablePagination page={page} pageSize={pageSize} total={total} />
+        <DataTablePagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={(nextPage) => {
+            const clamped = clampPage(nextPage, total, pageSize);
+            setQuery({ page: clamped <= 1 ? null : clamped });
+          }}
+          onPageSizeChange={(nextSize) => {
+            const valid = parsePageSize(nextSize);
+            setQuery({ limit: valid === DEFAULT_PAGE_SIZE ? null : valid, page: null });
+          }}
+        />
       </section>
 
       {/* Dialog Pengajuan Izin */}

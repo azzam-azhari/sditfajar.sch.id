@@ -10,7 +10,8 @@ import { DatePicker } from '@/components/common/date-picker';
 import { RowActionsMenu } from '@/components/common/row-actions-menu';
 import { SearchableSelect, type SearchableOption } from '@/components/common/searchable-select';
 import { StatCard } from '@/components/common/stat-card';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { TableSearch } from '@/components/common/table-search';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
@@ -90,6 +91,7 @@ export function ViolationsClient(props: Props) {
   const [editing, setEditing] = React.useState<ViolationRow | null>(null);
   const [form, setForm] = React.useState(emptyForm);
   const [toDelete, setToDelete] = React.useState<ViolationRow | null>(null);
+  const recapPagination = useTablePagination(props.recap);
 
   const patch = (values: Partial<typeof emptyForm>) => setForm((f) => ({ ...f, ...values }));
 
@@ -206,7 +208,7 @@ export function ViolationsClient(props: Props) {
                 : []),
             ]}
           />
-          <TablePagination page={props.page} pageSize={props.pageSize} total={props.total} />
+          <DataTablePagination page={props.page} pageSize={props.pageSize} total={props.total} />
         </TabsContent>
 
         <TabsContent value="rekap" className="space-y-4">
@@ -217,7 +219,7 @@ export function ViolationsClient(props: Props) {
           </div>
           <ZebraDataTable<RecapRow>
             mobileCards
-            data={props.recap}
+            data={recapPagination.paginatedItems}
             keyExtractor={(r) => r.studentId}
             emptyText="Belum ada poin pelanggaran pada periode ini."
             columns={[
@@ -226,6 +228,7 @@ export function ViolationsClient(props: Props) {
               { header: 'Total Poin', accessorKey: 'points', isMono: true, align: 'right' },
             ]}
           />
+          <DataTablePagination {...recapPagination.paginationProps} />
         </TabsContent>
       </Tabs>
 

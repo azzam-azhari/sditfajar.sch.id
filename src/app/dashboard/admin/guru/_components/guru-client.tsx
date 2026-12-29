@@ -21,7 +21,9 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { TeacherDetailDialog } from './teacher-detail-dialog';
 import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -375,6 +377,8 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
       return matchStatus && matchSearch;
     });
   }, [teachers, search, statusFilter]);
+
+  const pagination = useTablePagination(filteredTeachers);
 
   const run = <T,>(action: () => Promise<ActionResult<T>>, onSuccess?: (data: T) => void) => {
     startTransition(async () => {
@@ -753,13 +757,16 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
         }
       />
 
-      <ZebraDataTable
-        data={filteredTeachers}
-        columns={columns}
-        keyExtractor={(item) => item.id}
-        emptyText={teachers.length === 0 ? 'Belum ada data tenaga pendidik.' : 'Tidak ada guru yang sesuai pencarian.'}
-        mobileLayout="stacked"
-      />
+      <div className="space-y-3">
+        <ZebraDataTable
+          data={pagination.paginatedItems}
+          columns={columns}
+          keyExtractor={(item) => item.id}
+          emptyText={teachers.length === 0 ? 'Belum ada data tenaga pendidik.' : 'Tidak ada guru yang sesuai pencarian.'}
+          mobileLayout="stacked"
+        />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       {canManageAccounts && <ExcelImportDialog type="guru" open={importOpen} onOpenChange={setImportOpen} />}
 

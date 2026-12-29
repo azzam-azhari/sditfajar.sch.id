@@ -10,7 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createNewsAction, updateNewsAction } from '@/actions/news.actions';
+import { compressNewsCoverClient } from '@/lib/images/compress-image-client';
 import { applyMarkdown, type MarkdownAction } from '@/lib/markdown';
+import { CoverUploadField } from './cover-upload-field';
 import { MarkdownToolbar } from './markdown-toolbar';
 import { NewsPreview } from './news-preview';
 import type { NewsItem } from './berita-client';
@@ -49,25 +51,55 @@ export function NewsEditor({
   const [excerpt, setExcerpt] = React.useState(post?.excerpt ?? '');
   const [content, setContent] = React.useState(post?.content ?? '');
   const [coverFile, setCoverFile] = React.useState<File | null>(null);
+  const [coverOriginalSize, setCoverOriginalSize] = React.useState<number | null>(null);
+  const [isCompressingCover, setIsCompressingCover] = React.useState(false);
   const [removeCover, setRemoveCover] = React.useState(false);
   const [status, setStatus] = React.useState<'draft' | 'published'>(post?.status === 'published' ? 'published' : 'draft');
 
   // URL sementara untuk pratinjau file cover yang baru dipilih; dilepas saat diganti atau keluar halaman.
   const [coverObjectUrl, setCoverObjectUrl] = React.useState<string | null>(null);
   const coverUrlRef = React.useRef<string | null>(null);
-  const selectCover = (file: File | null) => {
+  const coverPickSeqRef = React.useRef(0);
+  const selectCover = (file: File | null, originalSize: number | null = null) => {
     if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current);
     coverUrlRef.current = file ? URL.createObjectURL(file) : null;
     setCoverObjectUrl(coverUrlRef.current);
     setCoverFile(file);
+    setCoverOriginalSize(originalSize);
+  };
+  const clearCover = () => {
+    coverPickSeqRef.current += 1;
+    setIsCompressingCover(false);
+    selectCover(null, null);
   };
   React.useEffect(
     () => () => {
+      coverPickSeqRef.current += 1;
       if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current);
     },
     []
   );
   const coverSrc = coverObjectUrl ?? (removeCover ? null : post?.cover_url ?? null);
+
+  const handleCoverSelect = async (file: File) => {
+    const invalid = coverError(file);
+    if (invalid) {
+      toast.error(invalid);
+      return;
+    }
+    const seq = ++coverPickSeqRef.current;
+    selectCover(file, null);
+    setRemoveCover(false);
+    setIsCompressingCover(true);
+
+    const result = await compressNewsCoverClient(file);
+    if (coverPickSeqRef.current !== seq) return;
+
+    setIsCompressingCover(false);
+    if (result.file !== file) {
+      selectCover(result.file, result.wasCompressed ? result.originalSize : null);
+    }
+  };
 
   // Slug otomatis dari judul hanya saat menulis berita baru.
   const handleTitleChange = (val: string) => {
@@ -97,6 +129,7 @@ export function NewsEditor({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCompressingCover) return;
     const invalidCover = coverError(coverFile);
     if (invalidCover) {
       toast.error(invalidCover);
@@ -118,7 +151,7 @@ export function NewsEditor({
           setContent('');
           setStatus('draft');
           setRemoveCover(false);
-          selectCover(null);
+          clearCover();
           formRef.current?.reset(); // input file cover tidak terkontrol
         }
         router.push(LIST_PATH);
@@ -187,32 +220,22 @@ export function NewsEditor({
 
         <div className="space-y-1.5">
           <Label htmlFor="news-cover" className="text-xs font-medium">
-            Foto Cover <span className="font-normal text-muted-foreground">(Opsional · JPG/PNG/WebP, maks. 5 MB)</span>
+            Foto Cover <span className="font-normal text-muted-foreground">(Opsional)</span>
           </Label>
-          <Input
+          <CoverUploadField
             id="news-cover"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
-              const invalid = coverError(file);
-              if (invalid) {
-                toast.error(invalid);
-                e.target.value = '';
-                selectCover(null);
-                return;
-              }
-              selectCover(file);
-              setRemoveCover(false);
-            }}
-            className="h-9 w-full cursor-pointer py-1 text-sm text-muted-foreground file:mr-3 file:h-7 file:cursor-pointer file:rounded-md file:border-0 file:bg-muted file:px-3 file:text-xs file:font-medium file:text-foreground"
+            file={coverFile}
+            previewSrc={coverSrc}
+            hasExistingCover={Boolean(post?.cover_url)}
+            markedForRemoval={removeCover}
+            compressing={isCompressingCover}
+            originalFileSize={coverOriginalSize}
+            disabled={isPending}
+            onSelectFile={handleCoverSelect}
+            onClearFile={clearCover}
+            onRemoveExisting={() => setRemoveCover(true)}
+            onUndoRemoveExisting={() => setRemoveCover(false)}
           />
-          {post?.cover_url && !coverFile && (
-            <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
-              <input type="checkbox" checked={removeCover} onChange={(e) => setRemoveCover(e.target.checked)} />
-              Hapus cover saat ini
-            </label>
-          )}
         </div>
 
         <div className="space-y-1.5">
@@ -243,7 +266,7 @@ export function NewsEditor({
           <Button asChild type="button" variant="outline" className="h-9">
             <Link href={LIST_PATH}>Batal</Link>
           </Button>
-          <Button type="submit" className="h-9" disabled={isPending}>
+          <Button type="submit" className="h-9" disabled={isPending || isCompressingCover}>
             {isPending ? 'Menyimpan...' : 'Simpan Artikel'}
           </Button>
         </div>

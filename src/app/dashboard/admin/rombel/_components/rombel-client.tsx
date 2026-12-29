@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { SearchableSelect } from '@/components/common/searchable-select';
 import { Badge } from '@/components/ui/badge';
@@ -89,6 +91,7 @@ export function RombelClient({
 }: RombelClientProps) {
   const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
+  const pagination = useTablePagination(classrooms);
   const [isPending, startTransition] = React.useTransition();
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<ClassroomItem | null>(null);
@@ -395,7 +398,10 @@ export function RombelClient({
         </Button>
       </div>
 
-      <ZebraDataTable data={classrooms} columns={columns} emptyText="Belum ada data rombel." />
+      <div className="space-y-3">
+        <ZebraDataTable data={pagination.paginatedItems} columns={columns} emptyText="Belum ada data rombel." />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       {/* Modal Tambah / Edit Rombel */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>

@@ -4,7 +4,9 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { CheckCircle2, MoreHorizontal, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -113,6 +115,7 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
   const [codeEdited, setCodeEdited] = React.useState(false);
   // Dialog hapus jabatan
   const [deleting, setDeleting] = React.useState<PositionItem | null>(null);
+  const pagination = useTablePagination(positions);
 
   const run = (action: () => Promise<ActionResult<unknown>>, onSuccess?: () => void) => {
     startTransition(async () => {
@@ -273,12 +276,13 @@ export function JabatanClient({ positions, permissions, holderCounts, canManageP
         </Button>
       </div>
       <ZebraDataTable
-        data={positions}
+        data={pagination.paginatedItems}
         columns={positionColumns}
         keyExtractor={(item) => item.id}
         emptyText="Belum ada jabatan."
         mobileCards
       />
+      <DataTablePagination {...pagination.paginationProps} />
 
       {/* Dialog buat/edit jabatan */}
       <Dialog open={form !== null} onOpenChange={(open) => !open && setForm(null)}>

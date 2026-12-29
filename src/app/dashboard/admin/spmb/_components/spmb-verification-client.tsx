@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useQueryState, parseAsString, parseAsInteger } from 'nuqs';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,8 +36,6 @@ import {
   Eye,
   UserCheck,
   FileText,
-  ChevronLeft,
-  ChevronRight,
   ExternalLink,
   RotateCcw,
   X,
@@ -136,6 +135,7 @@ interface SpmbVerificationClientProps {
   waves: { id: string; title: string; wave_number: number }[];
   classrooms: { id: string; name: string }[];
   totalCount: number;
+  page: number;
   pageSize: number;
 }
 
@@ -164,6 +164,7 @@ export function SpmbVerificationClient({
   waves,
   classrooms,
   totalCount,
+  page: serverPage,
   pageSize,
 }: SpmbVerificationClientProps) {
   // 1. URL State via nuqs (shallow: false untuk memicu fetch RSC)
@@ -182,7 +183,7 @@ export function SpmbVerificationClient({
     parseAsString.withDefault('all').withOptions({ shallow: false })
   );
 
-  const [page, setPage] = useQueryState(
+  const [, setPage] = useQueryState(
     'page',
     parseAsInteger.withDefault(1).withOptions({ shallow: false })
   );
@@ -213,9 +214,6 @@ export function SpmbVerificationClient({
   const [promotedCredentials, setPromotedCredentials] = React.useState<
     { name: string; login: string; initialPassword: string }[] | null
   >(null);
-
-  // Hitung total halaman
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   // Deteksi filter aktif & handler reset filter
   const hasActiveFilters = Boolean(
@@ -483,44 +481,20 @@ export function SpmbVerificationClient({
       </div>
 
       {/* Tabel Data Zebra Cross */}
-      <ZebraDataTable
-        data={applications}
-        columns={columns}
-        keyExtractor={(item) => item.id}
-        emptyText="Tidak ada formulir pendaftaran yang sesuai dengan kriteria filter."
-        mobileCards
-      />
+      <div className="space-y-3">
+        <ZebraDataTable
+          data={applications}
+          columns={columns}
+          keyExtractor={(item) => item.id}
+          emptyText="Tidak ada formulir pendaftaran yang sesuai dengan kriteria filter."
+          mobileCards
+        />
 
-      {/* Pagination Controls */}
-      <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground border-t border-border/60">
-        <div>
-          Halaman <strong className="text-foreground font-mono">{page}</strong> dari{' '}
-          <strong className="text-foreground font-mono">{totalPages}</strong>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage(Math.max(1, page - 1))}
-            disabled={page <= 1}
-            className="h-8 px-3 text-xs gap-1"
-          >
-            <ChevronLeft className="size-3.5" />
-            <span>Sebelumnya</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage(Math.min(totalPages, page + 1))}
-            disabled={page >= totalPages}
-            className="h-8 px-3 text-xs gap-1"
-          >
-            <span>Selanjutnya</span>
-            <ChevronRight className="size-3.5" />
-          </Button>
-        </div>
+        <DataTablePagination
+          page={serverPage}
+          pageSize={pageSize}
+          total={totalCount}
+        />
       </div>
 
       {/* Modal Detail Pendaftar & Verifikasi Status */}

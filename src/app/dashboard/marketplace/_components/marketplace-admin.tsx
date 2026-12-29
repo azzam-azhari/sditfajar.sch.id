@@ -17,7 +17,8 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { TablePagination } from '@/components/common/table-pagination';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import {
   cancelOrderAction, createProductAction, deleteProductAction, markOrderFulfilledAction, updateProductAction,
 } from '@/actions/marketplace.actions';
@@ -84,6 +85,7 @@ export function MarketplaceAdmin({
   const [cover, setCover] = React.useState<File | null>(null);
   const [digital, setDigital] = React.useState<File | null>(null);
   const [toDelete, setToDelete] = React.useState<ProductRow | null>(null);
+  const productPagination = useTablePagination(products);
   const update = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const run = (fn: () => Promise<{ success: boolean; message?: string; error?: string }>, after?: () => void) =>
@@ -134,9 +136,9 @@ export function MarketplaceAdmin({
         </Button>
       </div>
 
-      <TabsContent value="produk">
+      <TabsContent value="produk" className="space-y-3">
         <ZebraDataTable<ProductRow>
-          data={products}
+          data={productPagination.paginatedItems}
           keyExtractor={(p) => p.id}
           emptyText="Belum ada produk."
           columns={[
@@ -184,6 +186,7 @@ export function MarketplaceAdmin({
             },
           ]}
         />
+        <DataTablePagination {...productPagination.paginationProps} />
       </TabsContent>
 
       <TabsContent value="pesanan" className="space-y-3">
@@ -272,7 +275,7 @@ export function MarketplaceAdmin({
             },
           ]}
         />
-        <TablePagination page={orderPage.page} pageSize={orderPage.pageSize} total={orderPage.total} />
+        <DataTablePagination page={orderPage.page} pageSize={orderPage.pageSize} total={orderPage.total} />
       </TabsContent>
 
       <Dialog open={open} onOpenChange={setOpen}>

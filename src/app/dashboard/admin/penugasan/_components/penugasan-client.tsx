@@ -1,7 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
+import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -76,6 +78,7 @@ export function PenugasanClient({
   semesters,
 }: PenugasanClientProps) {
   const [assignments, setAssignments] = React.useState<AssignmentItem[]>(initialAssignments);
+  const pagination = useTablePagination(assignments);
   const [isPending, startTransition] = React.useTransition();
   const [isAddOpen, setIsAddOpen] = React.useState(false);
 
@@ -226,13 +229,16 @@ export function PenugasanClient({
         </Button>
       </div>
 
-      <ZebraDataTable
-        data={assignments}
-        columns={columns}
-        keyExtractor={(a) => a.id}
-        emptyText="Belum ada penugasan mengajar."
-        mobileCards
-      />
+      <div className="space-y-3">
+        <ZebraDataTable
+          data={pagination.paginatedItems}
+          columns={columns}
+          keyExtractor={(a) => a.id}
+          emptyText="Belum ada penugasan mengajar."
+          mobileCards
+        />
+        <DataTablePagination {...pagination.paginationProps} />
+      </div>
 
       {/* Modal Tambah Penugasan */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>

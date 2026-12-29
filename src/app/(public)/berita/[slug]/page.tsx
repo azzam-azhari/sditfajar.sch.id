@@ -201,18 +201,35 @@ export default async function DetailBeritaPage({ params }: DetailBeritaPageProps
                   <li key={news.slug}>
                     <Link
                       href={`/berita/${news.slug}`}
-                      className="group block space-y-1.5 px-5 py-4 transition-colors hover:bg-muted/40"
+                      className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5 sm:py-4"
                     >
-                      <span className="text-[11px] font-medium uppercase tracking-wide text-primary">
-                        {news.category}
-                      </span>
-                      <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
-                        {news.title}
-                      </h3>
-                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Calendar className="h-3 w-3" />
-                        {news.date}
-                      </p>
+                      <div className="relative aspect-[4/3] w-20 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/30 xl:w-24">
+                        {news.coverUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={news.coverUrl}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex size-full items-center justify-center text-muted-foreground/70">
+                            <Newspaper className="size-5" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <span className="block text-[11px] font-medium uppercase tracking-wide text-primary">
+                          {news.category}
+                        </span>
+                        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+                          {news.title}
+                        </h3>
+                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Calendar className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{news.date}</span>
+                        </p>
+                      </div>
                     </Link>
                   </li>
                 ))}

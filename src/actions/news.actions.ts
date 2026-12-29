@@ -9,17 +9,35 @@ import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
 import { randomUUID } from 'crypto';
 import { newsPostSchema, NewsPostInput } from '@/validations/news.schema';
-import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
+import { contentMatchesMime, deleteStorageFile, uploadStorageFile, validateFileServer } from '@/lib/supabase/storage';
+import { compressNewsCoverBuffer, toWebpFilename } from '@/lib/images/compress-news-cover';
 
 const NEWS_STAFF_ROLES: UserRole[] = ['super_admin', 'admin', 'guru'];
 const NEWS_DASHBOARD_PATH = '/dashboard/berita';
 
 type CoverChange = { file: File | null; remove: boolean };
 
-/** Unggah cover baru ke bucket publik `images` di bawah `news/<id>/`. */
+/** Kompres dan unggah cover baru sebagai WebP ke bucket publik `images` di bawah `news/<id>/`. */
 async function uploadNewsCover(file: File, newsId: string): Promise<{ cover_url: string; cover_path: string }> {
-  const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const res = await uploadStorageFile('images', `news/${newsId}/${randomUUID()}-${safe}`, await file.arrayBuffer(), file.name, file.type, file.size);
+  const rawBuffer = Buffer.from(await file.arrayBuffer());
+  const validation = validateFileServer(file.name, file.type, rawBuffer.byteLength, 'images');
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
+  if (!contentMatchesMime(rawBuffer.subarray(0, 16), file.type)) {
+    throw new Error('Isi berkas tidak sesuai dengan formatnya. Pastikan berkas tidak rusak atau diganti ekstensinya.');
+  }
+
+  const { buffer, mimeType } = await compressNewsCoverBuffer(rawBuffer);
+  const webpName = toWebpFilename(file.name);
+  const res = await uploadStorageFile(
+    'images',
+    `news/${newsId}/${randomUUID()}-${webpName}`,
+    buffer,
+    webpName,
+    mimeType,
+    buffer.byteLength
+  );
   return { cover_url: res.publicUrl ?? '', cover_path: res.path };
 }
 

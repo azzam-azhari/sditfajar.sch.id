@@ -3,13 +3,13 @@ import { createClient } from '@/lib/supabase/server';
 import { getTeacherContext } from '@/lib/data/lms';
 import { HOMEROOM_POSITION_CODE } from '@/constants/permissions';
 import { jakartaToday, monthRange, resolveMonthYearFilter } from '@/lib/date';
+import { clampPage, getPaginationRange, parsePage, parsePageSize } from '@/lib/pagination';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
 import { SavingsClient, type SavingRow, type RosterItem, type RecapRow } from './_components/savings-client';
 
 export const instant = false;
 
-const PAGE_SIZE = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type StudentRef = { nis: string; profiles: { name: string } | null } | null;
@@ -38,7 +38,7 @@ const toRow = (r: SavingDbRow): SavingRow => ({
 const SAVING_SELECT = 'id, student_id, type, amount, saving_date, notes, students(nis, profiles(name))';
 
 export default async function TabunganPage(props: {
-  searchParams: Promise<{ kelas?: string; tab?: string; tanggal?: string; murid?: string; bulan?: string; tahun?: string; page?: string }>;
+  searchParams: Promise<{ kelas?: string; tab?: string; tanggal?: string; murid?: string; bulan?: string; tahun?: string; page?: string; limit?: string }>;
 }) {
   const { user, profile } = await requireRole(['super_admin', 'admin', 'guru']);
   const params = await props.searchParams;
@@ -85,23 +85,24 @@ export default async function TabunganPage(props: {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.tanggal ?? '') ? (params.tanggal as string) : today;
   const studentFilter = params.murid && UUID.test(params.murid) ? params.murid : null;
   const { year, month } = resolveMonthYearFilter(params, today);
-  const page = Math.max(1, parseInt(params.page || '1', 10) || 1);
-  const from = (page - 1) * PAGE_SIZE;
+  const page = parsePage(params.page);
+  const pageSize = parsePageSize(params.limit);
+  const { from, to } = getPaginationRange(page, pageSize);
 
-  let history = supabase
-    .from('student_savings')
-    .select(SAVING_SELECT, { count: 'exact' })
-    .eq('classroom_id', selected.id)
-    .order('saving_date', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, from + PAGE_SIZE - 1);
-  if (studentFilter) history = history.eq('student_id', studentFilter);
-  if (year) {
-    const { start, end } = month ? monthRange(`${year}-${month}`) : { start: `${year}-01-01`, end: `${year}-12-31` };
-    history = history.gte('saving_date', start).lte('saving_date', end);
-  }
+  const buildHistoryQuery = (headOnly = false) => {
+    let history = supabase
+      .from('student_savings')
+      .select(headOnly ? 'id' : SAVING_SELECT, headOnly ? { count: 'exact', head: true } : { count: 'exact' })
+      .eq('classroom_id', selected.id);
+    if (studentFilter) history = history.eq('student_id', studentFilter);
+    if (year) {
+      const { start, end } = month ? monthRange(`${year}-${month}`) : { start: `${year}-01-01`, end: `${year}-12-31` };
+      history = history.gte('saving_date', start).lte('saving_date', end);
+    }
+    return history;
+  };
 
-  const [{ data: members }, { data: recapRows }, { data: dayRows }, { data: historyRows, count }] = await Promise.all([
+  const [{ data: members }, { data: recapRows }, { data: dayRows }, initialHistoryRes] = await Promise.all([
     supabase
       .from('class_students')
       .select('student_id, students(nis, profiles(name))')
@@ -112,8 +113,46 @@ export default async function TabunganPage(props: {
     canWrite
       ? supabase.from('student_savings').select(SAVING_SELECT).eq('classroom_id', selected.id).eq('saving_date', date).order('created_at')
       : Promise.resolve({ data: [] }),
-    history,
+    buildHistoryQuery()
+      .order('saving_date', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(from, to),
   ]);
+
+  let historyRows = initialHistoryRes.data ?? [];
+  let historyTotal = initialHistoryRes.count ?? 0;
+  let effectivePage = page;
+
+  if (initialHistoryRes.error?.code === 'PGRST103') {
+    const countRes = await buildHistoryQuery(true);
+    historyTotal = countRes.count ?? 0;
+    effectivePage = clampPage(page, historyTotal, pageSize);
+    if (historyTotal > 0) {
+      const clampedRange = getPaginationRange(effectivePage, pageSize);
+      const clampedRes = await buildHistoryQuery()
+        .order('saving_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(clampedRange.from, clampedRange.to);
+      historyRows = clampedRes.data ?? [];
+      historyTotal = clampedRes.count ?? historyTotal;
+    } else {
+      historyRows = [];
+    }
+  } else {
+    const clampedPage = clampPage(page, historyTotal, pageSize);
+    if (historyTotal > 0 && page > clampedPage) {
+      effectivePage = clampedPage;
+      const clampedRange = getPaginationRange(effectivePage, pageSize);
+      const clampedRes = await buildHistoryQuery()
+        .order('saving_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .range(clampedRange.from, clampedRange.to);
+      historyRows = clampedRes.data ?? [];
+      historyTotal = clampedRes.count ?? historyTotal;
+    } else if (historyTotal === 0) {
+      effectivePage = 1;
+    }
+  }
 
   const roster: RosterItem[] = ((members ?? []) as unknown as MemberRow[])
     .map((m) => ({ studentId: m.student_id, nis: m.students?.nis ?? '-', name: m.students?.profiles?.name ?? '-' }))
@@ -152,10 +191,10 @@ export default async function TabunganPage(props: {
         date={date}
         roster={roster}
         dayRows={((dayRows ?? []) as unknown as SavingDbRow[]).map(toRow)}
-        history={((historyRows ?? []) as unknown as SavingDbRow[]).map(toRow)}
-        historyTotal={count ?? 0}
-        pageSize={PAGE_SIZE}
-        page={page}
+        history={(historyRows as unknown as SavingDbRow[]).map(toRow)}
+        historyTotal={historyTotal}
+        pageSize={pageSize}
+        page={effectivePage}
         studentFilter={studentFilter}
         monthFilter={month}
         yearFilter={year}
