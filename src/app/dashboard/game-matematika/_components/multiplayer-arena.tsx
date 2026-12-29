@@ -328,6 +328,9 @@ export function MultiplayerArena({
   }, []);
 
   React.useEffect(() => {
+    endedRef.current = false;
+    p1LockedRef.current = false;
+    p2LockedRef.current = false;
     return () => {
       endedRef.current = true;
       clearTimers();
@@ -762,11 +765,12 @@ export function MultiplayerArena({
         )}
       </div>
 
-      {/* Petunjuk Keyboard Laptop (desktop only) */}
-      <p className="hidden text-center text-xs text-muted-foreground lg:block">
-        Kontrol Keyboard 1 Laptop: <strong>{p1Name}</strong> pakai tombol{' '}
+      {/* Petunjuk Klik / Sentuh & Keyboard */}
+      <p className="text-center text-xs text-muted-foreground">
+        Klik/sentuh langsung tombol jawaban di atas, atau pakai keyboard:{' '}
+        <strong>{p1Name}</strong>{' '}
         <kbd className="rounded bg-sky-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-sky-800 dark:bg-sky-900/60 dark:text-sky-200">Q W A S</kbd>{' '}
-        · <strong>{p2Name}</strong> pakai tombol{' '}
+        · <strong>{p2Name}</strong>{' '}
         <kbd className="rounded bg-orange-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-orange-800 dark:bg-orange-900/60 dark:text-orange-200">I O K L</kbd>
       </p>
     </div>

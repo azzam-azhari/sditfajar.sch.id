@@ -389,7 +389,7 @@ export function ClockCanteenLobby({
                   <div className="space-y-1">
                     <label htmlFor="cc-duel-p1" className="flex items-center gap-1.5 text-xs font-bold text-sky-700 dark:text-sky-300">
                       <span className="inline-flex size-4 items-center justify-center rounded bg-sky-500 text-[10px] font-black text-white">1</span>
-                      Pemain 1 (Q/W/A/S)
+                      Pemain 1 (Klik / Q W A S)
                     </label>
                     <Input
                       id="cc-duel-p1"
@@ -403,7 +403,7 @@ export function ClockCanteenLobby({
                   <div className="space-y-1">
                     <label htmlFor="cc-duel-p2" className="flex items-center gap-1.5 text-xs font-bold text-orange-700 dark:text-orange-300">
                       <span className="inline-flex size-4 items-center justify-center rounded bg-orange-500 text-[10px] font-black text-white">2</span>
-                      Pemain 2 (I/O/K/L)
+                      Pemain 2 (Klik / I O K L)
                     </label>
                     <Input
                       id="cc-duel-p2"

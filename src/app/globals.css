@@ -284,12 +284,18 @@
   .game-btn-3d {
     --btn-3d-depth: 4px;
     --btn-3d-ledge: #cbd5e1;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
     box-shadow: 0 var(--btn-3d-depth) 0 0 var(--btn-3d-ledge);
     transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
       background-color 140ms ease,
       border-color 140ms ease,
       filter 140ms ease;
+  }
+  .game-btn-3d:disabled {
+    cursor: default;
   }
   .game-btn-3d-sm {
     --btn-3d-depth: 3px;
