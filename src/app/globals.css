@@ -130,6 +130,24 @@
     @apply font-sans;
   }
 
+  /* Pulihkan cursor pointer pada elemen interaktif (Tailwind v4 preflight memakai cursor: default) */
+  button:not(:disabled):not([aria-disabled="true"]):not([data-disabled=""]):not([data-disabled="true"]),
+  [role="button"]:not(:disabled):not([aria-disabled="true"]):not([data-disabled=""]):not([data-disabled="true"]),
+  summary,
+  select:not(:disabled),
+  input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"]):not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Pseudo-element dipisah agar browser yang tidak mengenalinya tidak membatalkan rule utama */
+  input[type="file"]:not(:disabled)::file-selector-button {
+    cursor: pointer;
+  }
+
+  input:not(:disabled)::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+
   /* Minimalist Global Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;

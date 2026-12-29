@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
+import { roleHasAllPermissions } from '@/constants/permissions';
 import { createClient } from '@/lib/supabase/server';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { dbError, validationError, writeAudit } from '@/lib/actions/helpers';
@@ -85,8 +86,7 @@ export async function submitAttendanceCorrectionAction(
 export async function reviewAttendanceCorrectionAction(
   input: ReviewAttendanceCorrectionInput
 ): Promise<ActionResult<void>> {
-  const teacher = await requireTeacher();
-  if ('success' in teacher) return teacher;
+  const { user, profile } = await requireUser();
   const parsed = reviewAttendanceCorrectionSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
 
@@ -99,6 +99,21 @@ export async function reviewAttendanceCorrectionAction(
       error: 'Anda tidak memiliki hak akses Kelola Presensi Guru untuk memproses pengajuan koreksi.',
       code: 'FORBIDDEN',
     };
+  }
+
+  // Cegah self-approval untuk non-admin (selaras dengan trigger DB migrasi 050).
+  if (!roleHasAllPermissions(profile.role)) {
+    const [{ data: myTeacher }, { data: target }] = await Promise.all([
+      supabase.from('teachers').select('id').eq('profile_id', user.id).maybeSingle(),
+      supabase.from('teacher_attendance_corrections').select('teacher_id').eq('id', parsed.data.id).maybeSingle(),
+    ]);
+    if (myTeacher && target && target.teacher_id === myTeacher.id) {
+      return {
+        success: false,
+        error: 'Anda tidak dapat menyetujui atau menolak pengajuan koreksi absen milik sendiri.',
+        code: 'FORBIDDEN',
+      };
+    }
   }
 
   const { data, error } = await supabase

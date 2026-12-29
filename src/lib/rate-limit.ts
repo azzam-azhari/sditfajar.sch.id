@@ -12,6 +12,12 @@ export const RATE_LIMITS = {
   leaveRequest: { max: 10, windowSeconds: 60 * 60 }, // 10 pengajuan perizinan / jam / guru
   attendanceCorrection: { max: 15, windowSeconds: 60 * 60 }, // 15 pengajuan koreksi absen / jam / guru
   forcedPasswordChange: { max: 5, windowSeconds: 15 * 60 }, // 5 ganti password wajib / 15 menit / akun
+  avatarUpload: { max: 15, windowSeconds: 60 * 60 }, // 15 unggahan foto profil / jam / akun
+  newsWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 simpan berita / jam / akun
+  achievementUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan foto prestasi / jam / akun
+  excelImport: { max: 20, windowSeconds: 60 * 60 }, // 20 validasi/impor Excel / jam / akun
+  loginIdentifier: { max: 8, windowSeconds: 15 * 60 }, // 8 percobaan login / 15 menit / identitas
+  loginIp: { max: 40, windowSeconds: 15 * 60 }, // 40 percobaan login / 15 menit / IP
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -27,7 +33,11 @@ export async function getClientIp(): Promise<string> {
  * Fail-open: bila fungsi belum tersedia atau error, aksi tetap diizinkan dan peringatan dicatat,
  * agar gangguan rate limiter tidak memblokir pendaftaran/pengumpulan yang sah.
  */
-export async function allowRequest(name: RateLimitName, subject: string): Promise<boolean> {
+export async function allowRequest(
+  name: RateLimitName,
+  subject: string,
+  options: { failClosed?: boolean } = {}
+): Promise<boolean> {
   const { max, windowSeconds } = RATE_LIMITS[name];
   const { data, error } = await createAdminClient().rpc('hit_rate_limit', {
     p_key: `${name}:${subject}`.slice(0, 200),
@@ -36,7 +46,7 @@ export async function allowRequest(name: RateLimitName, subject: string): Promis
   });
   if (error) {
     console.warn(`[RateLimit] ${name} tidak aktif:`, error.message);
-    return true;
+    return options.failClosed ? false : true;
   }
   return data !== false;
 }

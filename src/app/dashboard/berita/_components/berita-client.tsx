@@ -2,12 +2,12 @@
 
 import * as React from 'react';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { SearchInput } from '@/components/common/search-input';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { deleteNewsAction } from '@/actions/news.actions';
-import { Plus, Edit, Trash2, Globe, MoreHorizontal, Search, X, RotateCcw, ImageIcon } from 'lucide-react';
+import { Plus, Edit, Trash2, Globe, MoreHorizontal, RotateCcw, ImageIcon } from 'lucide-react';
 import Link from 'next/link';
 
 export interface NewsItem {
@@ -272,32 +272,16 @@ export function BeritaClient({
     <div className="space-y-4">
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         <div className="flex flex-1 flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-          <div className="relative flex-1 min-w-0 sm:min-w-52 sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari judul, slug, atau penerbit..."
-              aria-label="Cari artikel berita"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                pagination.resetPage();
-              }}
-              className="h-9 pl-8 pr-8 text-xs"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Hapus pencarian"
-                onClick={() => {
-                  setSearch('');
-                  pagination.resetPage();
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            containerClassName="flex-1 min-w-0 sm:min-w-52 sm:max-w-xs"
+            placeholder="Cari judul, slug, atau penerbit..."
+            aria-label="Cari artikel berita"
+            value={search}
+            onValueChange={(next) => {
+              setSearch(next);
+              pagination.resetPage();
+            }}
+          />
 
           <Select
             value={effectiveAuthorFilter}

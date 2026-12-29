@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { BookOpen, CalendarCheck, ClipboardList, GraduationCap } from 'lucide-react';
 import { requireRole } from '@/lib/supabase/auth-helpers';
-import { getStudentContext } from '@/lib/data/lms';
+import { getActiveSemester, getStudentContext } from '@/lib/data/lms';
 import {
   averageAssignmentScore, getAnnouncements, getAttendance, getClassMaterials, getStudentAssignments,
   getTodaySchedule, summarizeAttendance,
@@ -25,10 +25,12 @@ export default async function MuridDashboardPage() {
 
   const classroomId = student.classroom?.id ?? null;
   const month = jakartaMonth();
+  const activeSemester = await getActiveSemester();
+  const semesterId = activeSemester?.id ?? null;
   const [schedule, materials, assignments, attendance, announcements] = await Promise.all([
     getTodaySchedule(classroomId),
-    getClassMaterials(classroomId, 5),
-    getStudentAssignments(student.studentId, classroomId),
+    getClassMaterials(classroomId, 5, semesterId),
+    getStudentAssignments(student.studentId, classroomId, semesterId),
     getAttendance(student.studentId, month),
     getAnnouncements(5),
   ]);

@@ -207,6 +207,7 @@ export async function getInvoiceRecap(
     p_status: f.status,
     p_type: f.type || 'all',
     p_class_id: UUID_RE.test(f.classId) ? f.classId : null,
+    p_academic_year_id: UUID_RE.test(f.academicYearId ?? '') ? f.academicYearId! : null,
     p_month: MONTH_RE.test(f.month) ? f.month : '',
     p_from: DATE_RE.test(f.from) ? f.from : null,
     p_to: DATE_RE.test(f.to) ? f.to : null,

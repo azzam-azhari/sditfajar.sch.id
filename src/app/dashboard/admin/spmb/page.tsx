@@ -116,7 +116,12 @@ export default async function AdminSpmbVerificationPage(props: PageProps) {
   ] = await Promise.all([
     buildQuery().order('created_at', { ascending: false }).range(from, to),
     supabase.from('admission_waves').select('id, title, wave_number').order('wave_number'),
-    supabase.from('classrooms').select('id, name').eq('is_active', true),
+    supabase
+      .from('classrooms')
+      .select('id, name, academic_years!inner(is_active)')
+      .eq('is_active', true)
+      .eq('academic_years.is_active', true)
+      .order('name'),
   ]);
 
   if (initialRes.error && initialRes.error.code !== 'PGRST103') {

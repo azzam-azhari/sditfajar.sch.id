@@ -1,5 +1,5 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
-import { getStudentContext } from '@/lib/data/lms';
+import { getActiveSemester, getStudentContext } from '@/lib/data/lms';
 import { averageAssignmentScore, getFinalGrades, getStudentAssignments } from '@/lib/data/student-overview';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
@@ -13,8 +13,9 @@ export default async function MuridNilaiPage() {
   const student = await getStudentContext(user.id);
   if (!student) return <EmptyState title="Data murid belum terhubung" description="Hubungi admin sekolah." />;
 
+  const activeSemester = await getActiveSemester();
   const [assignments, finals] = await Promise.all([
-    getStudentAssignments(student.studentId, student.classroom?.id ?? null),
+    getStudentAssignments(student.studentId, student.classroom?.id ?? null, activeSemester?.id ?? null),
     getFinalGrades(student.studentId),
   ]);
   const graded = assignments.filter((a) => a.submission?.status === 'graded');

@@ -6,9 +6,10 @@ import { debounce, useQueryStates } from 'nuqs';
 import { toast } from 'sonner';
 import {
   AlertTriangle, Banknote, CalendarClock, CheckCircle2, Download, Eye,
-  FileText, FilterX, MoreHorizontal, Pencil, Receipt, Search, Wallet, XCircle,
+  FileText, FilterX, MoreHorizontal, Pencil, Receipt, Wallet, XCircle,
 } from 'lucide-react';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { SearchInput } from '@/components/common/search-input';
 import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
@@ -122,11 +123,13 @@ function SummaryCard({
 
 export function InvoiceRecap({
   recap,
+  academicYears,
   classrooms,
   canManage,
   actions,
 }: {
   recap: FinanceRecapView;
+  academicYears: { id: string; name: string; is_active: boolean }[];
   classrooms: { id: string; name: string }[];
   canManage: boolean;
   actions: InvoiceRecapActions;
@@ -139,18 +142,19 @@ export function InvoiceRecap({
 
   const { rows: items, total, all, summary, page, pageSize, pageCount, today } = recap;
 
-  const hasFilter = !!(params.q || params.status !== 'all' || params.jenis !== 'all' || params.kelas !== 'all' || params.bulan || params.dari || params.sampai);
+  const hasFilter = !!(params.q || params.status !== 'all' || params.jenis !== 'all' || params.kelas !== 'all' || params.ta !== 'active' || params.bulan || params.dari || params.sampai);
   /** Ubah filter dan kembali ke halaman 1. */
   const setFilter = (patch: Partial<typeof params>) => setParams({ ...patch, hal: 1 });
   const resetFilters = () => {
     setSearchDraft('');
-    setParams({ q: '', status: 'all', jenis: 'all', kelas: 'all', bulan: '', dari: '', sampai: '', hal: 1 });
+    setParams({ q: '', status: 'all', jenis: 'all', kelas: 'all', ta: 'active', bulan: '', dari: '', sampai: '', hal: 1 });
   };
 
   const exportCsv = () =>
     startExport(async () => {
       const res = await exportInvoiceRecapCsvAction({
         q: params.q, status: params.status, type: params.jenis, classId: params.kelas,
+        academicYearId: params.ta,
         month: params.bulan, from: params.dari, to: params.sampai,
       });
       if (!res.success) {
@@ -194,20 +198,19 @@ export function InvoiceRecap({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="recap-q" className="text-xs">Cari</Label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                id="recap-q"
-                type="search"
-                placeholder="Nama murid, NIS, nomor atau judul tagihan…"
-                className="h-9 pl-8 text-xs"
-                value={searchDraft}
-                onChange={(e) => {
-                  setSearchDraft(e.target.value);
-                  setParams({ q: e.target.value, hal: 1 }, { limitUrlUpdates: debounce(300) });
-                }}
-              />
-            </div>
+            <SearchInput
+              id="recap-q"
+              placeholder="Nama murid, NIS, nomor atau judul tagihan…"
+              value={searchDraft}
+              onValueChange={(next) => {
+                setSearchDraft(next);
+                setParams({ q: next, hal: 1 }, { limitUrlUpdates: debounce(300) });
+              }}
+              onClear={() => {
+                setSearchDraft('');
+                setParams({ q: '', hal: 1 });
+              }}
+            />
           </div>
           <div className="space-y-1.5">
             <Label id="recap-status-label" className="text-xs">Status</Label>
@@ -225,6 +228,24 @@ export function InvoiceRecap({
               <SelectContent>
                 <SelectItem value="all" className="text-xs">Semua jenis</SelectItem>
                 {[...INVOICE_TYPES, 'marketplace'].map((t) => <SelectItem key={t} value={t} className="text-xs">{INVOICE_TYPE_LABELS[t]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label id="recap-year-label" className="text-xs">Tahun ajaran</Label>
+            <Select value={params.ta} onValueChange={(v) => setFilter({ ta: v, kelas: 'all' })}>
+              <SelectTrigger aria-labelledby="recap-year-label" className="h-9 w-full text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active" className="text-xs">
+                  Tahun Ajaran Aktif
+                  {academicYears.find((y) => y.is_active) ? ` (${academicYears.find((y) => y.is_active)!.name})` : ''}
+                </SelectItem>
+                <SelectItem value="all" className="text-xs">Semua Tahun Ajaran</SelectItem>
+                {academicYears.map((y) => (
+                  <SelectItem key={y.id} value={y.id} className="text-xs">
+                    {y.name} {y.is_active ? '(Aktif)' : ''}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

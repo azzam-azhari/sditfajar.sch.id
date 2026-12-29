@@ -1,11 +1,14 @@
 import { createClient } from '@/lib/supabase/server';
 import { classroomOf, getInvoiceRecap, getInvoices, getProofsForInvoices, type InvoiceRow } from '@/lib/data/payment';
+import { getAcademicYearOptions } from '@/lib/data/reference';
 import { jakartaMonth, jakartaToday } from '@/lib/date';
 import { clampPage, parsePage, parsePageSize } from '@/lib/pagination';
 import { FinanceConsole, type FinanceInvoice } from './finance-console';
 import { loadRecapParams } from './invoice-recap-params';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const toFinanceInvoice = (i: InvoiceRow): FinanceInvoice => ({
   id: i.id,
@@ -34,7 +37,20 @@ export async function FinanceConsoleSection({
   canManageInvoices: boolean;
   searchParams: SearchParams;
 }) {
-  const params = await loadRecapParams(searchParams);
+  const [params, academicYears] = await Promise.all([
+    loadRecapParams(searchParams),
+    getAcademicYearOptions(),
+  ]);
+  const activeYear = academicYears.find((y) => y.is_active) ?? null;
+  const resolvedAcademicYearId =
+    params.ta === 'all'
+      ? undefined
+      : params.ta === 'active'
+        ? activeYear?.id
+        : UUID_RE.test(params.ta)
+          ? params.ta
+          : activeYear?.id;
+
   const pageSize = parsePageSize(params.limit);
   const requestedPage = parsePage(params.hal);
   const today = jakartaToday();
@@ -43,21 +59,23 @@ export async function FinanceConsoleSection({
     status: params.status,
     type: params.jenis,
     classId: params.kelas,
+    academicYearId: resolvedAcademicYearId,
     month: params.bulan,
     from: params.dari,
     to: params.sampai,
   };
   const supabase = await createClient();
 
+  let classroomsQuery = supabase.from('classrooms').select('id, name').order('name');
+  if (resolvedAcademicYearId) {
+    classroomsQuery = classroomsQuery.eq('academic_year_id', resolvedAcademicYearId);
+  }
+
   const [firstRecap, pendingInvoices, { data: classrooms }, { data: students }] = await Promise.all([
     getInvoiceRecap(filters, today, { page: requestedPage, pageSize }),
     // Tab verifikasi: hanya tagihan yang menunggu verifikasi bukti transfer.
     getInvoices({ status: 'pending' }, { throwOnError: true }),
-    supabase
-      .from('classrooms')
-      .select('id, name, academic_years!inner(is_active)')
-      .eq('academic_years.is_active', true)
-      .order('name'),
+    classroomsQuery,
     canManageInvoices
       ? supabase.from('students').select('id, nis, profiles(name)').eq('is_active', true).order('nis')
       : Promise.resolve({ data: [] }),
@@ -80,6 +98,7 @@ export async function FinanceConsoleSection({
         .map(toFinanceInvoice)
         .filter((i) => i.proofs.some((p) => p.status === 'pending'))}
       canManageInvoices={canManageInvoices}
+      academicYears={academicYears}
       classrooms={(classrooms ?? []).map((c) => ({ id: c.id as string, name: c.name as string }))}
       students={((students ?? []) as unknown as { id: string; nis: string; profiles: { name: string } | null }[]).map((s) => ({
         id: s.id,

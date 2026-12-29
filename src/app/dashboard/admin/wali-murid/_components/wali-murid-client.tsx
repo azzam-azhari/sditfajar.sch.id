@@ -12,7 +12,6 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
   Sparkles,
   Star,
   Trash2,
@@ -20,6 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
+import { SearchInput } from '@/components/common/search-input';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
@@ -1610,16 +1610,14 @@ function ParentChildrenEditor({
           Tautkan Anak / Murid Baru
         </p>
 
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-          <Input
-            aria-label="Cari murid"
-            placeholder="Cari nama, NIS, atau rombel murid..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 text-xs h-8 bg-background"
-          />
-        </div>
+        <SearchInput
+          size="sm"
+          aria-label="Cari murid"
+          placeholder="Cari nama, NIS, atau rombel murid..."
+          value={search}
+          onValueChange={setSearch}
+          className="bg-background"
+        />
 
         <ul
           role="listbox"

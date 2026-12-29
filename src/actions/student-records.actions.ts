@@ -2,6 +2,8 @@
 
 import { randomUUID } from 'crypto';
 import { requireRole } from '@/lib/supabase/auth-helpers';
+import { roleHasAllPermissions } from '@/constants/permissions';
+import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { createClient } from '@/lib/supabase/server';
 import { deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
 import { dbError, invalidIdError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
@@ -57,7 +59,7 @@ export async function createAchievementAction(
   input: AchievementInput,
   file: File | null
 ): Promise<ActionResult<void>> {
-  await requireRole([...STAFF]);
+  const { user } = await requireRole([...STAFF]);
   const parsed = achievementSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
 
@@ -65,6 +67,9 @@ export async function createAchievementAction(
   const id = randomUUID();
   let photoPath: string | null = null;
   if (file && file.size > 0) {
+    if (!(await allowRequest('achievementUpload', user.id))) {
+      return rateLimitedError('Terlalu banyak unggahan foto prestasi. Silakan coba lagi beberapa saat lagi.');
+    }
     const uploaded = await uploadPhoto(id, file);
     if (typeof uploaded !== 'string') return uploaded;
     photoPath = uploaded;
@@ -86,17 +91,25 @@ export async function updateAchievementAction(
   file: File | null,
   removePhoto: boolean
 ): Promise<ActionResult<void>> {
-  await requireRole([...STAFF]);
+  const { user, profile } = await requireRole([...STAFF]);
   const parsed = achievementUpdateSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
 
   const { id, ...fields } = parsed.data;
   const supabase = await createClient();
-  const { data: current } = await supabase.from('student_achievements').select('photo_path').eq('id', id).maybeSingle();
+  const { data: current } = await supabase
+    .from('student_achievements')
+    .select('photo_path, recorded_by')
+    .eq('id', id)
+    .maybeSingle();
   if (!current) return notAllowed;
+  if (!roleHasAllPermissions(profile.role) && current.recorded_by !== user.id) return notAllowed;
 
   let newPath: string | null = null;
   if (file && file.size > 0) {
+    if (!(await allowRequest('achievementUpload', user.id))) {
+      return rateLimitedError('Terlalu banyak unggahan foto prestasi. Silakan coba lagi beberapa saat lagi.');
+    }
     const uploaded = await uploadPhoto(id, file);
     if (typeof uploaded !== 'string') return uploaded;
     newPath = uploaded;

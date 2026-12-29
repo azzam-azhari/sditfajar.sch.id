@@ -57,7 +57,7 @@ export interface FinalGradeView {
   score: number;
   description: string | null;
   subjects: { name: string } | null;
-  semesters: { name: string } | null;
+  semesters: { name: string; academic_years: { name: string } | null } | null;
 }
 
 export interface AttendanceView {
@@ -90,8 +90,12 @@ export async function getTodaySchedule(classroomId: string | null): Promise<Toda
   return withTeacherNames((data ?? []) as unknown as (Omit<TodaySlot, 'teachers'> & { teacher_id: string })[]);
 }
 
-export async function getClassMaterials(classroomId: string | null, limit?: number): Promise<MaterialView[]> {
-  if (!classroomId) return [];
+export async function getClassMaterials(
+  classroomId: string | null,
+  limit?: number,
+  semesterId?: string | null
+): Promise<MaterialView[]> {
+  if (!classroomId || semesterId === null) return [];
   const supabase = await createClient();
   let query = supabase
     .from('materials')
@@ -99,20 +103,27 @@ export async function getClassMaterials(classroomId: string | null, limit?: numb
     .eq('classroom_id', classroomId)
     .eq('status', 'published')
     .order('published_at', { ascending: false, nullsFirst: false });
+  if (semesterId) query = query.eq('semester_id', semesterId);
   if (limit) query = query.limit(limit);
   const { data } = await query;
   return (data ?? []) as unknown as MaterialView[];
 }
 
-export async function getStudentAssignments(studentId: string, classroomId: string | null): Promise<AssignmentView[]> {
-  if (!classroomId) return [];
+export async function getStudentAssignments(
+  studentId: string,
+  classroomId: string | null,
+  semesterId?: string | null
+): Promise<AssignmentView[]> {
+  if (!classroomId || semesterId === null) return [];
   const supabase = await createClient();
-  const { data: assignments } = await supabase
+  let query = supabase
     .from('assignments')
     .select('id, title, description, instructions, file_path, status, due_at, allow_late_submission, late_tolerance_minutes, max_score, subjects(name)')
     .eq('classroom_id', classroomId)
     .in('status', ['published', 'closed'])
     .order('due_at', { ascending: true, nullsFirst: false });
+  if (semesterId) query = query.eq('semester_id', semesterId);
+  const { data: assignments } = await query;
   const ids = (assignments ?? []).map((a) => a.id);
   const { data: submissions } = ids.length
     ? await supabase
@@ -141,14 +152,17 @@ export async function getStudentAssignments(studentId: string, classroomId: stri
   });
 }
 
-export async function getFinalGrades(studentId: string): Promise<FinalGradeView[]> {
+export async function getFinalGrades(studentId: string, semesterId?: string | null): Promise<FinalGradeView[]> {
+  if (semesterId === null) return [];
   const supabase = await createClient();
-  const { data } = await supabase
+  let query = supabase
     .from('grades')
-    .select('id, score, description, subjects(name), semesters(name)')
+    .select('id, score, description, subjects(name), semesters(name, academic_years(name))')
     .eq('student_id', studentId)
     .eq('grade_type', 'final')
     .order('created_at', { ascending: false });
+  if (semesterId) query = query.eq('semester_id', semesterId);
+  const { data } = await query;
   return ((data ?? []) as unknown as FinalGradeView[]).map((g) => ({ ...g, score: Number(g.score) }));
 }
 

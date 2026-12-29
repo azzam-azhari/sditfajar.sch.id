@@ -2,7 +2,7 @@
 
 import { createStaffUser, generateTemporaryPassword } from '@/lib/actions/staff-user';
 import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
-import { writeAudit, invalidIdError } from '@/lib/actions/helpers';
+import { dbError, writeAudit, invalidIdError } from '@/lib/actions/helpers';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -51,7 +51,7 @@ export async function updateSchoolSettingsAction(
       .eq('id', existing.id);
 
     if (error) {
-      return { success: false, error: error.message, code: 'SERVER_ERROR' };
+      return dbError(error, 'Gagal memperbarui pengaturan sekolah.');
     }
   } else {
     const { error } = await supabase.from('school_settings').insert({
@@ -65,7 +65,7 @@ export async function updateSchoolSettingsAction(
     });
 
     if (error) {
-      return { success: false, error: error.message, code: 'SERVER_ERROR' };
+      return dbError(error, 'Gagal menyimpan pengaturan sekolah.');
     }
   }
 
@@ -89,7 +89,7 @@ async function setSchoolLogoUrl(logoUrl: string | null): Promise<ActionResult<vo
   const { error } = existing
     ? await supabase.from('school_settings').update({ logo_url: logoUrl }).eq('id', existing.id)
     : await supabase.from('school_settings').insert({ logo_url: logoUrl });
-  if (error) return { success: false, error: error.message, code: 'SERVER_ERROR' };
+  if (error) return dbError(error, 'Gagal memperbarui logo sekolah.');
   revalidatePath('/', 'layout');
   return { success: true, data: undefined };
 }
@@ -170,7 +170,7 @@ export async function toggleUserActiveStatusAction(
     .eq('id', targetUserId);
 
   if (error) {
-    return { success: false, error: error.message, code: 'SERVER_ERROR' };
+    return dbError(error, 'Gagal memperbarui status aktif pengguna.');
   }
 
   // Guru nonaktif tidak boleh muncul di pilihan wali kelas/penugasan maupun hitungan dashboard,
@@ -181,7 +181,18 @@ export async function toggleUserActiveStatusAction(
       .update({ is_active: isActive })
       .eq('profile_id', targetUserId);
     if (teacherError) {
-      return { success: false, error: teacherError.message, code: 'SERVER_ERROR' };
+      return dbError(teacherError, 'Gagal menyinkronkan status aktif guru.');
+    }
+  }
+
+  // Murid nonaktif tidak boleh muncul di daftar murid aktif (mis. student_record_options).
+  if (targetProfile.role === 'murid') {
+    const { error: studentError } = await adminClient
+      .from('students')
+      .update({ is_active: isActive })
+      .eq('profile_id', targetUserId);
+    if (studentError) {
+      return dbError(studentError, 'Gagal menyinkronkan status aktif murid.');
     }
   }
 
@@ -239,7 +250,8 @@ export async function resetUserPasswordAction(
   });
 
   if (authError) {
-    return { success: false, error: authError.message, code: 'SERVER_ERROR' };
+    console.error('[SuperAdmin] Gagal mereset password auth:', authError.message);
+    return { success: false, error: 'Gagal mereset kata sandi pengguna.', code: 'SERVER_ERROR' };
   }
 
   // Wajibkan ganti password saat login

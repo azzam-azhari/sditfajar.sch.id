@@ -324,7 +324,7 @@ export function MarketplaceAdmin({
               <Label htmlFor="p-cover" className="text-xs">Cover (opsional)</Label>
               <Input id="p-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setCover(e.target.files?.[0] ?? null)} />
             </div>
-            <label className="flex items-center gap-2 text-xs">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-xs">
               <Checkbox checked={form.published} onCheckedChange={(v) => update('published', v === true)} />
               Tampilkan di katalog
             </label>

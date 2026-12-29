@@ -1,5 +1,44 @@
 # Audit manajemen-sekolah — 2026-12-10
 
+## 0. Pembaruan Audit 2026-12-29
+
+### Ringkasan status temuan 2026-12-10
+- **Selesai:** S1 (`024_auth_sync_inactive_default.sql`), S2 (`025_spmb_no_public_insert.sql`), S4 (`updatePasswordAction` + rate limit `changePasswordAction`), S5 (`isPathInFolder` + expiry 300 dtk + guard DB `submit_payment_proof`), S6 (`030_position_no_self_escalation.sql` & `position_permissions_super_admin`), S8 (`029_audit_logs_no_client_insert.sql`), S10/S11 (`z.guid()`, guard reset super admin, `/api/rekap-presensi-guru`), S13 (`src/lib/env.ts`), S14 (magic bytes di `uploadStorageFile`, `upsert: false`, limit bucket `marketplace-files` disamakan ke 10 MB), P1 (React `cache()`), P2 (proxy skip route publik), P4 (`Promise.all`), P5/P6 (pagination & cache referensi), P7/P8/P11 (index FK, initplan, split write policies), P10 (`next/dynamic` Calendar), T1 (`eslint.config.mjs`), T2 (`Database` types generik), T3 (Vitest v5), T5 (`.github/workflows/ci.yml`), T6 (0 warning lint).
+
+### Perbaikan baru (Audit 2026-12-29)
+- **Supabase (`050_security_perf_hardening.sql`, `051_revoke_public_is_admin_or_super.sql`, `052_split_marketplace_products_read.sql`):**
+  - Pecah policy SELECT `admission_waves` & `marketplace_products` menjadi `anon` vs `authenticated` dan cabut `EXECUTE` dari `PUBLIC`/`anon` pada `public.is_admin_or_super()` (menutup Advisor `0028` & `0006` tanpa merusak prerender `/marketplace`).
+  - Perbaiki `auth_rls_initplan` pada policy `"Student achievements read"` (menutup Advisor `0003`).
+  - Larang self-approval pada trigger `enforce_teacher_attendance_correction_integrity()`.
+  - Tambah validasi prefix `<invoice_id>/` dan anti-traversal pada RPC `public.submit_payment_proof()`.
+  - Tambah 12 index FK prioritas (`assignments`, `grades`, `materials`, `schedules`, `teaching_assignments`, `classrooms`, `teacher_positions`, `student_savings`).
+  - Samakan `file_size_limit` bucket `marketplace-files` ke `10485760` byte (10 MB).
+  - Hapus 1 akun orphan di `auth.users` (`3dfecd7e-a441-4dfe-88d7-a94d3d387c51`) tanpa baris di `profiles`.
+- **Aplikasi & API:**
+  - `reviewAttendanceCorrectionAction` mendukung admin/super admin dan menolak self-approval non-admin.
+  - `/api/import/template` memeriksa `is_active` & `must_change_password`.
+  - `parseExcelRows` memeriksa magic bytes ZIP dan batas struktural (`1005` baris, `50` kolom); `validateExcelAction` & `commitCsvBatchAction` diberi rate limit `excelImport`.
+  - Rate limit atomik (`hit_rate_limit`, fail-closed) dipakai di login & ganti password; upload foto profil, berita, dan prestasi diberi rate limit; `updateAchievementAction` cek kepemilikan sebelum upload.
+  - `toggleUserActiveStatusAction` menyinkronkan `students.is_active` untuk role `murid`.
+  - `generateTemporaryPassword()` dan NIS/password awal SPMB menggunakan CSPRNG (`crypto.randomInt`) dengan cek tabrakan NIS.
+  - `src/actions/news.actions.ts` dan `src/actions/super-admin.actions.ts` memakai `dbError()` agar pesan internal DB tidak bocor.
+  - `src/lib/seo/site.ts` mendukung fallback `NEXT_PUBLIC_SITE_URL` selain `NEXT_PUBLIC_APP_URL`.
+  - `next.config.ts`: `allowedDevOrigins` ngrok via env `NGROK_DEV_ORIGIN`, `experimental.agentFeedback` dev-only, CSP non-dashboard diperkuat menjadi `object-src 'none'; base-uri 'self'; frame-ancestors 'none'`.
+  - `npm audit fix` menutup kerentanan moderat `postcss-selector-parser` dan `semver`.
+- **QA:**
+  - Perluasan `tests/integration/rls-idor.test.ts` (tabungan, prestasi, pelanggaran, koreksi absen anti self-approval, `*_personal_data`, path guard `submit_payment_proof`, revoke `anon` `is_admin_or_super`).
+  - Perluasan `tests/e2e/roles.ts` & `tests/e2e/access.spec.ts` (rute `/dashboard/tabungan`, `/dashboard/prestasi`, `/dashboard/pelanggaran`, `/dashboard/profil`, `/dashboard/super-admin/roles`, `/dashboard/wali-murid/tabungan`, dan `/api/import/template` → 401).
+
+### Masih menunggu tindakan manual / fase berikutnya
+- **Manual Supabase Dashboard:** Aktifkan **Leaked Password Protection** dan pastikan **"Allow new users to sign up"** tetap nonaktif.
+- **Manual Vercel Dashboard:** Samakan `NEXT_PUBLIC_APP_URL` (hapus/ganti `NEXT_PUBLIC_SITE_URL`), hapus `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` yang tidak dipakai, pasang custom domain `sditfajar.sch.id`, dan pertimbangkan `GOOGLE_SITE_VERIFICATION` / Web Analytics.
+- **SEO Go-Live:** Lengkapi `SCHOOL.telephone` dan `SCHOOL.sameAs` di `src/lib/seo/site.ts`.
+- **Fase berikutnya (sengaja ditunda):**
+  - **S7:** Persempit policy SELECT luas pada `profiles`, `teachers`, dan `class_students` (butuh penyesuaian query lintas role).
+  - **Supply-chain `exceljs`:** Pantau rilis upstream untuk menutup advisori `unzipper` (`GHSA-2756-j7rr-9464`, High) dan `uuid` (Moderate).
+
+---
+
 ## 1. Ringkasan: penyebab utama lambat
 1. **Auth dihitung ulang berkali-kali per navigasi.** Proxy (`getUser` + query profil) → layout (`getUser` + profil `select('*')` + jabatan) → page `requireRole` (`getUser` 2× + profil). Tidak ada React `cache()`, jadi ≥4 panggilan Auth + 3 query profil berjalan berurutan sebelum data halaman diambil.
 2. **Proxy memanggil `getUser()` di semua route**, termasuk halaman publik statis (beranda, profil, berita), padahal hasilnya tidak dipakai di sana.

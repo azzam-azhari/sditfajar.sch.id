@@ -373,3 +373,271 @@ describe('Berita sekolah (news_posts, migrasi 049)', () => {
     expect(waliIns.error).not.toBeNull();
   });
 });
+
+describe('Hardening audit 2026-12-29 (tabungan, prestasi, pelanggaran, koreksi absen, personal data, RPC)', () => {
+  const VIOLATION_DATE = '2026-12-22'; // Selasa lalu
+  const SAVING_DATE = '2026-12-21'; // Senin lalu (hindari bentrok dengan tabungan uji lain)
+  const CORRECTION_DATE = '2026-12-22'; // Selasa lalu
+  let tempGuru: TempUser;
+  let tempPrincipal: TempUser;
+  let qaViolationId: string;
+  let qaAchievementId: string;
+  let qaClassroomId: string | undefined;
+  let qaSavingId: string | undefined;
+  let principalTeacherId: string | undefined;
+  let principalPositionLinkId: string | undefined;
+  let principalCorrectionId: string | undefined;
+  let unpaidInvoiceId: string | undefined;
+  let unpaidInvoiceAmount: number | undefined;
+
+  beforeAll(async () => {
+    [tempGuru, tempPrincipal] = await Promise.all([
+      createTempUser('guru'),
+      createTempUser('guru'),
+    ]);
+
+    const { data: sitiUser } = await guruSiti.auth.getUser();
+    const { data: classRow } = await service
+      .from('class_students')
+      .select('classroom_id')
+      .eq('student_id', fx.studentId)
+      .eq('status', 'active')
+      .is('left_at', null)
+      .limit(1)
+      .maybeSingle();
+    qaClassroomId = classRow?.classroom_id as string | undefined;
+
+    if (qaClassroomId) {
+      const { data: sav } = await service
+        .from('student_savings')
+        .insert({
+          student_id: fx.studentId,
+          classroom_id: qaClassroomId,
+          type: 'deposit',
+          amount: 5000,
+          saving_date: SAVING_DATE,
+          recorded_by: sitiUser.user!.id,
+          notes: 'QA-IT tabungan',
+        })
+        .select('id')
+        .single();
+      qaSavingId = sav?.id as string | undefined;
+    }
+
+    const { data: viol, error: vErr } = await service
+      .from('student_violations')
+      .insert({
+        student_id: fx.studentId,
+        student_name: 'QA Murid',
+        class_name: 'QA',
+        category: 'ringan',
+        points: 5,
+        occurred_on: VIOLATION_DATE,
+        description: 'QA-IT pelanggaran',
+        recorded_by: sitiUser.user!.id,
+      })
+      .select('id')
+      .single();
+    if (vErr || !viol) throw new Error(`Gagal membuat pelanggaran uji: ${vErr?.message}`);
+    qaViolationId = viol.id;
+
+    const { data: ach, error: aErr } = await service
+      .from('student_achievements')
+      .insert({
+        student_id: fx.studentId,
+        student_name: 'QA Murid',
+        class_name: 'QA',
+        title: 'QA-IT prestasi',
+        level: 'sekolah',
+        achieved_on: VIOLATION_DATE,
+        recorded_by: sitiUser.user!.id,
+      })
+      .select('id')
+      .single();
+    if (aErr || !ach) throw new Error(`Gagal membuat prestasi uji: ${aErr?.message}`);
+    qaAchievementId = ach.id;
+
+    // Siapkan temp guru berjabatan kepala_sekolah (memegang presensi.kelola) untuk uji anti self-approval.
+    const [{ data: pTeacher }, { data: kpPos }] = await Promise.all([
+      service.from('teachers').select('id').eq('profile_id', tempPrincipal.id).single(),
+      service.from('positions').select('id').eq('code', 'kepala_sekolah').single(),
+    ]);
+    principalTeacherId = pTeacher?.id as string | undefined;
+    if (principalTeacherId && kpPos?.id) {
+      const { data: posLink } = await service
+        .from('teacher_positions')
+        .insert({ teacher_id: principalTeacherId, position_id: kpPos.id, is_active: true })
+        .select('id')
+        .single();
+      principalPositionLinkId = posLink?.id as string | undefined;
+
+      const { data: att, error: attErr } = await service.from('teacher_attendances').insert({
+        teacher_id: principalTeacherId,
+        attendance_date: CORRECTION_DATE,
+        session: 'check_in',
+        recorded_at: `${CORRECTION_DATE}T00:15:00.000Z`,
+        status: 'late',
+        recorded_by: tempPrincipal.id,
+      }).select('id').single();
+      if (attErr || !att) throw new Error(`Gagal membuat presensi uji: ${attErr?.message}`);
+      // enforce_teacher_attendance_integrity() menimpa tanggal/jam ke sekarang saat INSERT;
+      // admin (lolos is_admin_or_super) menyesuaikannya ke tanggal uji hari kerja berstatus late.
+      const { error: attUpdErr } = await admin
+        .from('teacher_attendances')
+        .update({
+          attendance_date: CORRECTION_DATE,
+          recorded_at: `${CORRECTION_DATE}T00:15:00.000Z`,
+          status: 'late',
+        })
+        .eq('id', att.id);
+      if (attUpdErr) throw new Error(`Gagal menyesuaikan presensi uji: ${attUpdErr.message}`);
+
+      // Ajukan sebagai tempPrincipal (atau admin) agar trigger memvalidasi snapshot jam awal.
+      const { data: corr, error: corrErr } = await tempPrincipal.client
+        .from('teacher_attendance_corrections')
+        .insert({
+          teacher_id: principalTeacherId,
+          attendance_date: CORRECTION_DATE,
+          requested_check_in: '06:55:00',
+          reason: 'QA-IT koreksi mandiri',
+        })
+        .select('id')
+        .single();
+      if (corrErr || !corr) throw new Error(`Gagal membuat koreksi uji: ${corrErr?.message}`);
+      principalCorrectionId = corr.id;
+    }
+
+    // Tagihan unpaid milik muridQa untuk uji path guard submit_payment_proof
+    const { data: unpaid } = await service
+      .from('payment_invoices')
+      .select('id, amount')
+      .eq('student_id', fx.studentId)
+      .eq('status', 'unpaid')
+      .limit(1)
+      .maybeSingle();
+    unpaidInvoiceId = unpaid?.id as string | undefined;
+    unpaidInvoiceAmount = unpaid?.amount !== undefined ? Number(unpaid.amount) : undefined;
+  });
+
+  afterAll(async () => {
+    if (qaSavingId) await service.from('student_savings').delete().eq('id', qaSavingId);
+    if (qaViolationId) await service.from('student_violations').delete().eq('id', qaViolationId);
+    if (qaAchievementId) await service.from('student_achievements').delete().eq('id', qaAchievementId);
+    if (principalCorrectionId) await service.from('teacher_attendance_corrections').delete().eq('id', principalCorrectionId);
+    if (principalTeacherId) {
+      await service.from('teacher_attendances').delete().eq('teacher_id', principalTeacherId);
+    }
+    if (principalPositionLinkId) await service.from('teacher_positions').delete().eq('id', principalPositionLinkId);
+    await removeTempUsers([tempGuru, tempPrincipal]);
+  });
+
+  it('anon tidak dapat memanggil RPC public.is_admin_or_super()', async () => {
+    const { error } = await anon.rpc('is_admin_or_super');
+    expect(error?.message).toMatch(/permission denied/i);
+  });
+
+  it('anon dapat membaca katalog marketplace & gelombang SPMB aktif tanpa error fungsi is_admin_or_super', async () => {
+    const [mp, aw] = await Promise.all([
+      anon.from('marketplace_products').select('id').limit(5),
+      anon.from('admission_waves').select('id').limit(5),
+    ]);
+    expect(mp.error).toBeNull();
+    expect(aw.error).toBeNull();
+  });
+
+  it('tabungan: wali lain tidak dapat membaca tabungan anak wali QA; guru bukan wali kelas tidak dapat menulis', async () => {
+    if (qaSavingId) {
+      expect((await countRows(waliQa, 'student_savings', 'id', qaSavingId)).n).toBe(1);
+      expect((await countRows(waliSeed, 'student_savings', 'id', qaSavingId)).n).toBe(0);
+    }
+    if (qaClassroomId) {
+      const { error } = await tempGuru.client.from('student_savings').insert({
+        student_id: fx.studentId,
+        classroom_id: qaClassroomId,
+        type: 'deposit',
+        amount: 1000,
+        saving_date: '2026-12-23',
+        notes: 'QA-IT unauthorized',
+      });
+      expect(error).not.toBeNull();
+    }
+  });
+
+  it('pelanggaran & prestasi: murid/wali lain tidak bisa baca pelanggaran; guru lain tidak bisa ubah/hapus', async () => {
+    expect((await countRows(muridQa, 'student_violations', 'id', qaViolationId)).n).toBe(1);
+    expect((await countRows(waliQa, 'student_violations', 'id', qaViolationId)).n).toBe(1);
+    expect((await countRows(muridSeed, 'student_violations', 'id', qaViolationId)).n).toBe(0);
+    expect((await countRows(waliSeed, 'student_violations', 'id', qaViolationId)).n).toBe(0);
+
+    const vUpd = await tempGuru.client.from('student_violations').update({ description: 'hack' }).eq('id', qaViolationId).select('id');
+    const vDel = await tempGuru.client.from('student_violations').delete().eq('id', qaViolationId).select('id');
+    expect(vUpd.data ?? []).toHaveLength(0);
+    expect(vDel.data ?? []).toHaveLength(0);
+
+    const aUpd = await tempGuru.client.from('student_achievements').update({ title: 'hack' }).eq('id', qaAchievementId).select('id');
+    const aDel = await tempGuru.client.from('student_achievements').delete().eq('id', qaAchievementId).select('id');
+    expect(aUpd.data ?? []).toHaveLength(0);
+    expect(aDel.data ?? []).toHaveLength(0);
+  });
+
+  it('koreksi absen: guru lain tidak dapat membaca; pemegang presensi.kelola tidak dapat menyetujui koreksi sendiri', async () => {
+    expect(principalCorrectionId).toBeDefined();
+    expect((await countRows(tempGuru.client, 'teacher_attendance_corrections', 'id', principalCorrectionId!)).n).toBe(0);
+
+    const { error } = await tempPrincipal.client
+      .from('teacher_attendance_corrections')
+      .update({ status: 'approved', review_note: 'self-approve attempt' })
+      .eq('id', principalCorrectionId!);
+    expect(error?.message).toMatch(/milik sendiri/i);
+  });
+
+  it('*_personal_data: akun lain tidak dapat membaca biodata sensitif orang lain', async () => {
+    const [{ data: sp }, { data: tp }, { data: pp }] = await Promise.all([
+      service.from('student_personal_data').select('student_id').eq('student_id', fx.studentId).limit(1).maybeSingle(),
+      service.from('teacher_personal_data').select('teacher_id').limit(1).maybeSingle(),
+      service.from('parent_personal_data').select('parent_id').limit(1).maybeSingle(),
+    ]);
+    if (sp) {
+      const { data } = await muridSeed.from('student_personal_data').select('student_id').eq('student_id', sp.student_id);
+      const { data: wData } = await waliSeed.from('student_personal_data').select('student_id').eq('student_id', sp.student_id);
+      const { data: gData } = await tempGuru.client.from('student_personal_data').select('student_id').eq('student_id', sp.student_id);
+      expect(data ?? []).toHaveLength(0);
+      expect(wData ?? []).toHaveLength(0);
+      expect(gData ?? []).toHaveLength(0);
+    }
+    if (tp) {
+      const { data } = await tempGuru.client.from('teacher_personal_data').select('teacher_id').eq('teacher_id', tp.teacher_id);
+      expect(data ?? []).toHaveLength(0);
+    }
+    if (pp) {
+      const { data } = await waliSeed.from('parent_personal_data').select('parent_id').eq('parent_id', pp.parent_id);
+      expect(data ?? []).toHaveLength(0);
+    }
+  });
+
+  it('submit_payment_proof menolak path di luar folder invoice dan traversal', async () => {
+    if (!unpaidInvoiceId || unpaidInvoiceAmount === undefined) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const bad1 = await waliQa.rpc('submit_payment_proof', {
+      p_invoice_id: unpaidInvoiceId,
+      p_file_path: '00000000-0000-0000-0000-000000000000/fake.pdf',
+      p_amount: unpaidInvoiceAmount,
+      p_transfer_date: today,
+      p_sender_name: 'QA Test',
+      p_sender_bank: 'BSI',
+      p_notes: '',
+    });
+    expect(bad1.error?.message).toMatch(/Path berkas bukti pembayaran tidak valid/i);
+
+    const bad2 = await waliQa.rpc('submit_payment_proof', {
+      p_invoice_id: unpaidInvoiceId,
+      p_file_path: `${unpaidInvoiceId}/../secret.pdf`,
+      p_amount: unpaidInvoiceAmount,
+      p_transfer_date: today,
+      p_sender_name: 'QA Test',
+      p_sender_bank: 'BSI',
+      p_notes: '',
+    });
+    expect(bad2.error?.message).toMatch(/Path berkas bukti pembayaran tidak valid/i);
+  });
+});

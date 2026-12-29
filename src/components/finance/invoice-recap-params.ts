@@ -14,6 +14,8 @@ export const recapParams = {
   status: parseAsStringLiteral(RECAP_STATUSES).withDefault('all'),
   jenis: parseAsString.withDefault('all'),
   kelas: parseAsString.withDefault('all'),
+  /** 'active' = tahun ajaran aktif, 'all' = semua tahun ajaran, atau UUID tahun ajaran. */
+  ta: parseAsString.withDefault('active'),
   bulan: parseAsString.withDefault(''),
   dari: parseAsString.withDefault(''),
   sampai: parseAsString.withDefault(''),

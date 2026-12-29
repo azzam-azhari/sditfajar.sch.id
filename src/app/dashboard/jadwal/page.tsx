@@ -1,5 +1,6 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveAcademicYear } from '@/lib/data/reference';
 import {
   getActiveSemester, getParentChildren, getStudentContext, getTeacherContext, resolveSelectedChild,
 } from '@/lib/data/lms';
@@ -71,15 +72,23 @@ export default async function JadwalPage(props: { searchParams: Promise<{ kelas?
     );
   }
 
-  // GURU: jadwal mengajar sendiri
+  // GURU: jadwal mengajar sendiri (khusus rombel tahun ajaran aktif)
   if (profile.role === 'guru') {
-    const ctx = await getTeacherContext(user.id);
-    const { data } = ctx
-      ? await supabase.from('schedules').select(SCHEDULE_SELECT).eq('teacher_id', ctx.teacherId).order('start_time')
-      : { data: [] };
+    const [ctx, activeYear] = await Promise.all([getTeacherContext(user.id), getActiveAcademicYear()]);
+    const { data } =
+      ctx && activeYear
+        ? await supabase
+            .from('schedules')
+            .select(
+              'id, day_of_week, start_time, end_time, room, classroom_id, subject_id, teacher_id, classrooms!inner(name, academic_year_id), subjects(name), teachers(profiles(name))'
+            )
+            .eq('teacher_id', ctx.teacherId)
+            .eq('classrooms.academic_year_id', activeYear.id)
+            .order('start_time')
+        : { data: [] };
     return (
       <div className="space-y-6">
-        <PageHeader title="Jadwal Mengajar" description="Jadwal mingguan seluruh kelas yang Anda ampu." />
+        <PageHeader title="Jadwal Mengajar" description="Jadwal mingguan seluruh kelas yang Anda ampu pada tahun ajaran aktif." />
         <WeeklySchedule slots={(data ?? []) as unknown as ScheduleSlot[]} showClass />
       </div>
     );

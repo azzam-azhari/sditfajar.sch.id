@@ -35,4 +35,12 @@ describe('parseExcelRows', () => {
   it('menolak berkas yang bukan xlsx', async () => {
     await expect(parseExcelRows(new TextEncoder().encode('bukan zip').buffer, HEADERS)).rejects.toThrow('tidak dapat dibaca');
   });
+
+  it('menolak sheet dengan jumlah kolom melebihi batas', async () => {
+    const buffer = await workbookBuffer((s) => {
+      const row = [...HEADERS, ...Array.from({ length: 50 }, (_, i) => `col_${i}`)];
+      s.addRow(row);
+    });
+    await expect(parseExcelRows(buffer, HEADERS)).rejects.toThrow('Jumlah kolom Excel melebihi batas');
+  });
 });

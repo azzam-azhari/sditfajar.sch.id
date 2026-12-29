@@ -1,5 +1,9 @@
 import 'server-only';
 import ExcelJS from 'exceljs';
+import { detectFileKind } from '@/lib/supabase/storage';
+
+const MAX_EXCEL_ROWS = 1005;
+const MAX_EXCEL_COLS = 50;
 
 /** Ubah nilai sel Excel menjadi teks: tanggal → YYYY-MM-DD, formula → hasilnya, rich text → teksnya. */
 function cellText(value: ExcelJS.CellValue): string {
@@ -15,14 +19,17 @@ function cellText(value: ExcelJS.CellValue): string {
 }
 
 /**
- * Baca sheet pertama berkas .xlsx menjadi baris berkunci header huruf kecil (bentuk sama dengan
- * parseCsv, sehingga validasi import dipakai bersama). Baris kosong dilewati.
+ * Baca sheet pertama berkas .xlsx menjadi baris berkunci header huruf kecil. Baris kosong dilewati.
  * Melempar Error berpesan bahasa Indonesia bila berkas rusak, kosong, atau header tidak lengkap.
  */
 export async function parseExcelRows(
   buffer: ArrayBuffer,
   requiredHeaders: string[]
 ): Promise<Record<string, string>[]> {
+  const bytes = new Uint8Array(buffer);
+  if (detectFileKind(bytes.subarray(0, 16)) !== 'zip') {
+    throw new Error('Berkas Excel tidak dapat dibaca. Pastikan formatnya .xlsx yang valid.');
+  }
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(buffer);
@@ -31,6 +38,12 @@ export async function parseExcelRows(
   }
   const sheet = workbook.worksheets[0];
   if (!sheet) throw new Error('Berkas Excel tidak memiliki sheet.');
+  if (sheet.rowCount > MAX_EXCEL_ROWS) {
+    throw new Error(`Jumlah baris Excel melebihi batas (${MAX_EXCEL_ROWS} baris). Pecah berkas menjadi beberapa bagian.`);
+  }
+  if (sheet.columnCount > MAX_EXCEL_COLS) {
+    throw new Error(`Jumlah kolom Excel melebihi batas (${MAX_EXCEL_COLS} kolom). Gunakan template terbaru.`);
+  }
 
   const headers: string[] = [];
   sheet.getRow(1).eachCell({ includeEmpty: true }, (cell, col) => {

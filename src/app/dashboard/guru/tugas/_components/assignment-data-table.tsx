@@ -18,10 +18,8 @@ import {
   MoreVertical,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Users,
-  X,
 } from 'lucide-react';
 import {
   columnFilteringFeature,
@@ -51,7 +49,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
+import { SearchInput } from '@/components/common/search-input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -399,26 +397,13 @@ export function AssignmentDataTable({
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         {/* Mobile (< md): baris 1 search lebar penuh, baris 2 filter + tombol Tugas Baru */}
         <div className="flex flex-col gap-2 md:hidden">
-          <div className="relative w-full">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Cari tugas, kelas, atau mapel..."
-              className="h-9 pr-8 pl-8 text-xs"
-              aria-label="Cari tugas"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange('')}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                aria-label="Hapus pencarian"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            containerClassName="w-full"
+            value={search}
+            onValueChange={handleSearchChange}
+            placeholder="Cari tugas, kelas, atau mapel..."
+            aria-label="Cari tugas"
+          />
           <div className="flex items-center justify-between gap-2">
             <Select value={statusTab} onValueChange={handleTabChange}>
               <SelectTrigger size="sm" className="h-9 flex-1 text-xs" aria-label="Filter status tugas">
@@ -462,26 +447,14 @@ export function AssignmentDataTable({
         </Tabs>
 
         <div className="hidden items-center gap-2 md:flex lg:shrink-0">
-          <div className="relative flex-1 lg:w-48 lg:flex-initial xl:w-56">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Cari tugas/kelas..."
-              className="h-8 pr-7 pl-8 text-xs"
-              aria-label="Cari tugas"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => handleSearchChange('')}
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                aria-label="Hapus pencarian"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            size="sm"
+            containerClassName="flex-1 lg:w-48 lg:flex-initial xl:w-56"
+            value={search}
+            onValueChange={handleSearchChange}
+            placeholder="Cari tugas/kelas..."
+            aria-label="Cari tugas"
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">

@@ -7,8 +7,8 @@ import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
 import { randomInt } from 'crypto';
 import { normalizePhone } from '@/lib/phone';
-import { parseCsv } from '@/lib/csv';
 import { parseExcelRows } from '@/lib/excel';
+import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import {
   studentCsvRowSchema,
   teacherCsvRowSchema,
@@ -35,7 +35,6 @@ export type ImportCsvRow = StudentCsvRow | TeacherCsvRow | ParentCsvRow;
 
 /** Batas satu kali import: cukup untuk satu angkatan/sekolah, mencegah payload raksasa. */
 const MAX_IMPORT_ROWS = 1000;
-const MAX_CSV_CHARS = 4 * 1024 * 1024; // ~4 MB teks
 const MAX_EXCEL_BYTES = 5 * 1024 * 1024; // 5 MB untuk 1000 baris × 32 kolom
 const EXCEL_HEADERS = {
   siswa: ['nis', 'name', 'gender', 'birth_place', 'birth_date'],
@@ -79,32 +78,17 @@ async function queryExistingSet(
   return found;
 }
 
-/**
- * 1. PARSE & VALIDASI BARIS DEMI BARIS CSV
- */
-export async function validateCsvDataAction(
-  type: 'siswa' | 'guru' | 'wali_murid',
-  csvText: string
-): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
-  await requireImportAccess();
-  if (typeof csvText !== 'string' || csvText.length > MAX_CSV_CHARS) {
-    return { success: false, error: 'Berkas CSV terlalu besar (maksimal 4 MB).', code: 'VALIDATION_ERROR' };
-  }
-
-  const { rows } = parseCsv(csvText);
-  const limitError = importLimitError(type, rows.length);
-  if (limitError) return limitError;
-  return validateRows(type, rows);
-}
-
-/** Excel (.xlsx) murid/guru/wali murid: diurai di server, lalu divalidasi dengan logika yang sama dengan CSV. */
+/** Parse & validasi berkas Excel (.xlsx) murid/guru/wali murid di server. */
 export async function validateExcelAction(
   type: 'siswa' | 'guru' | 'wali_murid',
   formData: FormData
 ): Promise<ActionResult<CsvValidationResult<ImportCsvRow>>> {
   const headers = EXCEL_HEADERS[type as keyof typeof EXCEL_HEADERS];
   if (!headers) return { success: false, error: 'Jenis import tidak valid.', code: 'VALIDATION_ERROR' };
-  await requireImportAccess();
+  const { userId } = await requireImportAccess();
+  if (!(await allowRequest('excelImport', userId))) {
+    return rateLimitedError('Terlalu banyak permintaan validasi Excel. Silakan coba lagi nanti.');
+  }
 
   const file = formData.get('file');
   if (!(file instanceof File) || !file.name.toLowerCase().endsWith('.xlsx')) {
@@ -584,6 +568,9 @@ export async function commitCsvBatchAction(
   rows: ImportCsvRow[]
 ): Promise<ActionResult<{ batchId: string; successCount: number; credentials: ImportedCredential[] }>> {
   const access = await requireImportAccess();
+  if (!(await allowRequest('excelImport', access.userId))) {
+    return rateLimitedError('Terlalu banyak permintaan impor Excel. Silakan coba lagi nanti.');
+  }
 
   if (!Array.isArray(rows) || rows.length === 0) {
     return { success: false, error: 'Tidak ada data valid yang dapat dieksekusi.', code: 'VALIDATION_ERROR' };
@@ -721,7 +708,6 @@ export async function commitCsvBatchAction(
     });
     if (rpcError) throw new Error(rpcError.message);
 
-    revalidatePath('/dashboard/super-admin/import');
     revalidatePath('/dashboard/super-admin/users');
     revalidatePath('/dashboard/admin/siswa');
     revalidatePath('/dashboard/admin/guru');

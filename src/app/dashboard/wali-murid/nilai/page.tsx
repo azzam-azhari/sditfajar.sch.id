@@ -1,3 +1,4 @@
+import { getActiveSemester } from '@/lib/data/reference';
 import { getFinalGrades, getStudentAssignments } from '@/lib/data/student-overview';
 import { SectionCard } from '@/components/lms/section-card';
 import { AssignmentTable, FinalGradeTable } from '@/components/lms/student-views';
@@ -10,7 +11,11 @@ export default async function WaliNilaiPage(props: { searchParams: Promise<{ ana
   return (
     <ChildPage anak={anak} title="Nilai Anak" description="nilai tugas dan nilai akhir semester.">
       {async (child) => {
-        const [assignments, finals] = await Promise.all([getStudentAssignments(child.studentId, child.classroom?.id ?? null), getFinalGrades(child.studentId)]);
+        const activeSemester = await getActiveSemester();
+        const [assignments, finals] = await Promise.all([
+          getStudentAssignments(child.studentId, child.classroom?.id ?? null, activeSemester?.id ?? null),
+          getFinalGrades(child.studentId),
+        ]);
         return (
           <div className="space-y-6">
             <SectionCard title="Nilai Tugas"><AssignmentTable assignments={assignments.filter((a) => a.submission?.status === 'graded')} emptyText="Nilai belum tersedia." /></SectionCard>

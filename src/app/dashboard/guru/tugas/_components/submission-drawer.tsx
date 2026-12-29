@@ -23,7 +23,6 @@ import {
   MessageSquareText,
   Minimize2,
   MoreVertical,
-  Search,
   X,
 } from 'lucide-react';
 import {
@@ -62,6 +61,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { SearchInput } from '@/components/common/search-input';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -652,26 +652,14 @@ function SubmissionDrawerBody({
             <div className="flex flex-col gap-2">
               {/* Mobile (< sm): baris 1 search lebar penuh, baris 2 filter + Kolom */}
               <div className="flex flex-col gap-2 sm:hidden">
-                <div className="relative w-full">
-                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={search}
-                    onChange={(e) => handleSearchChange(e.target.value)}
-                    placeholder="Cari nama atau NIS..."
-                    className="h-8 pr-7 pl-7.5 text-xs"
-                    aria-label="Cari murid"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => handleSearchChange('')}
-                      className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      aria-label="Hapus pencarian"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
-                </div>
+                <SearchInput
+                  size="sm"
+                  containerClassName="w-full"
+                  value={search}
+                  onValueChange={handleSearchChange}
+                  placeholder="Cari nama atau NIS..."
+                  aria-label="Cari murid"
+                />
                 <div className="flex items-center justify-between gap-2">
                   <Select value={statusTab} onValueChange={handleTabChange}>
                     <SelectTrigger size="sm" className="h-8 flex-1 text-xs" aria-label="Filter status pengumpulan">
@@ -717,26 +705,14 @@ function SubmissionDrawerBody({
                 </Tabs>
 
                 <div className="flex items-center gap-1.5 lg:shrink-0">
-                  <div className="relative flex-1 lg:w-44 lg:flex-initial">
-                    <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={search}
-                      onChange={(e) => handleSearchChange(e.target.value)}
-                      placeholder="Cari nama/NIS..."
-                      className="h-7 pr-6.5 pl-6.5 text-xs"
-                      aria-label="Cari murid"
-                    />
-                    {search && (
-                      <button
-                        type="button"
-                        onClick={() => handleSearchChange('')}
-                        className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        aria-label="Hapus pencarian"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    )}
-                  </div>
+                  <SearchInput
+                    size="xs"
+                    containerClassName="flex-1 lg:w-44 lg:flex-initial"
+                    value={search}
+                    onValueChange={handleSearchChange}
+                    placeholder="Cari nama/NIS..."
+                    aria-label="Cari murid"
+                  />
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs">

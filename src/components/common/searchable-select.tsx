@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -45,6 +45,7 @@ export function SearchableSelect({
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
   const [active, setActive] = React.useState(0);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
   const selected = options.find((o) => o.value === value);
 
@@ -115,6 +116,7 @@ export function SearchableSelect({
         <div className="flex items-center gap-2 border-b border-border px-3">
           <Search className="size-3.5 shrink-0 text-muted-foreground" />
           <input
+            ref={inputRef}
             autoFocus
             value={query}
             onChange={(e) => {
@@ -127,6 +129,21 @@ export function SearchableSelect({
             aria-controls={listId}
             className="h-9 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
+          {query.length > 0 && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQuery('');
+                setActive(0);
+                inputRef.current?.focus();
+              }}
+              aria-label="Hapus pencarian"
+              className="shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
         <ul id={listId} role="listbox" className="max-h-60 overflow-y-auto p-1">
           {filtered.length === 0 ? (

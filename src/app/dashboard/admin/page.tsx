@@ -1,5 +1,6 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveAcademicYear, getActiveSemester } from '@/lib/data/reference';
 import { SectionCards, MetricCardItem } from '@/components/section-cards';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,29 +20,30 @@ export default async function AdminDashboardPage() {
   const { profile } = await requireRole(['admin', 'super_admin']);
   const supabase = await createClient();
 
+  const [activeYear, activeSemester] = await Promise.all([
+    getActiveAcademicYear(),
+    getActiveSemester(),
+  ]);
+
   const [
     { count: totalStudents },
     { count: totalTeachers },
     { count: totalClassrooms },
     { count: pendingSpmb },
-    { data: activeYear },
-    { data: activeSemester },
   ] = await Promise.all([
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('teachers').select('*', { count: 'exact', head: true }).eq('is_active', true),
-    supabase.from('classrooms').select('*', { count: 'exact', head: true }).eq('is_active', true),
+    activeYear
+      ? supabase
+          .from('classrooms')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .eq('academic_year_id', activeYear.id)
+      : Promise.resolve({ count: 0 }),
     supabase
       .from('student_registration_applications')
       .select('*', { count: 'exact', head: true })
       .in('status', ['submitted', 'under_review']),
-    supabase.from('academic_years').select('id, name').eq('is_active', true).limit(1).maybeSingle(),
-    supabase
-      .from('semesters')
-      .select('name, academic_years!inner(is_active)')
-      .eq('is_active', true)
-      .eq('academic_years.is_active', true)
-      .limit(1)
-      .maybeSingle(),
   ]);
 
   const yearName = activeYear?.name || '-';

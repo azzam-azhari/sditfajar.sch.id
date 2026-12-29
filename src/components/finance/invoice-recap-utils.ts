@@ -35,6 +35,8 @@ export interface RecapFilters {
   status: RecapStatus;
   type: string; // 'all' | jenis tagihan
   classId: string; // 'all' | id kelas
+  /** 'active' | 'all' | UUID tahun ajaran (opsional). */
+  academicYearId?: string;
   /** Bulan jatuh tempo YYYY-MM; bila diisi mengabaikan rentang tanggal. */
   month: string;
   /** Rentang jatuh tempo YYYY-MM-DD (inklusif); kosong = tanpa batas. */

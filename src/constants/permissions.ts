@@ -38,7 +38,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 /** Ringkasan halaman/fitur yang terbuka bagi role guru ketika hak akses ini dicentang. */
 export const PERMISSION_ROUTE_HINTS: Record<Permission, string> = {
   'laporan.lihat_semua': 'Panel Pimpinan (/dashboard/guru) · Rekap Presensi Guru (/dashboard/guru/rekap-presensi)',
-  'periode.kelola': 'Tahun Ajaran & Periode (/dashboard/admin/tahun-ajaran)',
+  'periode.kelola': 'Tahun Ajaran & Periode (/dashboard/admin/tahun-ajaran · aktivasi khusus Admin/Super Admin)',
   'pengumuman.kelola': 'Pengumuman (/dashboard/pengumuman)',
   'keuangan.verifikasi': 'Keuangan Sekolah (/dashboard/guru/keuangan)',
   'tahfidz.koordinator': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',

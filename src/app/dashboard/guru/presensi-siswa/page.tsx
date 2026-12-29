@@ -1,5 +1,6 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveAcademicYear } from '@/lib/data/reference';
 import { getTeacherContext } from '@/lib/data/lms';
 import { DAY_LABELS, formatDate, jakartaIsoDow, jakartaMonth, jakartaToday, monthRange } from '@/lib/date';
 import { PageHeader } from '@/components/common/page-header';
@@ -28,25 +29,30 @@ export default async function PresensiSiswaPage(props: {
 
   const params = await props.searchParams;
   const supabase = await createClient();
+  const activeYear = await getActiveAcademicYear();
   const dow = jakartaIsoDow();
   const today = jakartaToday();
   const homeroomIds = ctx.homerooms.map((h) => h.id);
 
-  // Sesi hari ini: jadwal mengajar sendiri + jadwal kelas binaan (wali kelas).
-  const sessionQueries = [
-    supabase
-      .from('schedules')
-      .select('id, classroom_id, teacher_id, start_time, end_time, classrooms(name), subjects(name)')
-      .eq('teacher_id', ctx.teacherId)
-      .eq('day_of_week', dow),
-  ];
-  if (homeroomIds.length) {
+  // Sesi hari ini (hanya rombel tahun ajaran aktif): jadwal mengajar sendiri + jadwal kelas binaan.
+  const sessionQueries = activeYear
+    ? [
+        supabase
+          .from('schedules')
+          .select('id, classroom_id, teacher_id, start_time, end_time, classrooms!inner(name, academic_year_id), subjects(name)')
+          .eq('teacher_id', ctx.teacherId)
+          .eq('day_of_week', dow)
+          .eq('classrooms.academic_year_id', activeYear.id),
+      ]
+    : [];
+  if (activeYear && homeroomIds.length) {
     sessionQueries.push(
       supabase
         .from('schedules')
-        .select('id, classroom_id, teacher_id, start_time, end_time, classrooms(name), subjects(name)')
+        .select('id, classroom_id, teacher_id, start_time, end_time, classrooms!inner(name, academic_year_id), subjects(name)')
         .in('classroom_id', homeroomIds)
         .eq('day_of_week', dow)
+        .eq('classrooms.academic_year_id', activeYear.id)
     );
   }
   const sessionResults = dow <= 5 ? await Promise.all(sessionQueries) : [];

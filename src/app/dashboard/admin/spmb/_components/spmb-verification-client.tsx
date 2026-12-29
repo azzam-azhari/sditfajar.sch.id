@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useQueryState, parseAsString, parseAsInteger } from 'nuqs';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { SearchInput } from '@/components/common/search-input';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,7 +30,6 @@ import {
   getRegistrationDocumentSignedUrlAction,
 } from '@/actions/spmb.actions';
 import {
-  Search,
   CheckCircle2,
   XCircle,
   Clock,
@@ -38,7 +38,6 @@ import {
   FileText,
   ExternalLink,
   RotateCcw,
-  X,
   Phone,
   MapPin,
   Calendar,
@@ -393,26 +392,14 @@ export function SpmbVerificationClient({
           {/* Controls: Search + Select Filters */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
             {/* Search Input dengan Ikon Lega & Tombol Clear */}
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-              <Input
-                placeholder="Cari nama calon murid, no. registrasi, wali..."
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
-                className="pl-10 pr-9 text-xs h-9 bg-background/80 w-full"
-              />
-              {localSearch && (
-                <button
-                  type="button"
-                  onClick={() => setLocalSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted transition-colors"
-                  title="Hapus pencarian"
-                  aria-label="Hapus kata kunci pencarian"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              containerClassName="flex-1 min-w-[200px]"
+              placeholder="Cari nama calon murid, no. registrasi, wali..."
+              aria-label="Cari calon murid"
+              value={localSearch}
+              onValueChange={setLocalSearch}
+              className="bg-background/80 w-full"
+            />
 
             {/* Filter Dropdowns - 2 kolom seimbang di mobile, horizontal di layar sm+ */}
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">

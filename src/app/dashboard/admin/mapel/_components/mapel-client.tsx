@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { SearchInput } from '@/components/common/search-input';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
@@ -47,7 +48,6 @@ import {
   Plus,
   CheckCircle2,
   XCircle,
-  Search,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -389,15 +389,13 @@ export function MapelClient({
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex flex-1 flex-col sm:flex-row gap-2">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari mata pelajaran atau kode..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 text-xs h-9"
-            />
-          </div>
+          <SearchInput
+            containerClassName="flex-1 max-w-sm"
+            placeholder="Cari mata pelajaran atau kode..."
+            aria-label="Cari mata pelajaran"
+            value={search}
+            onValueChange={setSearch}
+          />
           <Select value={rombelFilter} onValueChange={setRombelFilter}>
             <SelectTrigger aria-label="Filter kelas" className="h-9 w-full sm:w-52 text-xs">
               <SelectValue />

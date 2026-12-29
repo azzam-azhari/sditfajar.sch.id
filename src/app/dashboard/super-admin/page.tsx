@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { Users, ShieldCheck, FileSpreadsheet, History, Settings2, ArrowRight } from 'lucide-react';
+import { Users, ShieldCheck, History, Settings2, ArrowRight } from 'lucide-react';
 
 interface AuditLogItem {
   id: string;
@@ -119,15 +119,6 @@ export default async function SuperAdminDashboardPage() {
           <p className="text-xs text-muted-foreground mt-0.5">
             Selamat bertugas, <span className="font-medium text-foreground">{profile.name}</span>. Akses penuh terhadap integritas data, akun pengguna, dan konfigurasi master.
           </p>
-        </div>
-        {/* Disembunyikan di PWA terinstall pada HP/tablet; browser biasa tetap tampil. */}
-        <div className="flex items-center gap-2 standalone:max-lg:hidden">
-          <Button asChild size="sm" variant="default" className="text-xs">
-            <Link href="/dashboard/super-admin/import" className="flex items-center gap-1.5">
-              <FileSpreadsheet className="size-3.5" />
-              <span>Import CSV Massal</span>
-            </Link>
-          </Button>
         </div>
       </div>
 

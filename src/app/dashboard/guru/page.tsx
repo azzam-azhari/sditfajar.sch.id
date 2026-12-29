@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BookOpen, ClipboardList, Inbox, School } from 'lucide-react';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveAcademicYear } from '@/lib/data/reference';
 import { getTeacherContext } from '@/lib/data/lms';
 import { DAY_LABELS, formatDateTime, formatTime, jakartaIsoDow } from '@/lib/date';
 import { PageHeader } from '@/components/common/page-header';
@@ -50,6 +51,7 @@ export default async function GuruDashboardPage() {
   }
 
   const supabase = await createClient();
+  const activeYear = await getActiveAcademicYear();
   const dow = jakartaIsoDow();
   const [
     { data: schedules },
@@ -57,32 +59,44 @@ export default async function GuruDashboardPage() {
     { count: assignmentCount },
     { data: pending, count: pendingCount },
   ] = await Promise.all([
-    supabase
-      .from('schedules')
-      .select('id, start_time, end_time, room, classrooms(name), subjects(name)')
-      .eq('teacher_id', ctx.teacherId)
-      .eq('day_of_week', dow)
-      .order('start_time'),
-    supabase
-      .from('materials')
-      .select('id', { count: 'exact', head: true })
-      .eq('teacher_id', ctx.teacherId)
-      .eq('status', 'published'),
-    supabase
-      .from('assignments')
-      .select('id', { count: 'exact', head: true })
-      .eq('teacher_id', ctx.teacherId)
-      .eq('status', 'published'),
-    supabase
-      .from('assignment_submissions')
-      .select(
-        'id, status, submitted_at, assignments!inner(id, title, teacher_id, classrooms(name)), students(profiles(name))',
-        { count: 'exact' }
-      )
-      .eq('assignments.teacher_id', ctx.teacherId)
-      .in('status', ['submitted', 'late'])
-      .order('submitted_at', { ascending: true })
-      .limit(8),
+    activeYear
+      ? supabase
+          .from('schedules')
+          .select('id, start_time, end_time, room, classrooms!inner(name, academic_year_id), subjects(name)')
+          .eq('teacher_id', ctx.teacherId)
+          .eq('day_of_week', dow)
+          .eq('classrooms.academic_year_id', activeYear.id)
+          .order('start_time')
+      : Promise.resolve({ data: [] }),
+    ctx.activeSemesterId
+      ? supabase
+          .from('materials')
+          .select('id', { count: 'exact', head: true })
+          .eq('teacher_id', ctx.teacherId)
+          .eq('semester_id', ctx.activeSemesterId)
+          .eq('status', 'published')
+      : Promise.resolve({ count: 0 }),
+    ctx.activeSemesterId
+      ? supabase
+          .from('assignments')
+          .select('id', { count: 'exact', head: true })
+          .eq('teacher_id', ctx.teacherId)
+          .eq('semester_id', ctx.activeSemesterId)
+          .eq('status', 'published')
+      : Promise.resolve({ count: 0 }),
+    ctx.activeSemesterId
+      ? supabase
+          .from('assignment_submissions')
+          .select(
+            'id, status, submitted_at, assignments!inner(id, title, teacher_id, semester_id, classrooms(name)), students(profiles(name))',
+            { count: 'exact' }
+          )
+          .eq('assignments.teacher_id', ctx.teacherId)
+          .eq('assignments.semester_id', ctx.activeSemesterId)
+          .in('status', ['submitted', 'late'])
+          .order('submitted_at', { ascending: true })
+          .limit(8)
+      : Promise.resolve({ data: [], count: 0 }),
   ]);
 
   const classCount = new Set(ctx.assignments.map((a) => a.classroom.id)).size;

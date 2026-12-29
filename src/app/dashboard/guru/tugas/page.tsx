@@ -1,30 +1,43 @@
+import Link from 'next/link';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { getTeacherContext } from '@/lib/data/lms';
 import { PageHeader } from '@/components/common/page-header';
 import { EmptyState } from '@/components/common/empty-state';
+import { Button } from '@/components/ui/button';
 import { TugasClient, type AssignmentItem, type SubmissionItem, type MemberItem } from './_components/tugas-client';
 
 export const instant = false;
 
-export default async function GuruTugasPage() {
+export default async function GuruTugasPage(props: { searchParams: Promise<{ arsip?: string }> }) {
   const { user } = await requireRole(['guru']);
   const ctx = await getTeacherContext(user.id);
   if (!ctx) {
     return <EmptyState title="Profil guru belum terhubung" description="Hubungi admin sekolah." />;
   }
 
-  const supabase = await createClient();
-  const { data: assignments } = await supabase
-    .from('assignments')
-    .select(
-      'id, title, description, instructions, file_path, status, due_at, allow_late_submission, late_tolerance_minutes, max_score, classroom_id, subject_id, semester_id, created_at, classrooms(name), subjects(name)'
-    )
-    .eq('teacher_id', ctx.teacherId)
-    .order('due_at', { ascending: false, nullsFirst: false });
+  const { arsip } = await props.searchParams;
+  const showArchive = arsip === '1';
 
-  const assignmentIds = (assignments ?? []).map((a) => a.id);
-  const classroomIds = Array.from(new Set((assignments ?? []).map((a) => a.classroom_id)));
+  const supabase = await createClient();
+  let assignments: AssignmentItem[] = [];
+  if (showArchive || ctx.activeSemesterId) {
+    let query = supabase
+      .from('assignments')
+      .select(
+        'id, title, description, instructions, file_path, status, due_at, allow_late_submission, late_tolerance_minutes, max_score, classroom_id, subject_id, semester_id, created_at, classrooms(name), subjects(name)'
+      )
+      .eq('teacher_id', ctx.teacherId)
+      .order('due_at', { ascending: false, nullsFirst: false });
+    if (!showArchive && ctx.activeSemesterId) {
+      query = query.eq('semester_id', ctx.activeSemesterId);
+    }
+    const res = await query;
+    assignments = (res.data ?? []) as unknown as AssignmentItem[];
+  }
+
+  const assignmentIds = assignments.map((a) => a.id);
+  const classroomIds = Array.from(new Set(assignments.map((a) => a.classroom_id)));
 
   const [{ data: submissions }, { data: members }] = await Promise.all([
     assignmentIds.length
@@ -47,11 +60,21 @@ export default async function GuruTugasPage() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="Tugas & Penilaian"
-        description="Buat tugas, pantau pengumpulan, dan beri nilai."
+        description={
+          showArchive
+            ? 'Menampilkan seluruh tugas termasuk arsip semester sebelumnya.'
+            : 'Buat tugas, pantau pengumpulan, dan beri nilai pada semester aktif.'
+        }
         className="pb-4 sm:pb-5"
-      />
+      >
+        <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+          <Link href={showArchive ? '/dashboard/guru/tugas' : '/dashboard/guru/tugas?arsip=1'}>
+            {showArchive ? 'Semester Aktif Saja' : 'Lihat Arsip Semester Lalu'}
+          </Link>
+        </Button>
+      </PageHeader>
       <TugasClient
-        initialAssignments={(assignments ?? []) as unknown as AssignmentItem[]}
+        initialAssignments={assignments}
         submissions={(submissions ?? []) as unknown as SubmissionItem[]}
         members={(members ?? []) as unknown as MemberItem[]}
         teachingAssignments={ctx.assignments}

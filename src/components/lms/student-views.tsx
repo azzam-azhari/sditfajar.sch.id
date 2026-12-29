@@ -141,7 +141,14 @@ export function FinalGradeTable({ grades }: { grades: FinalGradeView[] }) {
       emptyText="Nilai belum tersedia."
       columns={[
         { header: 'Mapel', cell: (g) => g.subjects?.name ?? '-' },
-        { header: 'Semester', cell: (g) => g.semesters?.name ?? '-' },
+        {
+          header: 'Semester',
+          cell: (g) => {
+            if (!g.semesters) return '-';
+            const year = g.semesters.academic_years?.name;
+            return year ? `${g.semesters.name} (${year})` : g.semesters.name;
+          },
+        },
         { header: 'Nilai Akhir', isMono: true, align: 'right', accessorKey: 'score' },
         { header: 'Catatan', cell: (g) => <span className="text-xs text-muted-foreground">{g.description ?? '-'}</span> },
       ]}

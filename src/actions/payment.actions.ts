@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminSignedUrl, deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
 import { PAYMENT_SETTINGS_TAG, getInvoiceRecap, getPaymentSettings, isPayable } from '@/lib/data/payment';
+import { getActiveAcademicYear } from '@/lib/data/reference';
 import { jakartaToday } from '@/lib/date';
 import { RECAP_STATUSES, toCsv, type RecapFilters } from '@/components/finance/invoice-recap-utils';
 import { invoiceStatusLabel } from '@/components/lms/marketplace-labels';
@@ -209,6 +210,7 @@ const recapExportSchema = z.object({
   status: z.enum(RECAP_STATUSES),
   type: z.string().max(40),
   classId: z.string().max(40),
+  academicYearId: z.string().max(40).optional(),
   month: z.string().max(7),
   from: z.string().max(10),
   to: z.string().max(10),
@@ -224,7 +226,18 @@ export async function exportInvoiceRecapCsvAction(input: RecapFilters): Promise<
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const today = jakartaToday();
   try {
-    const recap = await getInvoiceRecap(parsed.data, today, null);
+    let resolvedAcademicYearId = parsed.data.academicYearId;
+    if (resolvedAcademicYearId === 'active') {
+      const activeYear = await getActiveAcademicYear();
+      resolvedAcademicYearId = activeYear?.id ?? undefined;
+    } else if (resolvedAcademicYearId === 'all') {
+      resolvedAcademicYearId = undefined;
+    }
+    const recap = await getInvoiceRecap(
+      { ...parsed.data, academicYearId: resolvedAcademicYearId },
+      today,
+      null
+    );
     const csv = toCsv(recap.rows, { type: (t) => INVOICE_TYPE_LABELS[t] ?? t, status: invoiceStatusLabel }, today);
     return { success: true, data: { csv } };
   } catch {

@@ -4,7 +4,11 @@ import type { Metadata } from "next";
  * Satu sumber kebenaran data sekolah untuk SEO (metadata, sitemap, robots, JSON-LD).
  * Ubah di sini agar konsisten dengan Google Business Profile.
  */
-export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://sditfajar.sch.id").replace(/\/$/, "");
+export const SITE_URL = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://sditfajar.sch.id"
+).replace(/\/$/, "");
 
 export const SCHOOL = {
   name: "SDIT Fajar",

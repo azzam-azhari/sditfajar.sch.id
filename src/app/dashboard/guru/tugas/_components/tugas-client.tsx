@@ -380,7 +380,7 @@ export function TugasClient({
               </div>
             </div>
             <div className="space-y-3 rounded-lg border border-border/80 p-3">
-              <label className="flex items-center gap-2 text-xs">
+              <label className="flex cursor-pointer select-none items-center gap-2 text-xs">
                 <Checkbox checked={form.allowLate} onCheckedChange={(v) => update('allowLate', v === true)} />
                 Terima pengumpulan setelah batas waktu (ditandai terlambat)
               </label>
@@ -404,7 +404,7 @@ export function TugasClient({
               <Label htmlFor="t-file" className="text-xs">Lampiran (opsional)</Label>
               <Input id="t-file" type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               {form.id && form.hasFile && !file && (
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
                   <Checkbox checked={form.removeFile} onCheckedChange={(v) => update('removeFile', v === true)} />
                   Hapus lampiran yang sudah ada
                 </label>

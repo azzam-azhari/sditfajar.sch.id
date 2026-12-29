@@ -4,12 +4,17 @@ import { ROLES, storageStatePath } from './roles';
 const roleByKey = (key: string) => ROLES.find((r) => r.key === key)!;
 
 test.describe('tamu (belum login)', () => {
-  for (const path of ['/dashboard', '/dashboard/admin', '/dashboard/murid/nilai', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/ganti-password']) {
+  for (const path of ['/dashboard', '/dashboard/admin', '/dashboard/murid/nilai', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/ganti-password']) {
     test(`${path} dialihkan ke /login`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirectTo') === path);
     });
   }
+
+  test('/api/import/template menolak tamu (401)', async ({ request }) => {
+    const response = await request.get('/api/import/template?type=siswa');
+    expect(response.status()).toBe(401);
+  });
 
   test('login dengan kata sandi salah ditolak', async ({ page }) => {
     await page.goto('/login');
@@ -35,8 +40,8 @@ const FORBIDDEN: Record<string, string[]> = {
     '/dashboard/admin/jabatan',
     '/dashboard/murid',
   ],
-  murid: ['/dashboard/super-admin', '/dashboard/admin', '/dashboard/guru', '/dashboard/wali-murid', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin'],
-  'wali-murid': ['/dashboard/super-admin', '/dashboard/admin/tagihan', '/dashboard/guru', '/dashboard/murid', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin'],
+  murid: ['/dashboard/super-admin', '/dashboard/admin', '/dashboard/guru', '/dashboard/wali-murid', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin'],
+  'wali-murid': ['/dashboard/super-admin', '/dashboard/admin/tagihan', '/dashboard/guru', '/dashboard/murid', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin'],
 };
 
 for (const [key, paths] of Object.entries(FORBIDDEN)) {

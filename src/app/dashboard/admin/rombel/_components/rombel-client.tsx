@@ -91,7 +91,16 @@ export function RombelClient({
 }: RombelClientProps) {
   const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
-  const pagination = useTablePagination(classrooms);
+  const activeAcademicYearId = academicYears.find((y) => y.is_active)?.id ?? 'all';
+  const [filterYearId, setFilterYearId] = React.useState<string>(activeAcademicYearId);
+  const filteredClassrooms = React.useMemo(
+    () =>
+      filterYearId === 'all'
+        ? classrooms
+        : classrooms.filter((c) => c.academic_year_id === filterYearId),
+    [classrooms, filterYearId]
+  );
+  const pagination = useTablePagination(filteredClassrooms);
   const [isPending, startTransition] = React.useTransition();
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<ClassroomItem | null>(null);
@@ -388,10 +397,30 @@ export function RombelClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <p className="text-xs text-muted-foreground">
-          Total rombel terdaftar: <span className="font-semibold text-foreground">{classrooms.length}</span> kelas.
-        </p>
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="rombel-filter-year" className="text-xs text-muted-foreground whitespace-nowrap">
+              Tahun Ajaran
+            </Label>
+            <Select value={filterYearId} onValueChange={setFilterYearId}>
+              <SelectTrigger id="rombel-filter-year" className="h-8 w-auto min-w-[160px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">Semua Tahun Ajaran</SelectItem>
+                {academicYears.map((y) => (
+                  <SelectItem key={y.id} value={y.id} className="text-xs">
+                    {y.name} {y.is_active ? '(Aktif)' : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Total rombel: <span className="font-semibold text-foreground">{filteredClassrooms.length}</span> kelas.
+          </p>
+        </div>
         <Button size="sm" className="text-xs h-9" onClick={openCreate}>
           <Plus className="size-3.5 mr-1.5" />
           Tambah Rombel Baru

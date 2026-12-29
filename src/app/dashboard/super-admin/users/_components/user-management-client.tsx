@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { debounce, parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { SearchInput } from '@/components/common/search-input';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,7 @@ import {
   resetUserPasswordAction,
   createStaffUserAction,
 } from '@/actions/super-admin.actions';
-import { Search, UserPlus, KeyRound, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
+import { UserPlus, KeyRound, CheckCircle2, XCircle, MoreHorizontal } from 'lucide-react';
 import { DEFAULT_USER_PAGE_SIZE, USER_PAGE_SIZE_OPTIONS, parseUserPageSize } from './user-pagination';
 
 const ROLE_FILTER_OPTIONS = [
@@ -291,18 +292,20 @@ export function UserManagementClient({ users, total, page, pageSize, filters }: 
       {/* Bar Pencarian & Filter */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-2 min-w-0">
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Cari nama, login ID, atau email..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setQuery({ q: e.target.value || null, page: null }, { limitUrlUpdates: debounce(300) });
-              }}
-              className="pl-8 text-xs h-9"
-            />
-          </div>
+          <SearchInput
+            containerClassName="w-full sm:max-w-xs"
+            placeholder="Cari nama, login ID, atau email..."
+            aria-label="Cari pengguna"
+            value={search}
+            onValueChange={(next) => {
+              setSearch(next);
+              setQuery({ q: next || null, page: null }, { limitUrlUpdates: debounce(300) });
+            }}
+            onClear={() => {
+              setSearch('');
+              setQuery({ q: null, page: null });
+            }}
+          />
           <Select
             value={selectedRole}
             onValueChange={(v) => setQuery({ role: v === 'all' ? null : v, page: null })}

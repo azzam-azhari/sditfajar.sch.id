@@ -123,7 +123,7 @@ export function SchoolSettingsForm({
               aria-label="Berkas logo sekolah"
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)}
-              className="text-xs h-9"
+              className="text-xs h-9 sm:max-w-md"
             />
             <Button type="button" size="sm" className="text-xs h-9" disabled={!logoFile || logoPending} onClick={uploadLogo}>
               <ImageUp className="size-3.5 mr-1.5" />
@@ -150,31 +150,33 @@ export function SchoolSettingsForm({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Nama Resmi Institusi Sekolah</Label>
-            <Input
-              required
-              value={schoolName}
-              onChange={(e) => setSchoolName(e.target.value)}
-              className="text-xs h-9"
-            />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs">Nama Resmi Institusi Sekolah</Label>
+              <Input
+                required
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
+                className="text-xs h-9"
+              />
+            </div>
 
-          <div className="space-y-1">
-            <Label className="text-xs flex items-center gap-1.5">
-              <Hash className="size-3 text-muted-foreground" />
-              NPSN (Nomor Pokok Sekolah Nasional)
-            </Label>
-            <Input
-              required
-              inputMode="numeric"
-              maxLength={8}
-              pattern="\d{8}"
-              title="NPSN terdiri dari 8 digit angka"
-              value={npsn}
-              onChange={(e) => setNpsn(e.target.value.replace(/\D/g, ''))}
-              className="text-xs h-9 font-mono sm:w-48"
-            />
+            <div className="space-y-1">
+              <Label className="text-xs flex items-center gap-1.5">
+                <Hash className="size-3 text-muted-foreground" />
+                NPSN (Nomor Pokok Sekolah Nasional)
+              </Label>
+              <Input
+                required
+                inputMode="numeric"
+                maxLength={8}
+                pattern="\d{8}"
+                title="NPSN terdiri dari 8 digit angka"
+                value={npsn}
+                onChange={(e) => setNpsn(e.target.value.replace(/\D/g, ''))}
+                className="text-xs h-9 font-mono"
+              />
+            </div>
           </div>
 
           <div className="space-y-1">

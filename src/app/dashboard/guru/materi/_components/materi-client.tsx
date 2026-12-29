@@ -346,7 +346,7 @@ export function MateriClient({
               <Label htmlFor="m-file" className="text-xs">Berkas modul (PDF, dokumen, gambar)</Label>
               <Input id="m-file" type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               {form.id && form.hasFile && !file && (
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
                   <Checkbox checked={form.removeFile} onCheckedChange={(v) => update('removeFile', v === true)} />
                   Hapus berkas yang sudah ada
                 </label>

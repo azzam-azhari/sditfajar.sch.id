@@ -23,19 +23,38 @@ export async function getAcademicYearOptions(): Promise<{ id: string; name: stri
   return data ?? [];
 }
 
+/** Tahun ajaran aktif beserta rentang tanggalnya. */
+export async function getActiveAcademicYear(): Promise<{
+  id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+} | null> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag(ACADEMIC_PERIOD_TAG);
+  const { data } = await createAdminClient()
+    .from('academic_years')
+    .select('id, name, start_date, end_date')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  return data ?? null;
+}
+
 /** Semester aktif pada tahun ajaran aktif. */
-export async function getActiveSemester(): Promise<{ id: string; name: string } | null> {
+export async function getActiveSemester(): Promise<{ id: string; name: string; academic_year_id: string } | null> {
   'use cache';
   cacheLife('minutes');
   cacheTag(ACADEMIC_PERIOD_TAG);
   const { data } = await createAdminClient()
     .from('semesters')
-    .select('id, name, academic_years!inner(is_active)')
+    .select('id, name, academic_year_id, academic_years!inner(is_active)')
     .eq('is_active', true)
     .eq('academic_years.is_active', true)
     .limit(1)
     .maybeSingle();
-  return data ? { id: data.id, name: data.name } : null;
+  return data ? { id: data.id, name: data.name, academic_year_id: data.academic_year_id } : null;
 }
 
 export const SCHOOL_NPSN_TAG = 'school-npsn';

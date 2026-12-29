@@ -1,8 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Search } from 'lucide-react';
-import { Input } from '@/components/ui/input';
+import { SearchInput } from '@/components/common/search-input';
 import { cn } from '@/lib/utils';
 
 export interface AdminTableToolbarProps {
@@ -26,16 +25,13 @@ export function AdminTableToolbar({
 }: AdminTableToolbarProps) {
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
-      <div className="relative order-1 w-full sm:flex-1 sm:min-w-[220px] xl:flex-none xl:w-72">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <Input
-          placeholder={searchPlaceholder}
-          value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-8 text-xs h-9"
-          aria-label={searchAriaLabel}
-        />
-      </div>
+      <SearchInput
+        containerClassName="order-1 w-full sm:flex-1 sm:min-w-[220px] xl:flex-none xl:w-72"
+        placeholder={searchPlaceholder}
+        value={search}
+        onValueChange={onSearchChange}
+        aria-label={searchAriaLabel}
+      />
 
       {filters && (
         <div className="order-2 flex w-full flex-wrap items-center gap-2 sm:order-3 xl:order-2 xl:w-auto">

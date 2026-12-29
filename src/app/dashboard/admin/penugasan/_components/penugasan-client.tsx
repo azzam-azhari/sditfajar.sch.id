@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
@@ -31,12 +32,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { createTeachingAssignmentAction, deleteTeachingAssignmentAction } from '@/actions/academic.actions';
-import { ShieldCheck, Plus, Trash2, MoreHorizontal } from 'lucide-react';
+import {
+  copyTeachingAssignmentsAction,
+  createTeachingAssignmentAction,
+  deleteTeachingAssignmentAction,
+} from '@/actions/academic.actions';
+import { ShieldCheck, Plus, Trash2, MoreHorizontal, Copy } from 'lucide-react';
+import {
+  filterSubjectsForClassroom,
+  type ClassroomOption,
+  type SubjectOption,
+} from './penugasan-helpers';
 
 export interface AssignmentItem {
   id: string;
   created_at: string;
+  semester_id?: string;
   teachers?: {
     id: string;
     nuptk: string;
@@ -58,16 +69,25 @@ export interface AssignmentItem {
     name: string;
     academic_years?: {
       name: string;
+      is_active?: boolean;
     };
   };
+}
+
+interface SemesterFilterOption {
+  id: string;
+  name: string;
+  is_active: boolean;
+  academic_years?: { name: string; is_active?: boolean };
 }
 
 interface PenugasanClientProps {
   initialAssignments: AssignmentItem[];
   teachers: { id: string; nuptk: string; profiles?: { name: string } }[];
-  subjects: { id: string; name: string; code: string | null }[];
-  classrooms: { id: string; name: string }[];
+  subjects: SubjectOption[];
+  classrooms: ClassroomOption[];
   semesters: { id: string; name: string; academic_years?: { name: string } }[];
+  allSemesters?: SemesterFilterOption[];
 }
 
 export function PenugasanClient({
@@ -76,17 +96,57 @@ export function PenugasanClient({
   subjects,
   classrooms,
   semesters,
+  allSemesters = [],
 }: PenugasanClientProps) {
+  const router = useRouter();
   const [assignments, setAssignments] = React.useState<AssignmentItem[]>(initialAssignments);
-  const pagination = useTablePagination(assignments);
+  const [prevInitial, setPrevInitial] = React.useState(initialAssignments);
+  if (prevInitial !== initialAssignments) {
+    setPrevInitial(initialAssignments);
+    setAssignments(initialAssignments);
+  }
+
+  const activeSemId = semesters[0]?.id ?? 'all';
+  const [filterSemesterId, setFilterSemesterId] = React.useState<string>(activeSemId);
+  const filteredAssignments = React.useMemo(
+    () =>
+      filterSemesterId === 'all'
+        ? assignments
+        : assignments.filter((a) => (a.semester_id ?? a.semesters?.id) === filterSemesterId),
+    [assignments, filterSemesterId]
+  );
+  const pagination = useTablePagination(filteredAssignments);
   const [isPending, startTransition] = React.useTransition();
   const [isAddOpen, setIsAddOpen] = React.useState(false);
+
+  // Dialog salin penugasan dari semester lain
+  const [isCopyOpen, setIsCopyOpen] = React.useState(false);
+  const [copySourceSemId, setCopySourceSemId] = React.useState('');
+  const [copyTargetSemId, setCopyTargetSemId] = React.useState(semesters[0]?.id ?? '');
 
   // Form State: sengaja kosong agar admin memilih sendiri, bukan menyimpan pilihan pertama tanpa sadar.
   const [teacherId, setTeacherId] = React.useState('');
   const [subjectId, setSubjectId] = React.useState('');
   const [classroomId, setClassroomId] = React.useState('');
   const [semesterId, setSemesterId] = React.useState('');
+
+  const selectedClassroom = React.useMemo(
+    () => classrooms.find((c) => c.id === classroomId),
+    [classrooms, classroomId]
+  );
+  const availableSubjects = React.useMemo(
+    () => filterSubjectsForClassroom(subjects, selectedClassroom),
+    [subjects, selectedClassroom]
+  );
+
+  const handleClassroomChange = (nextClassroomId: string) => {
+    setClassroomId(nextClassroomId);
+    const nextClassroom = classrooms.find((c) => c.id === nextClassroomId);
+    const nextAllowed = filterSubjectsForClassroom(subjects, nextClassroom);
+    if (subjectId && !nextAllowed.some((s) => s.id === subjectId)) {
+      setSubjectId('');
+    }
+  };
 
   const openAdd = () => {
     setTeacherId('');
@@ -114,7 +174,28 @@ export function PenugasanClient({
       if (res.success) {
         toast.success(res.message);
         setIsAddOpen(false);
-        window.location.reload();
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+    });
+  };
+
+  const handleCopy = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!copySourceSemId || !copyTargetSemId) {
+      toast.error('Pilih semester asal dan tujuan.');
+      return;
+    }
+    startTransition(async () => {
+      const res = await copyTeachingAssignmentsAction({
+        source_semester_id: copySourceSemId,
+        target_semester_id: copyTargetSemId,
+      });
+      if (res.success) {
+        toast.success(res.message);
+        setIsCopyOpen(false);
+        router.refresh();
       } else {
         toast.error(res.error);
       }
@@ -219,14 +300,55 @@ export function PenugasanClient({
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <p className="text-xs text-muted-foreground">
-          Total penugasan aktif: <span className="font-semibold text-foreground">{assignments.length}</span> penugasan.
-        </p>
-        <Button size="sm" className="text-xs h-9" onClick={openAdd}>
-          <Plus className="size-3.5 mr-1.5" />
-          Tambah Penugasan Mengajar
-        </Button>
+      <div className="flex flex-wrap justify-between items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {allSemesters.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Label htmlFor="penugasan-filter-sem" className="text-xs text-muted-foreground whitespace-nowrap">
+                Periode
+              </Label>
+              <Select value={filterSemesterId} onValueChange={setFilterSemesterId}>
+                <SelectTrigger id="penugasan-filter-sem" className="h-8 w-auto min-w-[200px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">Semua Periode</SelectItem>
+                  {allSemesters.map((s) => (
+                    <SelectItem key={s.id} value={s.id} className="text-xs">
+                      {s.academic_years?.name ? `${s.academic_years.name} · ` : ''}
+                      {s.name}
+                      {s.is_active && s.academic_years?.is_active ? ' (Aktif)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Total penugasan: <span className="font-semibold text-foreground">{filteredAssignments.length}</span> penugasan.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {allSemesters.length >= 2 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs h-9"
+              onClick={() => {
+                setCopyTargetSemId(semesters[0]?.id ?? allSemesters[0]?.id ?? '');
+                setCopySourceSemId(allSemesters.find((s) => s.id !== semesters[0]?.id)?.id ?? '');
+                setIsCopyOpen(true);
+              }}
+            >
+              <Copy className="size-3.5 mr-1.5" />
+              Salin dari Semester Lain
+            </Button>
+          )}
+          <Button size="sm" className="text-xs h-9" onClick={openAdd}>
+            <Plus className="size-3.5 mr-1.5" />
+            Tambah Penugasan Mengajar
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-3">
@@ -270,27 +392,10 @@ export function PenugasanClient({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="assign-subject" className="text-xs">Mata Pelajaran</Label>
-              <Select value={subjectId} onValueChange={setSubjectId}>
-                <SelectTrigger id="assign-subject" className="h-9 w-full text-xs">
-                  <SelectValue placeholder="Pilih mata pelajaran" />
-                </SelectTrigger>
-                <SelectContent>
-                  {subjects.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                      {s.code ? ` (${s.code})` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
                 <Label htmlFor="assign-classroom" className="text-xs">Rombel Kelas</Label>
-                <Select value={classroomId} onValueChange={setClassroomId}>
+                <Select value={classroomId} onValueChange={handleClassroomChange}>
                   <SelectTrigger id="assign-classroom" className="h-9 w-full text-xs">
                     <SelectValue placeholder="Pilih rombel" />
                   </SelectTrigger>
@@ -322,12 +427,98 @@ export function PenugasanClient({
               </div>
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="assign-subject" className="text-xs">Mata Pelajaran</Label>
+              <Select
+                value={subjectId}
+                onValueChange={setSubjectId}
+                disabled={!classroomId || availableSubjects.length === 0}
+              >
+                <SelectTrigger id="assign-subject" className="h-9 w-full text-xs">
+                  <SelectValue
+                    placeholder={
+                      !classroomId
+                        ? 'Pilih rombel kelas terlebih dahulu'
+                        : availableSubjects.length === 0
+                          ? `Belum ada mapel untuk Kelas ${selectedClassroom?.grade_level ?? ''}`.trim()
+                          : 'Pilih mata pelajaran'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableSubjects.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                      {s.code ? ` (${s.code})` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <DialogFooter className="gap-2 border-t pt-4">
               <Button type="button" variant="outline" className="h-9 text-xs" onClick={() => setIsAddOpen(false)}>
                 Batal
               </Button>
               <Button type="submit" className="h-9 text-xs" disabled={isPending}>
                 {isPending ? 'Menyimpan...' : 'Simpan Penugasan'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Salin dari Semester Lain */}
+      <Dialog open={isCopyOpen} onOpenChange={setIsCopyOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold flex items-center gap-2">
+              <Copy className="size-4 text-primary" />
+              Salin Penugasan dari Semester Lain
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Menyalin guru, mata pelajaran, dan rombel tanpa menggandakan penugasan yang sudah ada.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCopy} className="space-y-4 py-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Semester Asal</Label>
+              <Select value={copySourceSemId} onValueChange={setCopySourceSemId}>
+                <SelectTrigger className="h-9 w-full text-xs">
+                  <SelectValue placeholder="Pilih semester asal" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allSemesters.map((s) => (
+                    <SelectItem key={s.id} value={s.id} className="text-xs">
+                      {s.academic_years?.name ? `${s.academic_years.name} · ` : ''}
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Semester Tujuan</Label>
+              <Select value={copyTargetSemId} onValueChange={setCopyTargetSemId}>
+                <SelectTrigger className="h-9 w-full text-xs">
+                  <SelectValue placeholder="Pilih semester tujuan" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allSemesters.map((s) => (
+                    <SelectItem key={s.id} value={s.id} className="text-xs">
+                      {s.academic_years?.name ? `${s.academic_years.name} · ` : ''}
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter className="gap-2 border-t pt-4">
+              <Button type="button" variant="outline" className="h-9 text-xs" onClick={() => setIsCopyOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" className="h-9 text-xs" disabled={isPending}>
+                {isPending ? 'Menyalin...' : 'Salin Penugasan'}
               </Button>
             </DialogFooter>
           </form>

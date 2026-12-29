@@ -899,19 +899,6 @@ async function buildWorkbook(
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
-function escapeCsvCell(value: string): string {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
-}
-
-function buildCsv(columns: TemplateColumnDef[], sampleRows: string[][]): string {
-  const header = columns.map((c) => escapeCsvCell(c.key)).join(',');
-  const lines = sampleRows.map((row) => row.map((v) => escapeCsvCell(v)).join(','));
-  return `${header}\n${lines.join('\n')}\n`;
-}
-
 export function getStudentColumns(activeClassrooms: string[]): TemplateColumnDef[] {
   const validRooms = activeClassrooms.filter((n) => n.trim().length > 0);
   return STUDENT_TEMPLATE_COLUMNS.map((col) =>
@@ -955,16 +942,4 @@ export async function buildParentWorkbook(): Promise<Buffer> {
     'Jika student_nis diisi, kolom relationship wajib diisi. Nomor HP, username, email, atau NIK duplikat akan ditolak.',
     'Kata sandi awal dibuat acak dan dapat diunduh sekali setelah import berhasil.',
   ]);
-}
-
-export function buildTeacherCsv(): string {
-  return buildCsv(TEACHER_TEMPLATE_COLUMNS, getTeacherSampleRows());
-}
-
-export function buildStudentCsv(activeClassrooms: string[]): string {
-  return buildCsv(getStudentColumns(activeClassrooms), getStudentSampleRows(activeClassrooms));
-}
-
-export function buildParentCsv(): string {
-  return buildCsv(PARENT_TEMPLATE_COLUMNS, getParentSampleRows());
 }

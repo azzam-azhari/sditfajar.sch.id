@@ -3272,6 +3272,14 @@ export type Database = {
         }
         Returns: string
       }
+      activate_academic_year: {
+        Args: { p_academic_year_id: string }
+        Returns: Json
+      }
+      activate_semester: {
+        Args: { p_semester_id: string }
+        Returns: Json
+      }
       approve_payment_proof: {
         Args: { p_notes: string; p_proof_id: string }
         Returns: undefined
@@ -3336,6 +3344,7 @@ export type Database = {
       }
       invoice_recap: {
         Args: {
+          p_academic_year_id?: string | null
           p_class_id: string
           p_from: string
           p_limit: number

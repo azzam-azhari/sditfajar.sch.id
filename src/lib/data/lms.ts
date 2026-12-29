@@ -1,6 +1,6 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
-import { getActiveSemester } from '@/lib/data/reference';
+import { getActiveAcademicYear, getActiveSemester } from '@/lib/data/reference';
 import { getPermissionsForProfile } from '@/lib/supabase/auth-helpers';
 import type { Permission } from '@/constants/permissions';
 
@@ -70,24 +70,37 @@ export async function getTeacherContext(profileId: string): Promise<TeacherConte
     .maybeSingle();
   if (!teacher) return null;
 
-  const [activeSemester, { data: positionRows }, { data: assignmentRows }, { data: homeroomRows }, permissions] = await Promise.all([
+  const [activeYear, activeSemester, { data: positionRows }, { data: assignmentRows }, permissions] = await Promise.all([
+    getActiveAcademicYear(),
     getActiveSemester(),
     supabase
       .from('teacher_positions')
-      .select('positions(code, name, is_active)')
+      .select('academic_year_id, academic_years(is_active), positions(code, name, is_active)')
       .eq('teacher_id', teacher.id)
       .eq('is_active', true),
     supabase
       .from('teaching_assignments')
       .select('id, semester_id, classrooms(id, name), subjects(id, name, code)')
       .eq('teacher_id', teacher.id),
-    supabase.from('classrooms').select('id, name').eq('homeroom_teacher_id', teacher.id).order('name'),
     getPermissionsForProfile(profileId, 'guru'),
   ]);
+
+  const { data: homeroomRows } = activeYear
+    ? await supabase
+        .from('classrooms')
+        .select('id, name')
+        .eq('homeroom_teacher_id', teacher.id)
+        .eq('academic_year_id', activeYear.id)
+        .order('name')
+    : { data: [] };
 
   // Set: teacher_positions tidak punya unique constraint, baris ganda tidak boleh menggandakan jabatan.
   const positionMap = new Map<string, string>();
   for (const row of positionRows ?? []) {
+    if (row.academic_year_id !== null) {
+      const year = one(row.academic_years as Maybe<{ is_active: boolean }>);
+      if (!year?.is_active) continue;
+    }
     const position = one(row.positions as Maybe<{ code: string; name: string; is_active: boolean }>);
     if (position?.is_active) positionMap.set(position.code, position.name);
   }
@@ -100,7 +113,7 @@ export async function getTeacherContext(profileId: string): Promise<TeacherConte
       return classroom && subject ? { id: row.id, semester_id: row.semester_id, classroom, subject } : null;
     })
     .filter((row): row is TeachingAssignmentRef => row !== null)
-    .filter((row) => !activeSemester || row.semester_id === activeSemester.id)
+    .filter((row) => Boolean(activeSemester) && row.semester_id === activeSemester!.id)
     .sort((a, b) => `${a.classroom.name}${a.subject.name}`.localeCompare(`${b.classroom.name}${b.subject.name}`));
 
   return {
@@ -119,18 +132,22 @@ export async function getStudentContext(profileId: string): Promise<StudentConte
   const supabase = await createClient();
   const { data } = await supabase
     .from('students')
-    .select('id, nis, profiles(name), class_students(status, left_at, classrooms(id, name))')
+    .select('id, nis, profiles(name), class_students(status, left_at, classrooms(id, name, academic_years(is_active)))')
     .eq('profile_id', profileId)
     .maybeSingle();
   if (!data) return null;
   return mapStudent(data);
 }
 
+interface StudentClassroomJoin extends ClassroomRef {
+  academic_years?: Maybe<{ is_active: boolean }>;
+}
+
 interface StudentRow {
   id: string;
   nis: string;
   profiles: Maybe<{ name: string }>;
-  class_students: Maybe<{ status: string; left_at: string | null; classrooms: Maybe<ClassroomRef> }>;
+  class_students: Maybe<{ status: string; left_at: string | null; classrooms: Maybe<StudentClassroomJoin> }>;
 }
 
 function mapStudent(row: StudentRow): StudentContext {
@@ -139,12 +156,18 @@ function mapStudent(row: StudentRow): StudentContext {
     : row.class_students
       ? [row.class_students]
       : [];
-  const active = memberships.find((m) => m.status === 'active' && !m.left_at);
+  const active = memberships.find((m) => {
+    if (m.status !== 'active' || m.left_at) return false;
+    const room = one(m.classrooms);
+    const year = one(room?.academic_years ?? null);
+    return Boolean(room && year?.is_active);
+  });
+  const room = active ? one(active.classrooms) : null;
   return {
     studentId: row.id,
     nis: row.nis,
     name: one(row.profiles)?.name ?? 'Murid',
-    classroom: active ? one(active.classrooms) : null,
+    classroom: room ? { id: room.id, name: room.name } : null,
   };
 }
 
@@ -155,7 +178,7 @@ export async function getParentChildren(profileId: string): Promise<ChildRef[]> 
   const { data } = await supabase
     .from('parent_students')
     .select(
-      'relationship, students(id, nis, profiles(name), class_students(status, left_at, classrooms(id, name)))'
+      'relationship, students(id, nis, profiles(name), class_students(status, left_at, classrooms(id, name, academic_years(is_active))))'
     )
     .eq('parent_id', parent.id);
 

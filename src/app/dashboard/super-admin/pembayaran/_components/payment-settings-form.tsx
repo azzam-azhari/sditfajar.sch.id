@@ -63,7 +63,7 @@ export function PaymentSettingsForm({ initial }: { initial: Settings }) {
         <SectionCard title="Aktivasi" description="Perubahan dicatat di audit log.">
           <div className="space-y-2">
             {TOGGLES.map((t) => (
-              <label key={t.key} className="flex items-start gap-3 rounded-lg border border-border/80 p-3 text-xs">
+              <label key={t.key} className="flex cursor-pointer select-none items-start gap-3 rounded-lg border border-border/80 p-3 text-xs">
                 <Checkbox checked={Boolean(form[t.key])} onCheckedChange={(v) => setToggle(t.key, v === true)} aria-label={t.label} />
                 <span>
                   <span className="block font-medium text-foreground">{t.label}</span>

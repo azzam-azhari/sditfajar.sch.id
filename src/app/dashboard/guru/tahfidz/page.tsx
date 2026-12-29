@@ -1,5 +1,6 @@
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveAcademicYear } from '@/lib/data/reference';
 import { getTeacherContext } from '@/lib/data/lms';
 import {
   getActiveTahsinLinks, getLatestQuranRecords, getTahfidzRecap, getTahfidzRecords, getTahsinRecords, getTilawahRecords,
@@ -39,14 +40,16 @@ export default async function GuruTahfidzPage(props: { searchParams: Promise<{ m
     ...ctx.assignments.filter((a) => isTahfidzSubject(a.subject)).map((a) => a.classroom.id),
   ]);
 
-  // Pengajar tahsin & koordinator memuat semua murid aktif; guru lain hanya kelas yang diampu.
+  // Pengajar tahsin & koordinator memuat semua murid aktif pada tahun ajaran aktif; guru lain hanya kelas yang diampu.
   const loadAll = isCoordinator || isTahsinTeacher;
   const supabase = await createClient();
+  const activeYear = await getActiveAcademicYear();
   let memberQuery = supabase
     .from('class_students')
-    .select('student_id, classroom_id, classrooms(name), students(nis, profiles(name))')
+    .select('student_id, classroom_id, classrooms!inner(name, academic_year_id), students(nis, profiles(name))')
     .eq('status', 'active')
-    .is('left_at', null);
+    .is('left_at', null)
+    .eq('classrooms.academic_year_id', activeYear?.id ?? '00000000-0000-0000-0000-000000000000');
   if (!loadAll) memberQuery = memberQuery.in('classroom_id', classIds.size ? [...classIds] : ['00000000-0000-0000-0000-000000000000']);
 
   // Murid binaan tahsin aktif (semua pengajar: untuk menandai murid yang sudah dipegang).

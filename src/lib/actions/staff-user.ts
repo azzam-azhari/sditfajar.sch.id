@@ -1,13 +1,20 @@
 import 'server-only';
+import { randomInt } from 'crypto';
 import { splitFullName } from '@/constants/teacher';
 import { normalizePhone } from '@/lib/phone';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ActionResult } from '@/types/action.types';
 import { createStaffUserSchema, type CreateStaffUserInput } from '@/validations/super-admin.schema';
 
-/** Password sementara yang aman untuk akun baru / reset. */
+const TEMP_PASSWORD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+
+/** Password sementara acak kriptografis (CSPRNG) untuk akun baru / reset. */
 export function generateTemporaryPassword(prefix = 'SDITFajar'): string {
-  return `${prefix}${Math.floor(100000 + Math.random() * 900000)}!`;
+  let token = '';
+  for (let i = 0; i < 8; i++) {
+    token += TEMP_PASSWORD_ALPHABET[randomInt(TEMP_PASSWORD_ALPHABET.length)];
+  }
+  return `${prefix}-${token}!`;
 }
 
 /**

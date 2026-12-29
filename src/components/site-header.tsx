@@ -30,7 +30,6 @@ const SEGMENT_LABELS: Record<string, string> = {
   roles: "Jabatan Guru",
   settings: "Identitas Sekolah",
   "audit-logs": "Audit Log",
-  import: "Import CSV",
   pembayaran: "Pembayaran",
   spmb: "Verifikasi SPMB",
   "tahun-ajaran": "Tahun Ajaran & Periode",

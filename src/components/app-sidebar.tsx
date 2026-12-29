@@ -110,7 +110,6 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     group("Data Master", Database, [
       link("Tahun Ajaran & Periode", "/dashboard/admin/tahun-ajaran", CalendarDays),
       link("Rombel & Kelas", "/dashboard/admin/rombel", School),
-      link("Mata Pelajaran", "/dashboard/admin/mapel", BookOpen),
       link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
       link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
     ]),
@@ -122,8 +121,9 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Pelanggaran Siswa", "/dashboard/pelanggaran", TriangleAlert),
     ]),
     group("Pembelajaran", BookOpen, [
-      link("Jadwal Pelajaran", "/dashboard/jadwal", CalendarDays),
+      link("Mata Pelajaran", "/dashboard/admin/mapel", BookOpen),
       link("Penugasan Mengajar", "/dashboard/admin/penugasan", ShieldCheck),
+      link("Jadwal Pelajaran", "/dashboard/jadwal", CalendarDays),
     ]),
     group(
       "Permainan",
@@ -157,7 +157,6 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     group("Sistem", Settings2, [
       link("Manajemen Pengguna", "/dashboard/super-admin/users", Users),
       link("Identitas Sekolah", "/dashboard/super-admin/settings", Settings2),
-      link("Import CSV Massal", "/dashboard/super-admin/import", FileSpreadsheet),
       link("Audit Log", "/dashboard/super-admin/audit-logs", History),
     ]),
   ]

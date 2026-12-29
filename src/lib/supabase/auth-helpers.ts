@@ -91,13 +91,19 @@ export const getPermissionsForProfile = cache(async (
   const supabase = await createClient();
   const { data } = await supabase
     .from('teacher_positions')
-    .select('teachers!inner(profile_id), positions!inner(is_active, position_permissions(permission_code))')
+    .select(
+      'academic_year_id, academic_years(is_active), teachers!inner(profile_id), positions!inner(is_active, position_permissions(permission_code))'
+    )
     .eq('teachers.profile_id', profileId)
     .eq('is_active', true)
     .eq('positions.is_active', true);
 
   const granted = new Set<Permission>();
   for (const row of data ?? []) {
+    if (row.academic_year_id !== null) {
+      const year = Array.isArray(row.academic_years) ? row.academic_years[0] : row.academic_years;
+      if (!year?.is_active) continue;
+    }
     const positions = Array.isArray(row.positions) ? row.positions : [row.positions];
     for (const position of positions) {
       for (const pp of (position?.position_permissions ?? []) as { permission_code: string }[]) {
@@ -124,12 +130,16 @@ export async function requirePermission(
 export const hasActiveHomeroomPosition = cache(async (profileId: string, role: UserRole): Promise<boolean> => {
   if (role !== 'guru') return false;
   const supabase = await createClient();
-  const { count } = await supabase
+  const { data } = await supabase
     .from('teacher_positions')
-    .select('id, teachers!inner(profile_id), positions!inner(code, is_active)', { count: 'exact', head: true })
+    .select('id, academic_year_id, academic_years(is_active), teachers!inner(profile_id), positions!inner(code, is_active)')
     .eq('teachers.profile_id', profileId)
     .eq('is_active', true)
     .eq('positions.code', HOMEROOM_POSITION_CODE)
     .eq('positions.is_active', true);
-  return (count ?? 0) > 0;
+  return (data ?? []).some((row) => {
+    if (row.academic_year_id === null) return true;
+    const year = Array.isArray(row.academic_years) ? row.academic_years[0] : row.academic_years;
+    return Boolean(year?.is_active);
+  });
 });

@@ -15,7 +15,7 @@ export default async function SuperAdminSettingsPage() {
     .maybeSingle();
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold tracking-tight text-foreground">
           Identitas & Narahubung Resmi Sekolah

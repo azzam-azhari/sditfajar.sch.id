@@ -76,6 +76,7 @@ export function FinanceConsole({
   recap,
   pendingInvoices,
   canManageInvoices,
+  academicYears,
   classrooms,
   students,
   defaultMonth,
@@ -85,6 +86,7 @@ export function FinanceConsole({
   /** Tagihan dengan bukti transfer yang menunggu verifikasi. */
   pendingInvoices: FinanceInvoice[];
   canManageInvoices: boolean;
+  academicYears: { id: string; name: string; is_active: boolean }[];
   classrooms: { id: string; name: string }[];
   students: { id: string; label: string }[];
   defaultMonth: number;
@@ -93,7 +95,7 @@ export function FinanceConsole({
   const router = useRouter();
   const searchParams = useSearchParams();
   // Link rekap berfilter (?status=, ?bulan=, …) langsung membuka tab Tagihan.
-  const hasRecapParams = ['q', 'status', 'jenis', 'kelas', 'bulan', 'dari', 'sampai', 'hal', 'limit'].some((k) => searchParams.has(k));
+  const hasRecapParams = ['q', 'status', 'jenis', 'kelas', 'ta', 'bulan', 'dari', 'sampai', 'hal', 'limit'].some((k) => searchParams.has(k));
   const pendingPagination = useTablePagination(pendingInvoices);
   const [isPending, startTransition] = React.useTransition();
   const run: Run = (fn, after) =>
@@ -208,6 +210,7 @@ export function FinanceConsole({
       <TabsContent value="tagihan" className="space-y-3">
         <InvoiceRecap
           recap={recap}
+          academicYears={academicYears}
           classrooms={classrooms}
           canManage={canManageInvoices}
           actions={{

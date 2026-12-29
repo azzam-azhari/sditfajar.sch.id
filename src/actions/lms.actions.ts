@@ -610,18 +610,37 @@ export async function updateWeekendAttendanceAction(input: WeekendAttendanceInpu
   const { enabled } = parsed.data;
   const note = parsed.data.enabled ? parsed.data.note : null;
   const admin = createAdminClient();
-  const { data: year } = await admin.from('academic_years').select('id').eq('is_active', true).maybeSingle();
+  const { data: year } = await admin
+    .from('academic_years')
+    .select('id, start_date')
+    .eq('is_active', true)
+    .maybeSingle();
   if (!year) return { success: false, error: 'Belum ada tahun ajaran aktif.', code: 'NOT_FOUND' };
-  const { data, error } = await admin
+  let { data, error } = await admin
     .from('school_period_settings')
     .update({ teacher_weekend_attendance_enabled: enabled, teacher_weekend_attendance_note: note })
     .eq('academic_year_id', year.id)
     .select('id');
   if (error) return dbError(error, 'Gagal memperbarui pengaturan presensi.');
   if (!data?.length) {
-    return { success: false, error: 'Pengaturan periode sekolah untuk tahun ajaran aktif belum dibuat admin.', code: 'NOT_FOUND' };
+    // Fallback aman bila baris school_period_settings tahun ajaran aktif belum dibuat trigger.
+    const startYear = Number(year.start_date.slice(0, 4));
+    const startMonth = Number(year.start_date.slice(5, 7));
+    const inserted = await admin
+      .from('school_period_settings')
+      .insert({
+        academic_year_id: year.id,
+        active_month: startMonth >= 1 && startMonth <= 12 ? startMonth : 7,
+        active_year: Number.isFinite(startYear) && startYear > 2000 ? startYear : new Date().getFullYear(),
+        teacher_weekend_attendance_enabled: enabled,
+        teacher_weekend_attendance_note: note,
+      })
+      .select('id');
+    data = inserted.data;
+    error = inserted.error;
+    if (error) return dbError(error, 'Gagal menyimpan pengaturan presensi.');
   }
-  await writeAudit('update_weekend_attendance', 'school_period_settings', data[0].id, { enabled, note });
+  await writeAudit('update_weekend_attendance', 'school_period_settings', data?.[0]?.id ?? null, { enabled, note });
   revalidateDashboards();
   return {
     success: true,

@@ -8,6 +8,7 @@ import {
 } from '@/constants/teacher';
 import type { UserRole } from '@/constants/auth';
 import { dbError, validationError, writeAudit } from '@/lib/actions/helpers';
+import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { normalizePhone } from '@/lib/phone';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser } from '@/lib/supabase/auth-helpers';
@@ -70,17 +71,22 @@ async function clearLoginAttempts(
   admin: ReturnType<typeof createAdminClient>,
   identifiers: (string | null | undefined)[]
 ): Promise<void> {
-  const keys = Array.from(
+  const normalized = Array.from(
     new Set(
       identifiers
         .map((v) => v?.trim().toLowerCase())
         .filter((v): v is string => Boolean(v))
-        .map((v) => `id:${v}`)
     )
   );
-  if (keys.length === 0) return;
-  const { error } = await admin.from('login_attempts').delete().in('attempt_key', keys);
-  if (error) console.warn('[Profile] Gagal membersihkan login_attempts:', error.message);
+  if (normalized.length === 0) return;
+  const legacyKeys = normalized.map((v) => `id:${v}`);
+  const rateKeys = normalized.map((v) => `loginIdentifier:${v}`.slice(0, 200));
+  const [legacyRes, rateRes] = await Promise.all([
+    admin.from('login_attempts').delete().in('attempt_key', legacyKeys),
+    admin.from('rate_limit_hits').delete().in('bucket_key', rateKeys),
+  ]);
+  if (legacyRes.error) console.warn('[Profile] Gagal membersihkan login_attempts:', legacyRes.error.message);
+  if (rateRes.error) console.warn('[Profile] Gagal membersihkan rate_limit_hits:', rateRes.error.message);
 }
 
 const authEmailError = (message: string): ActionError => {
@@ -98,6 +104,9 @@ export async function uploadMyAvatarAction(
   formData: FormData
 ): Promise<ActionResult<{ avatar_url: string }>> {
   const { profile } = await requireUser();
+  if (!(await allowRequest('avatarUpload', profile.id))) {
+    return rateLimitedError('Terlalu banyak unggahan foto profil. Coba lagi nanti.');
+  }
   const entry = formData.get('file');
   if (!(entry instanceof File) || entry.size === 0) {
     return { success: false, error: 'Pilih berkas foto terlebih dahulu.', code: 'VALIDATION_ERROR' };

@@ -2,11 +2,11 @@
 
 import * as React from 'react';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { SearchInput } from '@/components/common/search-input';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Eye, History, X } from 'lucide-react';
+import { Eye, History, X } from 'lucide-react';
 
 const ALL = 'all';
 const actorName = (log: AuditLogItem) => log.profiles?.name || 'Sistem / Super Admin';
@@ -139,15 +139,13 @@ export function AuditLogsClient({ initialLogs }: { initialLogs: AuditLogItem[] }
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-          <Input
-            placeholder="Cari aksi, entitas, atau nama aktor..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 text-xs h-9"
-          />
-        </div>
+        <SearchInput
+          containerClassName="w-full sm:w-72"
+          placeholder="Cari aksi, entitas, atau nama aktor..."
+          aria-label="Cari audit log"
+          value={search}
+          onValueChange={setSearch}
+        />
 
         <Select value={entity} onValueChange={setEntity}>
           <SelectTrigger className="h-9 w-full text-xs sm:w-52" aria-label="Filter tabel entitas">

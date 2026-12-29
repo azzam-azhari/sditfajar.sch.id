@@ -31,10 +31,16 @@ import {
   setActiveSemesterAction,
 } from '@/actions/academic.actions';
 import { DatePicker } from "@/components/common/date-picker";
-import { CalendarDays, Plus, CheckCircle2 } from 'lucide-react';
+import { CalendarDays, Plus, CheckCircle2, Info, ArrowRightLeft } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatDate } from '@/lib/date';
 import { academicStartYear, SEMESTER_TERMS, semesterSchedule, type SemesterTerm } from '@/lib/academic-calendar';
 import { semesterTermLabel } from '@/lib/utils';
+import {
+  PeriodTransitionPanel,
+  type TransitionClassroomOption,
+  type TransitionStudentMember,
+} from './period-transition-panel';
 
 interface AcademicYearItem {
   id: string;
@@ -53,15 +59,22 @@ export interface SemesterItem {
   is_active: boolean;
   academic_years?: {
     name: string;
+    is_active?: boolean;
   };
 }
 
 export function TahunAjaranClient({
   initialYears,
   initialSemesters,
+  canActivate,
+  transitionClassrooms = [],
+  transitionMemberships = [],
 }: {
   initialYears: AcademicYearItem[];
   initialSemesters: SemesterItem[];
+  canActivate: boolean;
+  transitionClassrooms?: TransitionClassroomOption[];
+  transitionMemberships?: TransitionStudentMember[];
 }) {
   const router = useRouter();
   const years = initialYears;
@@ -74,6 +87,7 @@ export function TahunAjaranClient({
   const [yearStartDate, setYearStartDate] = React.useState('2026-07-15');
   const [yearEndDate, setYearEndDate] = React.useState('2027-06-20');
   const [yearIsActive, setYearIsActive] = React.useState(false);
+  const [autoCreateSemesters, setAutoCreateSemesters] = React.useState(true);
 
   // Dialog Semester
   const [isSemOpen, setIsSemOpen] = React.useState(false);
@@ -113,12 +127,15 @@ export function TahunAjaranClient({
         name: yearName,
         start_date: yearStartDate,
         end_date: yearEndDate,
-        is_active: yearIsActive,
+        is_active: canActivate ? yearIsActive : false,
+        auto_create_semesters: autoCreateSemesters,
       });
 
       if (res.success) {
         toast.success(res.message);
         setIsAddYearOpen(false);
+        setYearName('');
+        setYearIsActive(false);
         router.refresh();
       } else {
         toast.error(res.error);
@@ -129,7 +146,11 @@ export function TahunAjaranClient({
   const handleSaveSemester = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      const res = await createSemesterAction({ academic_year_id: semYearId, term: semTerm, is_active: semIsActive });
+      const res = await createSemesterAction({
+        academic_year_id: semYearId,
+        term: semTerm,
+        is_active: canActivate ? semIsActive : false,
+      });
 
       if (res.success) {
         toast.success(res.message);
@@ -153,13 +174,18 @@ export function TahunAjaranClient({
     });
   };
 
-  const activateButton = (kind: 'year' | 'semester', id: string) => (
+  const activateButton = (
+    kind: 'year' | 'semester',
+    id: string,
+    disabledReason?: string
+  ) => (
     <Button
       type="button"
       variant="outline"
       size="sm"
       className="h-7 text-xs"
-      disabled={isPending}
+      disabled={isPending || Boolean(disabledReason)}
+      title={disabledReason}
       onClick={() => activate(kind, id)}
     >
       Aktifkan
@@ -198,7 +224,7 @@ export function TahunAjaranClient({
     },
     {
       header: 'Aksi',
-      cell: (item) => (item.is_active ? null : activateButton('year', item.id)),
+      cell: (item) => (canActivate && !item.is_active ? activateButton('year', item.id) : null),
     },
   ];
 
@@ -229,23 +255,53 @@ export function TahunAjaranClient({
     },
     {
       header: 'Status',
-      cell: (item) =>
-        item.is_active ? (
-          <Badge variant="outline" className="text-emerald-600 border-emerald-400 font-mono text-[11px]">
-            Aktif
-          </Badge>
-        ) : (
-          <span className="text-xs text-muted-foreground">Nonaktif</span>
-        ),
+      cell: (item) => {
+        const parentActive = Boolean(item.academic_years?.is_active);
+        if (item.is_active && parentActive) {
+          return (
+            <Badge variant="outline" className="text-emerald-600 border-emerald-400 font-mono text-[11px] gap-1">
+              <CheckCircle2 className="size-3" />
+              Aktif Berjalan
+            </Badge>
+          );
+        }
+        if (item.is_active && !parentActive) {
+          return (
+            <Badge variant="outline" className="text-muted-foreground border-border font-mono text-[11px]">
+              Arsip (Terakhir Aktif)
+            </Badge>
+          );
+        }
+        return <span className="text-xs text-muted-foreground">Nonaktif</span>;
+      },
     },
     {
       header: 'Aksi',
-      cell: (item) => (item.is_active ? null : activateButton('semester', item.id)),
+      cell: (item) => {
+        if (!canActivate || item.is_active) return null;
+        const parentActive = Boolean(item.academic_years?.is_active);
+        return activateButton(
+          'semester',
+          item.id,
+          parentActive ? undefined : 'Aktifkan tahun ajaran induk terlebih dahulu'
+        );
+      },
     },
   ];
 
-  return (
+  const calendarContent = (
     <div className="space-y-6">
+      {!canActivate && (
+        <div className="flex items-start gap-2 rounded-lg border border-border/80 bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground">
+          <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+          <span>
+            Perubahan status aktif Tahun Ajaran dan Semester hanya dapat dilakukan oleh role{' '}
+            <strong className="text-foreground">Admin</strong> dan{' '}
+            <strong className="text-foreground">Super Admin</strong>.
+          </span>
+        </div>
+      )}
+
       {/* Tabel Tahun Ajaran */}
       <div className="space-y-3">
         <div className="flex justify-between items-center">
@@ -275,6 +331,42 @@ export function TahunAjaranClient({
         </div>
         <ZebraDataTable data={semesters} columns={semesterColumns} />
       </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {canActivate ? (
+        <Tabs defaultValue="kalender" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="kalender" className="text-xs gap-1.5">
+              <CalendarDays className="size-3.5" />
+              Kalender Akademik
+            </TabsTrigger>
+            <TabsTrigger value="transisi" className="text-xs gap-1.5">
+              <ArrowRightLeft className="size-3.5" />
+              Transisi & Kenaikan Kelas
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="kalender">{calendarContent}</TabsContent>
+          <TabsContent value="transisi">
+            <PeriodTransitionPanel
+              years={years.map((y) => ({ id: y.id, name: y.name, is_active: y.is_active }))}
+              semesters={semesters.map((s) => ({
+                id: s.id,
+                academic_year_id: s.academic_year_id,
+                name: s.name,
+                is_active: s.is_active,
+                year_name: s.academic_years?.name ?? '-',
+              }))}
+              classrooms={transitionClassrooms}
+              memberships={transitionMemberships}
+            />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        calendarContent
+      )}
 
       {/* Modal Tambah Tahun Ajaran */}
       <Dialog open={isAddYearOpen} onOpenChange={setIsAddYearOpen}>
@@ -323,14 +415,27 @@ export function TahunAjaranClient({
 
             <div className="flex items-center space-x-2 pt-1">
               <Checkbox
-                id="yearActive"
-                checked={yearIsActive}
-                onCheckedChange={(checked) => setYearIsActive(!!checked)}
+                id="autoSemesters"
+                checked={autoCreateSemesters}
+                onCheckedChange={(checked) => setAutoCreateSemesters(Boolean(checked))}
               />
-              <label htmlFor="yearActive" className="text-xs text-muted-foreground">
-                Jadikan sebagai Tahun Ajaran Aktif Saat Ini
+              <label htmlFor="autoSemesters" className="cursor-pointer select-none text-xs text-muted-foreground">
+                Otomatis buat Semester Ganjil &amp; Genap sesuai kalender akademik
               </label>
             </div>
+
+            {canActivate && (
+              <div className="flex items-center space-x-2 pt-1">
+                <Checkbox
+                  id="yearActive"
+                  checked={yearIsActive}
+                  onCheckedChange={(checked) => setYearIsActive(!!checked)}
+                />
+                <label htmlFor="yearActive" className="cursor-pointer select-none text-xs text-muted-foreground">
+                  Jadikan sebagai Tahun Ajaran Aktif Saat Ini
+                </label>
+              </div>
+            )}
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsAddYearOpen(false)}>
@@ -403,16 +508,20 @@ export function TahunAjaranClient({
               Otomatis sesuai kalender akademik (Ganjil: 13 Juli–23 Desember, Genap: 11 Januari–25 Juni) dan tidak dapat diubah.
             </p>
 
-            <div className="flex items-center space-x-2 pt-1">
-              <Checkbox
-                id="semActive"
-                checked={semIsActive}
-                onCheckedChange={(checked) => setSemIsActive(!!checked)}
-              />
-              <label htmlFor="semActive" className="text-xs text-muted-foreground">
-                Jadikan sebagai Semester Aktif
-              </label>
-            </div>
+            {canActivate && (
+              <div className="flex items-center space-x-2 pt-1">
+                <Checkbox
+                  id="semActive"
+                  checked={semIsActive}
+                  disabled={!semYear?.is_active}
+                  onCheckedChange={(checked) => setSemIsActive(!!checked)}
+                />
+                <label htmlFor="semActive" className="cursor-pointer select-none text-xs text-muted-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                  Jadikan sebagai Semester Aktif
+                  {!semYear?.is_active && ' (aktifkan tahun ajaran induk terlebih dahulu)'}
+                </label>
+              </div>
+            )}
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" size="sm" className="text-xs" onClick={() => setIsSemOpen(false)}>

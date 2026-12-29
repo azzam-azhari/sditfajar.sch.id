@@ -21,8 +21,6 @@ import { looksLikePhone, normalizePhone } from '@/lib/phone';
 import { publicEnv } from '@/lib/env';
 
 const LOGIN_WINDOW_MINUTES = 15;
-const MAX_FAILURES_PER_IDENTIFIER = 5;
-const MAX_FAILURES_PER_IP = 30;
 
 const INVALID_CREDENTIALS: ActionError = {
   success: false,
@@ -39,39 +37,23 @@ const LOGIN_PROFILE_COLUMNS = 'id, email, role, is_active, must_change_password'
 type LoginProfile = Pick<Profile, 'id' | 'email' | 'role' | 'is_active' | 'must_change_password'>;
 
 /**
- * Rate limit login berbasis tabel login_attempts (migration 000013).
- * Jika tabel belum ada (migration belum dijalankan), login tetap berjalan
- * dan peringatan dicatat di log server.
+ * Rate limit login atomik berbasis RPC hit_rate_limit (fail-closed).
+ * Bila fungsi gagal atau batas terlampaui, permintaan ditolak sementara.
  */
-async function isLoginRateLimited(admin: AdminClient, keys: { id: string; ip: string }): Promise<boolean> {
-  const since = new Date(Date.now() - LOGIN_WINDOW_MINUTES * 60_000).toISOString();
-  const count = async (key: string) => {
-    const { count: total, error } = await admin
-      .from('login_attempts')
-      .select('id', { count: 'exact', head: true })
-      .eq('attempt_key', key)
-      .gte('attempted_at', since);
-    if (error) {
-      console.warn('[Auth] Rate limit tidak aktif (tabel login_attempts belum tersedia?):', error.message);
-      return 0;
-    }
-    return total ?? 0;
-  };
-  const [idFailures, ipFailures] = await Promise.all([count(keys.id), count(keys.ip)]);
-  return idFailures >= MAX_FAILURES_PER_IDENTIFIER || ipFailures >= MAX_FAILURES_PER_IP;
+async function isLoginRateLimited(keys: { id: string; ip: string }): Promise<boolean> {
+  const [idAllowed, ipAllowed] = await Promise.all([
+    allowRequest('loginIdentifier', keys.id, { failClosed: true }),
+    allowRequest('loginIp', keys.ip, { failClosed: true }),
+  ]);
+  return !idAllowed || !ipAllowed;
 }
 
-async function recordLoginFailure(admin: AdminClient, keys: { id: string; ip: string }): Promise<void> {
-  const { error } = await admin
-    .from('login_attempts')
-    .insert([{ attempt_key: keys.id }, { attempt_key: keys.ip }]);
+async function clearLoginRateLimit(admin: AdminClient, idKey: string): Promise<void> {
+  const bucketKey = `loginIdentifier:${idKey}`.slice(0, 200);
+  const { error } = await admin.from('rate_limit_hits').delete().eq('bucket_key', bucketKey);
   if (error) {
-    console.warn('[Auth] Gagal mencatat percobaan login:', error.message);
-    return;
+    console.warn('[Auth] Gagal membersihkan rate_limit_hits:', error.message);
   }
-  // Bersihkan catatan lama secara oportunistik.
-  const cutoff = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
-  await admin.from('login_attempts').delete().lt('attempted_at', cutoff);
 }
 
 /**
@@ -110,11 +92,11 @@ export async function loginAction(
   try {
     const adminSupabase = createAdminClient();
     const rateKeys = {
-      id: `id:${candidates[0].toLowerCase()}`,
-      ip: `ip:${await getClientIp()}`,
+      id: candidates[0].toLowerCase(),
+      ip: await getClientIp(),
     };
 
-    if (await isLoginRateLimited(adminSupabase, rateKeys)) {
+    if (await isLoginRateLimited(rateKeys)) {
       return {
         success: false,
         title: 'Terlalu Banyak Percobaan',
@@ -181,7 +163,6 @@ export async function loginAction(
 
     // 3. Akun tidak ditemukan: pesan sama dengan kata sandi salah.
     if (found.size === 0) {
-      await recordLoginFailure(adminSupabase, rateKeys);
       return INVALID_CREDENTIALS;
     }
 
@@ -210,7 +191,6 @@ export async function loginAction(
     }
 
     if (!profile) {
-      await recordLoginFailure(adminSupabase, rateKeys);
       return INVALID_CREDENTIALS;
     }
 
@@ -225,7 +205,7 @@ export async function loginAction(
       };
     }
 
-    await adminSupabase.from('login_attempts').delete().eq('attempt_key', rateKeys.id);
+    await clearLoginRateLimit(adminSupabase, rateKeys.id);
 
     // 6. Tentukan alur redirect
     const redirectTo = profile.must_change_password
@@ -275,8 +255,8 @@ export async function updatePasswordAction(input: UpdatePasswordInput): Promise<
     }
 
     const admin = createAdminClient();
-    const rateKeys = { id: `pw:${user.id}`, ip: `ip:${await getClientIp()}` };
-    if (await isLoginRateLimited(admin, rateKeys)) {
+    const rateKeys = { id: `pw:${user.id}`, ip: await getClientIp() };
+    if (await isLoginRateLimited(rateKeys)) {
       return {
         success: false,
         error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${LOGIN_WINDOW_MINUTES} menit.`,
@@ -299,7 +279,6 @@ export async function updatePasswordAction(input: UpdatePasswordInput): Promise<
       if (verifyError.status && verifyError.status >= 500) {
         return { success: false, error: 'Layanan otentikasi sedang bermasalah. Coba lagi nanti.', code: 'SERVER_ERROR' };
       }
-      await recordLoginFailure(admin, rateKeys);
       return {
         success: false,
         error: 'Password lama tidak sesuai.',
@@ -316,7 +295,7 @@ export async function updatePasswordAction(input: UpdatePasswordInput): Promise<
 
     // Keluarkan sesi di perangkat lain; sesi saat ini tetap aktif.
     await serverSupabase.auth.signOut({ scope: 'others' });
-    await admin.from('login_attempts').delete().eq('attempt_key', rateKeys.id);
+    await clearLoginRateLimit(admin, rateKeys.id);
     await admin
       .from('profiles')
       .update({ must_change_password: false, updated_at: new Date().toISOString() })

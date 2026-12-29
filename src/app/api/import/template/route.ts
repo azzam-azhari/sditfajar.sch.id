@@ -2,11 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentProfile } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import {
-  buildParentCsv,
   buildParentWorkbook,
-  buildStudentCsv,
   buildStudentWorkbook,
-  buildTeacherCsv,
   buildTeacherWorkbook,
 } from '@/lib/import-templates';
 
@@ -25,8 +22,11 @@ async function getActiveClassroomNames(): Promise<string[]> {
 
 export async function GET(request: NextRequest) {
   const profile = await getCurrentProfile();
-  if (!profile) {
+  if (!profile || !profile.is_active) {
     return new NextResponse('Sesi login diperlukan.', { status: 401 });
+  }
+  if (profile.must_change_password) {
+    return new NextResponse('Ganti password Anda terlebih dahulu.', { status: 403 });
   }
   if (profile.role !== 'admin' && profile.role !== 'super_admin') {
     return new NextResponse('Akses ditolak.', { status: 403 });
@@ -39,39 +39,24 @@ export async function GET(request: NextRequest) {
     return new NextResponse('Tipe template tidak dikenali.', { status: 400 });
   }
 
-  const isXlsx = searchParams.get('format') === 'xlsx';
+  const format = searchParams.get('format');
+  if (format && format !== 'xlsx') {
+    return new NextResponse('Format template tidak didukung. Gunakan format xlsx.', { status: 400 });
+  }
   const activeClassrooms = type === 'siswa' ? await getActiveClassroomNames() : [];
 
-  if (isXlsx) {
-    const buffer =
-      type === 'siswa'
-        ? await buildStudentWorkbook(activeClassrooms)
-        : type === 'guru'
-          ? await buildTeacherWorkbook()
-          : await buildParentWorkbook();
-
-    return new NextResponse(new Uint8Array(buffer), {
-      status: 200,
-      headers: {
-        'Content-Type': XLSX_TYPE,
-        'Content-Disposition': `attachment; filename="template_import_${type}.xlsx"`,
-        'Cache-Control': 'no-store',
-      },
-    });
-  }
-
-  const csvContent =
+  const buffer =
     type === 'siswa'
-      ? buildStudentCsv(activeClassrooms)
+      ? await buildStudentWorkbook(activeClassrooms)
       : type === 'guru'
-        ? buildTeacherCsv()
-        : buildParentCsv();
+        ? await buildTeacherWorkbook()
+        : await buildParentWorkbook();
 
-  return new NextResponse(csvContent, {
+  return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="template_import_${type}.csv"`,
+      'Content-Type': XLSX_TYPE,
+      'Content-Disposition': `attachment; filename="template_import_${type}.xlsx"`,
       'Cache-Control': 'no-store',
     },
   });

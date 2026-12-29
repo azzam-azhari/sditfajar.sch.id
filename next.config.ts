@@ -16,13 +16,16 @@ const nextConfig: NextConfig = {
   // Build verifikasi lokal bisa diarahkan ke folder lain agar tidak menimpa .next milik `next dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
-  // Hanya berlaku di `next dev`: izinkan aset/HMR diakses lewat tunnel ngrok (`npm run ngrok`).
-  allowedDevOrigins: ["buffalo-anthill-smokeless.ngrok-free.dev"],
+  // Hanya berlaku di `next dev`: izinkan aset/HMR diakses lewat tunnel ngrok bila dikonfigurasi di env.
+  allowedDevOrigins: process.env.NGROK_DEV_ORIGIN ? [process.env.NGROK_DEV_ORIGIN] : [],
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
       // Dashboard mendapat CSP lengkap dari proxy; jangan ditimpa header ini.
-      { source: "/((?!dashboard).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] },
+      {
+        source: "/((?!dashboard).*)",
+        headers: [{ key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" }],
+      },
       // Service worker PWA: jangan di-cache agar pembaruan langsung terpakai.
       {
         source: "/sw.js",
@@ -46,7 +49,7 @@ const nextConfig: NextConfig = {
   },
   /* config options here */
   experimental: {
-    agentFeedback: true,
+    agentFeedback: process.env.NODE_ENV === "development",
     serverActions: {
       bodySizeLimit: "10mb",
     },

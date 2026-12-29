@@ -4,18 +4,18 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs';
 import { toast } from 'sonner';
-import { Ban, CheckCircle2, Eye, MoreHorizontal, Paperclip, Plus, Search, XCircle } from 'lucide-react';
+import { Ban, CheckCircle2, Eye, MoreHorizontal, Paperclip, Plus, XCircle } from 'lucide-react';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { StatusBadge, type StatusBadgeVariant } from '@/components/common/status-badge';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DatePicker } from '@/components/common/date-picker';
 import { SearchableSelect, type SearchableOption } from '@/components/common/searchable-select';
+import { SearchInput } from '@/components/common/search-input';
 import { FileDropzone } from '@/components/common/file-dropzone';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -383,16 +383,17 @@ export function LeaveClient({
       <section className="space-y-4 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
         {/* Toolbar: di HP bertumpuk (cari, 2 filter berdampingan, tombol penuh) */}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative w-full sm:w-auto sm:min-w-52 sm:flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={canApprove ? 'Cari keterangan atau nama guru...' : 'Cari keterangan izin...'}
-              aria-label="Cari perizinan"
-              className="h-9 pl-8 text-xs"
-            />
-          </div>
+          <SearchInput
+            containerClassName="w-full sm:w-auto sm:min-w-52 sm:flex-1"
+            value={search}
+            onValueChange={setSearch}
+            onClear={() => {
+              setSearch('');
+              if (filters.q) setQuery({ q: null, page: null });
+            }}
+            placeholder={canApprove ? 'Cari keterangan atau nama guru...' : 'Cari keterangan izin...'}
+            aria-label="Cari perizinan"
+          />
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <Select value={filters.status} onValueChange={(v) => setQuery({ status: v === 'all' ? null : v, page: null })}>
               <SelectTrigger className="h-9 w-full text-xs sm:w-40" aria-label="Filter status">

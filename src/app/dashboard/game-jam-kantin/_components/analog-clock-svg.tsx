@@ -15,7 +15,8 @@ const CENTER = 110;
 const DIAL_RADIUS = 84;
 const TICK_OUTER = 80;
 const NUMBER_RADIUS = 64;
-const OUTER_BADGE_RADIUS = 100;
+const OUTER_BADGE_RADIUS_X = 108; // rim 88 + 4 gap + 16 half-width
+const OUTER_BADGE_RADIUS_Y = 102; // rim 88 + 4 gap + 10 half-height
 
 const TICKS = Array.from({ length: 60 }, (_, idx) => {
   const angleDeg = idx * 6;
@@ -52,8 +53,8 @@ const MINUTE_BADGES = [
   const rad = ((item.angleDeg - 90) * Math.PI) / 180;
   return {
     ...item,
-    x: CENTER + OUTER_BADGE_RADIUS * Math.cos(rad),
-    y: CENTER + OUTER_BADGE_RADIUS * Math.sin(rad),
+    x: CENTER + OUTER_BADGE_RADIUS_X * Math.cos(rad),
+    y: CENTER + OUTER_BADGE_RADIUS_Y * Math.sin(rad),
   };
 });
 
@@ -72,12 +73,12 @@ export function AnalogClockSvg({
         className={cn(
           'relative shrink-0 select-none',
           compact
-            ? 'size-28 min-[400px]:size-32 sm:size-36 lg:size-44'
-            : 'size-44 sm:size-52 lg:size-56'
+            ? 'aspect-[260/236] w-32 min-[400px]:w-36 sm:w-40 lg:w-48'
+            : 'aspect-[260/236] w-52 sm:w-60 lg:w-64'
         )}
         aria-hidden="true"
       >
-        <svg viewBox="0 0 220 220" className="h-full w-full drop-shadow-sm">
+        <svg viewBox="-20 -8 260 236" className="h-full w-full drop-shadow-sm">
           {/* Bingkai luar */}
           <circle
             cx={CENTER}

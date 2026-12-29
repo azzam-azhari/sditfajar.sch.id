@@ -1,3 +1,4 @@
+import { getActiveSemester } from '@/lib/data/reference';
 import { getAnnouncements, getAttendance, getStudentAssignments, getTodaySchedule, averageAssignmentScore, summarizeAttendance } from '@/lib/data/student-overview';
 import { jakartaMonth } from '@/lib/date';
 import { SectionCard } from '@/components/lms/section-card';
@@ -12,8 +13,13 @@ export default async function WaliDashboardPage(props: { searchParams: Promise<{
     <ChildPage anak={anak} title="Dashboard Wali Murid" description="pantau nilai, kehadiran, dan pengumuman.">
       {async (child) => {
         const cid = child.classroom?.id ?? null;
+        const activeSemester = await getActiveSemester();
+        const semesterId = activeSemester?.id ?? null;
         const [schedule, assignments, attendance, announcements] = await Promise.all([
-          getTodaySchedule(cid), getStudentAssignments(child.studentId, cid), getAttendance(child.studentId, jakartaMonth()), getAnnouncements(5, { studentId: child.studentId, classroomId: cid }),
+          getTodaySchedule(cid),
+          getStudentAssignments(child.studentId, cid, semesterId),
+          getAttendance(child.studentId, jakartaMonth()),
+          getAnnouncements(5, { studentId: child.studentId, classroomId: cid }),
         ]);
         const graded = assignments.filter((a) => a.submission?.status === 'graded');
         return (

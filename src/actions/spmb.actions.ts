@@ -4,8 +4,10 @@ import { normalizePhone } from '@/lib/phone';
 
 import 'server-only';
 
+import { randomInt } from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { writeAudit } from '@/lib/actions/helpers';
+import { generateTemporaryPassword } from '@/lib/actions/staff-user';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
@@ -20,12 +22,6 @@ import {
   UpdateRegistrationStatusInput,
   PromoteRegistrationInput,
 } from '@/validations/spmb.schema';
-
-/**
- * Kata sandi awal akun wali murid hasil promosi SPMB. Akun dibuat dengan
- * must_change_password = true, sehingga wali wajib menggantinya saat login pertama.
- */
-const DEFAULT_PARENT_PASSWORD = 'sditfajar.sch.id';
 
 /** Bukti transfer SPMB: jenis isi berkas (magic bytes) yang diterima beserta MIME & ekstensi simpanannya. */
 const SPMB_FILE_TYPES: Partial<Record<FileKind, { mime: string; ext: string }>> = {
@@ -490,19 +486,34 @@ export async function promoteRegistrationToStudentAction(
     return { success: false, error: 'Pendaftar ini sedang atau sudah dipromosikan.', code: 'VALIDATION_ERROR' };
   }
 
-  // Tentukan NIS
+  // Tentukan NIS (CSPRNG dengan cek tabrakan sampai 5 percobaan)
   let finalNis = parsed.data.nis?.trim();
   if (!finalNis) {
     const currentYear = new Date().getFullYear();
-    const randomNis = Math.floor(1000 + Math.random() * 9000);
-    finalNis = `${currentYear}${randomNis}`;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = `${currentYear}${randomInt(1000, 10000)}`;
+      const { data: existingNis } = await adminClient
+        .from('students')
+        .select('id')
+        .eq('nis', candidate)
+        .maybeSingle();
+      if (!existingNis) {
+        finalNis = candidate;
+        break;
+      }
+    }
+    if (!finalNis) {
+      // Lepas klaim promosi agar admin dapat mengisi NIS manual / mencoba lagi.
+      await adminClient
+        .from('student_registration_applications')
+        .update({ promoted_at: null })
+        .eq('id', application.id);
+      return { success: false, error: 'Gagal membuat NIS otomatis unik. Silakan masukkan NIS secara manual.', code: 'SERVER_ERROR' };
+    }
   }
 
-  // Tentukan password awal murid: tempatlahir + ddmmyyyy
-  const cleanPlace = (application.birth_place || 'fajar').toLowerCase().replace(/[^a-z0-9]/g, '');
-  // Format resmi: tempat lahir + ddmmyyyy
-  const cleanDate = (application.birth_date || '2019-01-01').split('-').reverse().join('');
-  const initialStudentPassword = `${cleanPlace}${cleanDate}`;
+  // Kata sandi awal acak kriptografis (ditampilkan sekali ke admin; wajib diganti saat login pertama).
+  const initialStudentPassword = generateTemporaryPassword('FajarMurid');
   const syntheticEmail = `${finalNis}@siswa.sdit-fajar.sch.id`;
 
   let studentAuthId: string | null = null;
@@ -572,10 +583,11 @@ export async function promoteRegistrationToStudentAction(
       parentProfileId = existingParentProfile.id;
     } else {
       const parentEmail = application.parent_email || `${parentPhone}@wali.sdit-fajar.sch.id`;
+      const initialParentPassword = generateTemporaryPassword('FajarWali');
 
       const { data: parentAuth, error: parentAuthErr } = await adminClient.auth.admin.createUser({
         email: parentEmail,
-        password: DEFAULT_PARENT_PASSWORD,
+        password: initialParentPassword,
         email_confirm: true,
         user_metadata: {
           name: application.parent_name,
@@ -590,7 +602,7 @@ export async function promoteRegistrationToStudentAction(
 
       parentProfileId = parentAuth.user.id;
       createdParentAuthId = parentAuth.user.id;
-      credentials.push({ name: application.parent_name, login: parentPhone, initialPassword: DEFAULT_PARENT_PASSWORD });
+      credentials.push({ name: application.parent_name, login: parentPhone, initialPassword: initialParentPassword });
 
       await adminClient.from('profiles').insert({
         id: parentProfileId,
