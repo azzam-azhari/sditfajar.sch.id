@@ -1,6 +1,7 @@
-import { pageMeta } from "@/lib/seo/site";
+import { pageMeta, YOUTUBE_CHANNEL_URL } from "@/lib/seo/site";
 import { faqUmum } from "@/lib/seo/faq";
 import { getSchoolNpsn } from "@/lib/data/reference";
+import { getHomepageVideoContent } from "@/lib/data/homepage-content";
 import { FaqSection } from "@/components/seo/faq-section";
 import * as React from "react";
 import Link from "next/link";
@@ -31,7 +32,10 @@ export const metadata = pageMeta({
 });
 
 export default async function HomePage() {
-  const npsn = await getSchoolNpsn();
+  const [npsn, homepageVideo] = await Promise.all([
+    getSchoolNpsn(),
+    getHomepageVideoContent(),
+  ]);
   return (
     <div className="space-y-10 pb-16 sm:space-y-16 sm:pb-20 md:space-y-24">
 
@@ -395,8 +399,8 @@ export default async function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-10 lg:items-center">
             <div className="lg:col-span-3 relative aspect-video overflow-hidden rounded-xl border border-border/80 bg-muted">
               <YoutubeFacade
-                videoId="DZQvwymUcLw"
-                title="THANKS THE MEMORIES || LAST CHAPTER SIXCLASS 2026"
+                videoId={homepageVideo.videoId}
+                title={homepageVideo.title}
               />
             </div>
 
@@ -411,21 +415,38 @@ export default async function HomePage() {
                 Informasi Terkini SDIT Fajar
               </h2>
               <h3 className="text-sm font-semibold text-foreground">
-                THANKS THE MEMORIES || LAST CHAPTER SIXCLASS 2026
+                {homepageVideo.title}
               </h3>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Kenangan perpisahan murid kelas 6 angkatan 2026. Video ini merangkum perjalanan enam tahun mereka di SDIT Fajar — belajar, menghafal Al-Qur&apos;an, dan tumbuh bersama para guru — sebelum melangkah ke jenjang berikutnya.
+              <p className="whitespace-pre-line text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {homepageVideo.description}
               </p>
-              <div className="pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button asChild variant="outline" size="sm" className="text-xs font-semibold">
                   <a
-                    href="https://www.youtube.com/watch?v=DZQvwymUcLw"
+                    href={homepageVideo.watchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5"
                   >
                     <PlayCircle className="h-3.5 w-3.5" />
                     <span>Tonton di YouTube</span>
+                  </a>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="text-xs font-semibold">
+                  <a
+                    href={YOUTUBE_CHANNEL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-3.5 w-3.5 shrink-0 fill-red-600 dark:fill-red-500"
+                      aria-hidden="true"
+                    >
+                      <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                    </svg>
+                    <span>Profil YouTube SDIT Fajar</span>
                   </a>
                 </Button>
               </div>

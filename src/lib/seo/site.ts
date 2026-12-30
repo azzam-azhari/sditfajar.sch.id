@@ -10,6 +10,8 @@ export const SITE_URL = (
   "https://sditfajar.sch.id"
 ).replace(/\/$/, "");
 
+export const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@sditfajardepok5479";
+
 export const SCHOOL = {
   name: "SDIT Fajar",
   legalName: "Sekolah Dasar Islam Terpadu Fajar",
@@ -30,8 +32,8 @@ export const SCHOOL = {
   },
   fullAddress: "Jl. Jati III No.04 RT 07/07, Jatijajar, Kec. Tapos, Kota Depok, Jawa Barat 16466",
   geo: { latitude: -6.414378235237263, longitude: 106.86558773787966 },
-  // TODO: isi URL media sosial resmi (Instagram, Facebook, YouTube, Google Maps).
-  sameAs: [] as string[],
+  // TODO: isi URL media sosial resmi lainnya (Instagram, Facebook, Google Maps).
+  sameAs: [YOUTUBE_CHANNEL_URL] as string[],
   keywords: [
     "SDIT Fajar",
     "SD Islam Terpadu Depok",

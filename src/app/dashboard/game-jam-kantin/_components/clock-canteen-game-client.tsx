@@ -442,7 +442,7 @@ export function ClockCanteenGameClient({ teacherName }: { teacherName: string })
       className={cn(
         'bg-gradient-to-br from-sky-50 via-white to-amber-50/80 transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/60',
         isFullscreen
-          ? 'fixed inset-0 z-50 h-[100dvh] w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-none border-0 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:p-6 lg:p-8'
+          ? 'fixed inset-0 z-50 h-[100dvh] w-full select-none touch-manipulation overflow-x-hidden overflow-y-auto overscroll-contain rounded-none border-0 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:p-5 lg:px-7 lg:py-5 xl:px-10 xl:py-6'
           : 'relative w-full min-w-0 overflow-hidden rounded-2xl border-2 border-sky-200/80 p-2.5 shadow-sm sm:rounded-3xl sm:p-4 lg:p-5 dark:border-sky-900/60'
       )}
     >

@@ -19,9 +19,16 @@ export function YoutubeFacade({
   title: string;
   className?: string;
 }) {
-  const [playing, setPlaying] = React.useState(false);
+  const [playingVideoId, setPlayingVideoId] = React.useState<string | null>(null);
+  const [fallbackVideoId, setFallbackVideoId] = React.useState<string | null>(null);
 
-  if (playing) {
+  const isPlaying = playingVideoId === videoId;
+  const thumbnailUrl =
+    fallbackVideoId === videoId
+      ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+      : `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+
+  if (isPlaying) {
     return (
       <iframe
         className={cn("absolute inset-0 size-full", className)}
@@ -37,7 +44,7 @@ export function YoutubeFacade({
   return (
     <button
       type="button"
-      onClick={() => setPlaying(true)}
+      onClick={() => setPlayingVideoId(videoId)}
       aria-label={`Putar video: ${title}`}
       className={cn(
         "group absolute inset-0 size-full cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -45,10 +52,11 @@ export function YoutubeFacade({
       )}
     >
       <Image
-        src={`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`}
+        src={thumbnailUrl}
         alt=""
         fill
         sizes="(min-width: 1024px) 60vw, 100vw"
+        onError={() => setFallbackVideoId(videoId)}
         className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
       />
       <span className="absolute inset-0 bg-black/20 transition-colors group-hover:bg-black/10" />

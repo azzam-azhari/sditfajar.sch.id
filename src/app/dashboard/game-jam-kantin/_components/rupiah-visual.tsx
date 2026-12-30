@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 interface RupiahPieceProps {
   denomination: RupiahDenomination;
   compact?: boolean;
+  fullscreen?: boolean;
 }
 
 const NOTE_STYLES: Record<
@@ -38,7 +39,11 @@ const NOTE_STYLES: Record<
   },
 };
 
-export function RupiahPiece({ denomination, compact = false }: RupiahPieceProps) {
+export function RupiahPiece({
+  denomination,
+  compact = false,
+  fullscreen = false,
+}: RupiahPieceProps) {
   if (denomination.kind === 'coin') {
     const isBimetal = denomination.id === 'coin_1000';
     return (
@@ -46,7 +51,13 @@ export function RupiahPiece({ denomination, compact = false }: RupiahPieceProps)
         aria-hidden="true"
         className={cn(
           'relative inline-flex shrink-0 items-center justify-center rounded-full shadow-sm select-none',
-          compact ? 'size-13 min-[400px]:size-14 sm:size-16' : 'size-18 sm:size-21',
+          compact
+            ? fullscreen
+              ? 'size-13 min-[400px]:size-14 sm:size-16 lg:size-20 xl:size-22'
+              : 'size-13 min-[400px]:size-14 sm:size-16'
+            : fullscreen
+              ? 'size-18 sm:size-22 lg:size-24 xl:size-28'
+              : 'size-18 sm:size-21',
           isBimetal
             ? 'border-[3px] border-slate-400 bg-gradient-to-br from-slate-200 via-slate-100 to-slate-300'
             : 'border-[3px] border-amber-500 bg-gradient-to-br from-amber-100 via-yellow-50 to-amber-300'
@@ -60,13 +71,20 @@ export function RupiahPiece({ denomination, compact = false }: RupiahPieceProps)
               : 'size-[82%] border-amber-600/35 text-amber-950'
           )}
         >
-          <span className={cn('font-bold opacity-80', compact ? 'text-[8px]' : 'text-[9px] sm:text-[10px]')}>
+          <span
+            className={cn(
+              'font-bold opacity-80',
+              compact ? 'text-[8px]' : 'text-[9px] sm:text-[10px]',
+              fullscreen && (!compact ? 'xl:text-xs' : 'lg:text-[9px]')
+            )}
+          >
             Rp
           </span>
           <span
             className={cn(
               'font-black tracking-tight tabular-nums',
-              compact ? 'text-[11px] sm:text-xs' : 'text-sm sm:text-base'
+              compact ? 'text-[11px] sm:text-xs' : 'text-sm sm:text-base',
+              fullscreen && (!compact ? 'xl:text-xl' : 'lg:text-sm xl:text-base')
             )}
           >
             {isBimetal ? '1.000' : '500'}
@@ -86,8 +104,12 @@ export function RupiahPiece({ denomination, compact = false }: RupiahPieceProps)
       className={cn(
         'relative inline-flex shrink-0 flex-col justify-between overflow-hidden rounded-lg border-2 shadow-sm select-none',
         compact
-          ? 'h-13 w-23 p-1 min-[400px]:h-14 min-[400px]:w-25 sm:h-16 sm:w-29 sm:p-1.5'
-          : 'h-18 w-33 p-1.5 sm:h-21 sm:w-39 sm:p-2',
+          ? fullscreen
+            ? 'h-13 w-23 p-1 min-[400px]:h-14 min-[400px]:w-25 sm:h-16 sm:w-30 sm:p-1.5 lg:h-20 lg:w-36 xl:h-22 xl:w-42 xl:p-2'
+            : 'h-13 w-23 p-1 min-[400px]:h-14 min-[400px]:w-25 sm:h-16 sm:w-29 sm:p-1.5'
+          : fullscreen
+            ? 'h-18 w-33 p-1.5 sm:h-22 sm:w-42 sm:p-2 lg:h-24 lg:w-46 xl:h-28 xl:w-52 xl:p-2.5'
+            : 'h-18 w-33 p-1.5 sm:h-21 sm:w-39 sm:p-2',
         style.outer
       )}
     >
@@ -119,6 +141,7 @@ export function RupiahPiece({ denomination, compact = false }: RupiahPieceProps)
             className={cn(
               'font-black tracking-tight tabular-nums',
               compact ? 'text-sm sm:text-base' : 'text-lg sm:text-xl',
+              fullscreen && (!compact ? 'lg:text-2xl xl:text-3xl' : 'lg:text-lg xl:text-xl'),
               style.text
             )}
           >
@@ -133,12 +156,14 @@ export function RupiahPiece({ denomination, compact = false }: RupiahPieceProps)
 interface RupiahVisualProps {
   denominations: readonly RupiahDenomination[];
   compact?: boolean;
+  fullscreen?: boolean;
   className?: string;
 }
 
 export function RupiahVisual({
   denominations,
   compact = false,
+  fullscreen = false,
   className,
 }: RupiahVisualProps) {
   return (
@@ -146,11 +171,17 @@ export function RupiahVisual({
       className={cn(
         'flex flex-wrap items-center justify-center',
         compact ? 'gap-1.5 sm:gap-2' : 'gap-2.5 sm:gap-3.5',
+        fullscreen && (!compact ? 'lg:gap-4 xl:gap-5' : 'lg:gap-2.5 xl:gap-3'),
         className
       )}
     >
       {denominations.map((denom, idx) => (
-        <RupiahPiece key={`${denom.id}-${idx}`} denomination={denom} compact={compact} />
+        <RupiahPiece
+          key={`${denom.id}-${idx}`}
+          denomination={denom}
+          compact={compact}
+          fullscreen={fullscreen}
+        />
       ))}
     </div>
   );

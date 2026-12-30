@@ -631,6 +631,54 @@ export type Database = {
           },
         ]
       }
+      homepage_contents: {
+        Row: {
+          created_at: string
+          id: string
+          singleton_key: string
+          updated_at: string
+          updated_by: string | null
+          video_description: string
+          video_title: string
+          youtube_source_url: string
+          youtube_video_id: string
+          youtube_watch_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          singleton_key?: string
+          updated_at?: string
+          updated_by?: string | null
+          video_description: string
+          video_title: string
+          youtube_source_url: string
+          youtube_video_id: string
+          youtube_watch_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          singleton_key?: string
+          updated_at?: string
+          updated_by?: string | null
+          video_description?: string
+          video_title?: string
+          youtube_source_url?: string
+          youtube_video_id?: string
+          youtube_watch_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "homepage_contents_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       import_batches: {
         Row: {
           created_at: string

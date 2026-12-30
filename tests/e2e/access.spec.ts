@@ -4,7 +4,7 @@ import { ROLES, storageStatePath } from './roles';
 const roleByKey = (key: string) => ROLES.find((r) => r.key === key)!;
 
 test.describe('tamu (belum login)', () => {
-  for (const path of ['/dashboard', '/dashboard/admin', '/dashboard/murid/nilai', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/dashboard/game-perkalian-pecahan', '/ganti-password']) {
+  for (const path of ['/dashboard', '/dashboard/admin', '/dashboard/admin/dokumentasi', '/dashboard/admin/konten', '/dashboard/murid/nilai', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/dashboard/game-perkalian-pecahan', '/ganti-password']) {
     test(`${path} dialihkan ke /login`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('redirectTo') === path);
@@ -34,14 +34,16 @@ const FORBIDDEN: Record<string, string[]> = {
     '/dashboard/super-admin/users',
     '/dashboard/admin',
     '/dashboard/admin/siswa',
+    '/dashboard/admin/dokumentasi',
+    '/dashboard/admin/konten',
     '/dashboard/guru/keuangan',
     '/dashboard/admin/spmb',
     '/dashboard/admin/guru',
     '/dashboard/admin/jabatan',
     '/dashboard/murid',
   ],
-  murid: ['/dashboard/super-admin', '/dashboard/admin', '/dashboard/guru', '/dashboard/wali-murid', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/dashboard/game-perkalian-pecahan'],
-  'wali-murid': ['/dashboard/super-admin', '/dashboard/admin/tagihan', '/dashboard/guru', '/dashboard/murid', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/dashboard/game-perkalian-pecahan'],
+  murid: ['/dashboard/super-admin', '/dashboard/admin', '/dashboard/admin/dokumentasi', '/dashboard/admin/konten', '/dashboard/guru', '/dashboard/wali-murid', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/dashboard/game-perkalian-pecahan'],
+  'wali-murid': ['/dashboard/super-admin', '/dashboard/admin/tagihan', '/dashboard/admin/dokumentasi', '/dashboard/admin/konten', '/dashboard/guru', '/dashboard/murid', '/dashboard/tabungan', '/dashboard/berita', '/dashboard/game-matematika', '/dashboard/game-jam-kantin', '/dashboard/game-perkalian-pecahan'],
 };
 
 for (const [key, paths] of Object.entries(FORBIDDEN)) {

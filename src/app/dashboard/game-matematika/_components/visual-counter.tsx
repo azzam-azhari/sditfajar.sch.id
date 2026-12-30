@@ -9,6 +9,7 @@ interface VisualCounterProps {
   b: number;
   operator: MathOperator;
   theme: VisualTheme;
+  expanded?: boolean;
 }
 
 const THEME_LABELS: Record<VisualTheme, string> = {
@@ -105,25 +106,43 @@ function CounterIcon({
   }
 }
 
-export function VisualCounter({ a, b, operator, theme }: VisualCounterProps) {
+export function VisualCounter({ a, b, operator, theme, expanded = false }: VisualCounterProps) {
   const itemLabel = THEME_LABELS[theme];
 
   if (operator === '+') {
     return (
       <div
-        className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/70 p-2 sm:flex sm:items-center sm:justify-center sm:gap-4 sm:p-4 dark:border-sky-800/60 dark:bg-sky-950/25"
+        className={cn(
+          'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/70 p-2 sm:flex sm:items-center sm:justify-center sm:gap-4 sm:p-4 dark:border-sky-800/60 dark:bg-sky-950/25',
+          expanded && 'lg:gap-6 xl:gap-8 xl:p-5'
+        )}
         aria-label={`Bantuan gambar: ${a} ${itemLabel} ditambah ${b} ${itemLabel}`}
       >
         {/* Kelompok Pertama */}
         <div className="flex min-w-0 flex-col items-center gap-1">
-          <span className="inline-flex max-w-full items-center truncate rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 min-[390px]:px-2.5 min-[390px]:text-[11px] sm:text-xs dark:bg-rose-900/50 dark:text-rose-200">
+          <span
+            className={cn(
+              'inline-flex max-w-full items-center truncate rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 min-[390px]:px-2.5 min-[390px]:text-[11px] sm:text-xs dark:bg-rose-900/50 dark:text-rose-200',
+              expanded && 'xl:px-3.5 xl:py-1 xl:text-sm'
+            )}
+          >
             {a} {itemLabel}
           </span>
-          <div className="grid grid-cols-5 gap-0.5 rounded-xl bg-white/85 p-1 shadow-xs min-[390px]:gap-1 min-[390px]:p-1.5 sm:gap-1.5 sm:p-2 dark:bg-card/80">
+          <div
+            className={cn(
+              'grid grid-cols-5 gap-0.5 rounded-xl bg-white/85 p-1 shadow-xs min-[390px]:gap-1 min-[390px]:p-1.5 sm:gap-1.5 sm:p-2 dark:bg-card/80',
+              expanded && 'lg:gap-2 lg:p-2.5 xl:gap-2.5 xl:p-3'
+            )}
+          >
             {Array.from({ length: a }).map((_, idx) => (
               <div
                 key={`a-${idx}`}
-                className="animate-math-pop size-4 min-[390px]:size-5 sm:size-7 lg:size-8"
+                className={cn(
+                  'animate-math-pop',
+                  expanded
+                    ? 'size-4 min-[390px]:size-5 sm:size-7 lg:size-9 xl:size-11 2xl:size-12'
+                    : 'size-4 min-[390px]:size-5 sm:size-7 lg:size-8'
+                )}
                 style={{ animationDelay: `${Math.min(idx * 25, 280)}ms` }}
               >
                 <CounterIcon theme={theme} />
@@ -133,20 +152,40 @@ export function VisualCounter({ a, b, operator, theme }: VisualCounterProps) {
         </div>
 
         {/* Simbol Tambah */}
-        <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm sm:size-9">
-          <Plus className="size-3.5 stroke-[3] sm:size-5" />
+        <div
+          className={cn(
+            'flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm sm:size-9',
+            expanded && 'lg:size-10 xl:size-12'
+          )}
+        >
+          <Plus className={cn('size-3.5 stroke-[3] sm:size-5', expanded && 'lg:size-6 xl:size-7')} />
         </div>
 
         {/* Kelompok Kedua */}
         <div className="flex min-w-0 flex-col items-center gap-1">
-          <span className="inline-flex max-w-full items-center truncate rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 min-[390px]:px-2.5 min-[390px]:text-[11px] sm:text-xs dark:bg-emerald-900/50 dark:text-emerald-200">
+          <span
+            className={cn(
+              'inline-flex max-w-full items-center truncate rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 min-[390px]:px-2.5 min-[390px]:text-[11px] sm:text-xs dark:bg-emerald-900/50 dark:text-emerald-200',
+              expanded && 'xl:px-3.5 xl:py-1 xl:text-sm'
+            )}
+          >
             {b} {itemLabel}
           </span>
-          <div className="grid grid-cols-5 gap-0.5 rounded-xl bg-white/85 p-1 shadow-xs min-[390px]:gap-1 min-[390px]:p-1.5 sm:gap-1.5 sm:p-2 dark:bg-card/80">
+          <div
+            className={cn(
+              'grid grid-cols-5 gap-0.5 rounded-xl bg-white/85 p-1 shadow-xs min-[390px]:gap-1 min-[390px]:p-1.5 sm:gap-1.5 sm:p-2 dark:bg-card/80',
+              expanded && 'lg:gap-2 lg:p-2.5 xl:gap-2.5 xl:p-3'
+            )}
+          >
             {Array.from({ length: b }).map((_, idx) => (
               <div
                 key={`b-${idx}`}
-                className="animate-math-pop size-4 min-[390px]:size-5 sm:size-7 lg:size-8"
+                className={cn(
+                  'animate-math-pop',
+                  expanded
+                    ? 'size-4 min-[390px]:size-5 sm:size-7 lg:size-9 xl:size-11 2xl:size-12'
+                    : 'size-4 min-[390px]:size-5 sm:size-7 lg:size-8'
+                )}
                 style={{ animationDelay: `${Math.min((a + idx) * 25, 340)}ms` }}
               >
                 <CounterIcon theme={theme} secondary />
@@ -163,10 +202,18 @@ export function VisualCounter({ a, b, operator, theme }: VisualCounterProps) {
 
   return (
     <div
-      className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-amber-200 bg-amber-50/70 p-2 sm:p-4 dark:border-amber-800/60 dark:bg-amber-950/25"
+      className={cn(
+        'flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-amber-200 bg-amber-50/70 p-2 sm:p-4 dark:border-amber-800/60 dark:bg-amber-950/25',
+        expanded && 'xl:gap-3 xl:p-5'
+      )}
       aria-label={`Bantuan gambar: ${a} ${itemLabel}, diambil ${b} ${itemLabel}`}
     >
-      <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold sm:gap-2 sm:text-xs">
+      <div
+        className={cn(
+          'flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold sm:gap-2 sm:text-xs',
+          expanded && 'xl:text-sm'
+        )}
+      >
         <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
           Mula-mula {a} {itemLabel}
         </span>
@@ -174,14 +221,22 @@ export function VisualCounter({ a, b, operator, theme }: VisualCounterProps) {
           <Minus className="size-3.5 stroke-[3]" /> diambil {b} (dicoret)
         </span>
       </div>
-      <div className="grid grid-cols-5 gap-1.5 rounded-xl bg-white/85 p-2 shadow-xs sm:grid-cols-10 sm:gap-2 sm:p-2.5 dark:bg-card/80">
+      <div
+        className={cn(
+          'grid grid-cols-5 gap-1.5 rounded-xl bg-white/85 p-2 shadow-xs sm:grid-cols-10 sm:gap-2 sm:p-2.5 dark:bg-card/80',
+          expanded && 'lg:gap-2.5 xl:gap-3 xl:p-3.5'
+        )}
+      >
         {Array.from({ length: a }).map((_, idx) => {
           const isRemoved = idx >= keepCount;
           return (
             <div
               key={`s-${idx}`}
               className={cn(
-                'animate-math-pop relative size-5 min-[390px]:size-6 sm:size-7 lg:size-8',
+                'animate-math-pop relative',
+                expanded
+                  ? 'size-5 min-[390px]:size-6 sm:size-7 lg:size-9 xl:size-11 2xl:size-12'
+                  : 'size-5 min-[390px]:size-6 sm:size-7 lg:size-8',
                 isRemoved && 'opacity-45 grayscale-[35%]'
               )}
               style={{ animationDelay: `${Math.min(idx * 22, 320)}ms` }}

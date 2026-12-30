@@ -8,6 +8,7 @@ interface AnalogClockSvgProps {
   minute: number;
   showVisualAid: boolean;
   compact?: boolean;
+  fullscreen?: boolean;
   className?: string;
 }
 
@@ -63,6 +64,7 @@ export function AnalogClockSvg({
   minute,
   showVisualAid,
   compact = false,
+  fullscreen = false,
   className,
 }: AnalogClockSvgProps) {
   const { hourAngle, minuteAngle } = calculateClockAngles(hour, minute);
@@ -73,8 +75,12 @@ export function AnalogClockSvg({
         className={cn(
           'relative shrink-0 select-none',
           compact
-            ? 'aspect-[260/236] w-32 min-[400px]:w-36 sm:w-40 lg:w-48'
-            : 'aspect-[260/236] w-52 sm:w-60 lg:w-64'
+            ? fullscreen
+              ? 'aspect-[260/236] w-32 min-[400px]:w-36 sm:w-44 lg:w-56 xl:w-64 2xl:w-72'
+              : 'aspect-[260/236] w-32 min-[400px]:w-36 sm:w-40 lg:w-48'
+            : fullscreen
+              ? 'aspect-[260/236] w-52 sm:w-64 lg:w-72 xl:w-80 2xl:w-92'
+              : 'aspect-[260/236] w-52 sm:w-60 lg:w-64'
         )}
         aria-hidden="true"
       >
@@ -189,7 +195,8 @@ export function AnalogClockSvg({
         <div
           className={cn(
             'inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 font-bold text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-200',
-            compact ? 'text-[10px]' : 'text-[11px] sm:text-xs'
+            compact ? 'text-[10px]' : 'text-[11px] sm:text-xs',
+            fullscreen && (!compact ? 'xl:px-3.5 xl:py-1 xl:text-sm' : 'xl:px-3 xl:py-0.5 xl:text-xs')
           )}
         >
           <span className="inline-flex items-center gap-1">

@@ -100,7 +100,7 @@ export function ClockCanteenSoloPlay({
     <div
       className={cn(
         'flex w-full min-w-0 flex-col gap-3 sm:gap-4',
-        isFullscreen && 'mx-auto my-auto max-w-4xl'
+        isFullscreen && 'mx-auto max-w-[1760px] flex-1 justify-between xl:gap-5'
       )}
     >
       {/* Top HUD Bar */}
@@ -111,6 +111,7 @@ export function ClockCanteenSoloPlay({
               <div
                 className={cn(
                   'flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-black tabular-nums sm:px-3 sm:py-1.5 sm:text-base',
+                  isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg',
                   timeLeft <= 10
                     ? 'animate-pulse bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-200'
                     : timeLeft <= 20
@@ -122,7 +123,12 @@ export function ClockCanteenSoloPlay({
                 <span>{timeLeft} dtk</span>
               </div>
             ) : (
-              <div className="flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-100 px-2.5 py-1 text-xs font-black text-sky-900 tabular-nums sm:px-3 sm:py-1.5 sm:text-sm dark:bg-sky-950/70 dark:text-sky-200">
+              <div
+                className={cn(
+                  'flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-100 px-2.5 py-1 text-xs font-black text-sky-900 tabular-nums sm:px-3 sm:py-1.5 sm:text-sm dark:bg-sky-950/70 dark:text-sky-200',
+                  isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg'
+                )}
+              >
                 <span>
                   Soal {Math.min(answeredCount + (selectedValue === null ? 1 : 0), activeMode.targetQuestions ?? 10)} /{' '}
                   {activeMode.targetQuestions}
@@ -142,13 +148,21 @@ export function ClockCanteenSoloPlay({
             {streak >= 2 && (
               <span
                 key={`streak-${streak}`}
-                className="animate-math-pop inline-flex items-center gap-0.5 rounded-xl bg-amber-100 px-2 py-1 text-xs font-black text-amber-800 dark:bg-amber-950/70 dark:text-amber-200"
+                className={cn(
+                  'animate-math-pop inline-flex items-center gap-0.5 rounded-xl bg-amber-100 px-2 py-1 text-xs font-black text-amber-800 dark:bg-amber-950/70 dark:text-amber-200',
+                  isFullscreen && 'xl:px-3 xl:py-2 xl:text-base'
+                )}
               >
                 <Flame className="size-3.5 fill-orange-500 text-orange-600" />
                 {streak}x
               </span>
             )}
-            <div className="relative flex items-center gap-1 rounded-xl bg-primary px-2.5 py-1 text-sm font-black text-primary-foreground tabular-nums shadow-xs sm:px-3 sm:py-1.5 sm:text-base">
+            <div
+              className={cn(
+                'relative flex items-center gap-1 rounded-xl bg-primary px-2.5 py-1 text-sm font-black text-primary-foreground tabular-nums shadow-xs sm:px-3 sm:py-1.5 sm:text-base',
+                isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg'
+              )}
+            >
               <Trophy className="size-3.5 text-amber-200" />
               <span>{score}</span>
               {floatingPoints && (
@@ -173,7 +187,7 @@ export function ClockCanteenSoloPlay({
                     : 'Jeda Bahas Guru: OFF (klik untuk lanjut manual)'
                 }
                 aria-label="Toggle Jeda Bahas Guru"
-                className="rounded-xl"
+                className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
               >
                 <PauseCircle className="size-4" />
               </Button>
@@ -185,7 +199,7 @@ export function ClockCanteenSoloPlay({
               onClick={onToggleVisualAid}
               title={showVisualAid ? 'Sembunyikan Bantuan Belajar' : 'Tampilkan Bantuan Belajar'}
               aria-label="Toggle Bantuan Belajar"
-              className="rounded-xl"
+              className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
             >
               {showVisualAid ? (
                 <Eye className="size-4 text-sky-600" />
@@ -200,7 +214,7 @@ export function ClockCanteenSoloPlay({
               onClick={onToggleSound}
               title={soundEnabled ? 'Matikan Suara' : 'Nyalakan Suara'}
               aria-label="Toggle Suara"
-              className="rounded-xl"
+              className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
             >
               {soundEnabled ? (
                 <Volume2 className="size-4 text-emerald-600" />
@@ -215,7 +229,7 @@ export function ClockCanteenSoloPlay({
               onClick={onToggleFullscreen}
               title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
               aria-label={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-              className="rounded-xl"
+              className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
             >
               {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </Button>
@@ -224,7 +238,10 @@ export function ClockCanteenSoloPlay({
               variant="outline"
               size="sm"
               onClick={onExit}
-              className="ml-0.5 h-8 rounded-xl px-2 text-xs font-bold sm:px-3"
+              className={cn(
+                'ml-0.5 h-8 rounded-xl px-2 text-xs font-bold sm:px-3',
+                isFullscreen && 'xl:h-10 xl:px-4 xl:text-sm'
+              )}
             >
               <Settings2 className="size-3.5" />
               <span className="hidden sm:inline">Keluar</span>
@@ -255,10 +272,19 @@ export function ClockCanteenSoloPlay({
       </div>
 
       {/* Panggung Soal Visual */}
-      <QuestionStage question={question} showVisualAid={showVisualAid} />
+      <QuestionStage
+        question={question}
+        showVisualAid={showVisualAid}
+        fullscreen={isFullscreen}
+      />
 
       {/* 4 Tombol Pilihan Jawaban 3D */}
-      <div className="grid grid-cols-2 gap-3 pb-1 sm:gap-4">
+      <div
+        className={cn(
+          'grid grid-cols-2 gap-3 pb-1 sm:gap-4',
+          isFullscreen && 'xl:gap-5 2xl:gap-6'
+        )}
+      >
         {question.choices.map((choice, idx) => {
           const isSelected = selectedValue === choice.value;
           const isCorrectChoice = choice.value === question.answerValue;
@@ -285,6 +311,7 @@ export function ClockCanteenSoloPlay({
               onClick={() => onSelectChoice(choice.value)}
               className={cn(
                 'game-btn-3d relative flex h-14 items-center justify-center rounded-2xl border-2 px-3 sm:h-18 lg:h-20',
+                isFullscreen && 'lg:h-22 xl:h-26 2xl:h-30',
                 stateClass
               )}
             >
@@ -298,14 +325,29 @@ export function ClockCanteenSoloPlay({
               >
                 {idx + 1}
               </span>
-              <span className="whitespace-nowrap text-base font-black tabular-nums min-[400px]:text-lg sm:text-2xl lg:text-3xl">
+              <span
+                className={cn(
+                  'whitespace-nowrap text-base font-black tabular-nums min-[400px]:text-lg sm:text-2xl lg:text-3xl',
+                  isFullscreen && 'xl:text-4xl 2xl:text-5xl'
+                )}
+              >
                 {choice.label}
               </span>
               {revealMode && isCorrectChoice && (
-                <Check className="absolute right-2.5 size-5 stroke-[3] sm:size-6" />
+                <Check
+                  className={cn(
+                    'absolute right-2.5 size-5 stroke-[3] sm:size-6',
+                    isFullscreen && 'xl:right-4 xl:size-8'
+                  )}
+                />
               )}
               {revealMode && isSelected && !isCorrectChoice && (
-                <X className="absolute right-2.5 size-5 stroke-[3] sm:size-6" />
+                <X
+                  className={cn(
+                    'absolute right-2.5 size-5 stroke-[3] sm:size-6',
+                    isFullscreen && 'xl:right-4 xl:size-8'
+                  )}
+                />
               )}
             </button>
           );
@@ -318,7 +360,10 @@ export function ClockCanteenSoloPlay({
           <button
             type="button"
             onClick={onManualNext}
-            className="animate-math-pop game-btn-3d game-btn-3d-violet-solid inline-flex items-center gap-2 rounded-2xl border-2 border-violet-600 bg-violet-600 px-6 py-3 text-sm font-black text-white hover:brightness-105 sm:text-base"
+            className={cn(
+              'animate-math-pop game-btn-3d game-btn-3d-violet-solid inline-flex items-center gap-2 rounded-2xl border-2 border-violet-600 bg-violet-600 px-6 py-3 text-sm font-black text-white hover:brightness-105 sm:text-base',
+              isFullscreen && 'xl:px-8 xl:py-4 xl:text-xl'
+            )}
           >
             <span>{isLastQuestion ? 'Lihat Hasil Akhir' : 'Soal Berikutnya'}</span>
             <ArrowRight className="size-4 sm:size-5" />

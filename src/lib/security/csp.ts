@@ -28,6 +28,7 @@ export function dashboardCsp(nonce: string, isDev = process.env.NODE_ENV === 'de
     // Atribut style inline (Radix, sonner) tidak bisa memakai nonce.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
+    "frame-src 'self' https://www.youtube-nocookie.com",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

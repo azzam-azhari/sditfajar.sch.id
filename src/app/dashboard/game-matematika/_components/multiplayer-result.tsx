@@ -126,7 +126,13 @@ export function MultiplayerResult({
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-white/85 p-2.5 dark:bg-card/80">
             <p className="text-[10px] font-bold uppercase text-muted-foreground">Skor</p>
-            <p className={cn('text-2xl font-black tabular-nums', isP1 ? 'text-sky-700 dark:text-sky-300' : 'text-orange-700 dark:text-orange-300')}>
+            <p
+              className={cn(
+                'text-2xl font-black tabular-nums',
+                isFullscreen && 'xl:text-3xl',
+                isP1 ? 'text-sky-700 dark:text-sky-300' : 'text-orange-700 dark:text-orange-300'
+              )}
+            >
               {summary.score}
             </p>
           </div>
@@ -158,7 +164,7 @@ export function MultiplayerResult({
     <div
       className={cn(
         'animate-math-pop w-full min-w-0 space-y-4 sm:space-y-5',
-        isFullscreen && 'mx-auto my-auto max-w-6xl'
+        isFullscreen && 'mx-auto my-auto max-w-[1760px]'
       )}
     >
       {/* Bar Atas Hasil (selalu ada tombol keluar fullscreen) */}
@@ -221,7 +227,12 @@ export function MultiplayerResult({
         </p>
 
         {/* Perbandingan Head-to-Head */}
-        <div className="relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <div
+          className={cn(
+            'relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4',
+            isFullscreen && 'xl:gap-6'
+          )}
+        >
           {renderPlayerCard(1)}
           {renderPlayerCard(2)}
         </div>

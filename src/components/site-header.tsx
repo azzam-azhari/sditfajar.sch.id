@@ -33,6 +33,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   pembayaran: "Pembayaran",
   spmb: "Verifikasi SPMB",
   "tahun-ajaran": "Tahun Ajaran & Periode",
+  dokumentasi: "Dokumentasi",
+  konten: "Konten",
   rombel: "Rombel & Kelas",
   mapel: "Mata Pelajaran",
   penugasan: "Penugasan Mengajar",

@@ -30,9 +30,11 @@ import {
   CalendarDays,
   School,
   BookOpen,
+  BookText,
   GraduationCap,
   HeartHandshake,
   Newspaper,
+  LayoutTemplate,
   Globe,
   Megaphone,
   ShoppingBag,
@@ -140,8 +142,10 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     group("Informasi", Megaphone, [
       link("Berita Sekolah", "/dashboard/berita", Newspaper),
       link("Pengumuman", "/dashboard/pengumuman", Megaphone),
+      link("Konten", "/dashboard/admin/konten", LayoutTemplate),
     ]),
     link("Marketplace", "/dashboard/marketplace", ShoppingBag),
+    link("Dokumentasi", "/dashboard/admin/dokumentasi", BookText),
   ]
 
   const adminNav: NavEntry[] = [

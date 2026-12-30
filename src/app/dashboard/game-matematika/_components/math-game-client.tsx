@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { useGameFullscreen } from '@/hooks/use-game-fullscreen';
 import {
   GAME_MODES,
   MATH_LEVELS,
@@ -259,9 +260,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [playerName, setPlayerName] = React.useState('');
   const [player2Name, setPlayer2Name] = React.useState('');
-  const [isNativeFullscreen, setIsNativeFullscreen] = React.useState(false);
-  const [isFallbackFullscreen, setIsFallbackFullscreen] = React.useState(false);
-  const isFullscreen = isNativeFullscreen || isFallbackFullscreen;
+  const { isFullscreen, toggleFullscreen } = useGameFullscreen(containerRef);
 
   const [duelSessionKey, setDuelSessionKey] = React.useState(0);
   const [duelResult, setDuelResult] = React.useState<DuelResult | null>(null);
@@ -286,36 +285,6 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
 
   const activeLevel = getLevelConfig(selectedLevel);
   const activeMode = getModeConfig(selectedMode);
-
-  // Dengarkan perubahan status Fullscreen native
-  React.useEffect(() => {
-    const onFullscreenChange = () => {
-      setIsNativeFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
-  }, []);
-
-  // Kunci scroll halaman dan dukungan Esc saat fallback fullscreen aktif (mobile / iOS Safari / webview)
-  React.useEffect(() => {
-    if (!isFallbackFullscreen) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsFallbackFullscreen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [isFallbackFullscreen]);
 
   const clearFeedbackTimeout = React.useCallback(() => {
     if (feedbackTimeoutRef.current !== null) {
@@ -601,51 +570,6 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, playerMode, currentQuestion, handleSelectAnswer]);
 
-  const toggleFullscreen = React.useCallback(async () => {
-    if (typeof document === 'undefined') return;
-    if (isFullscreen) {
-      try {
-        if (document.fullscreenElement && document.exitFullscreen) {
-          await document.exitFullscreen();
-        }
-      } catch {
-        // Abaikan bila keluar fullscreen gagal
-      }
-      setIsFallbackFullscreen(false);
-      return;
-    }
-
-    const el = containerRef.current;
-    const isTabletOrDesktop = window.matchMedia('(min-width: 768px)').matches;
-
-    // Pada mobile (<768px) gunakan overlay 100dvh langsung agar instan, bebas safe-area glitch,
-    // dan tidak menggantung pada browser/webview yang memblokir requestFullscreen().
-    if (
-      isTabletOrDesktop &&
-      document.fullscreenEnabled &&
-      el &&
-      typeof el.requestFullscreen === 'function'
-    ) {
-      try {
-        await Promise.race([
-          el.requestFullscreen(),
-          new Promise<void>((resolve) => {
-            window.setTimeout(resolve, 300);
-          }),
-        ]);
-        if (document.fullscreenElement === el) {
-          setIsNativeFullscreen(true);
-          el.scrollTo({ top: 0, left: 0 });
-          return;
-        }
-      } catch {
-        // Fallback ke overlay viewport penuh
-      }
-    }
-    setIsFallbackFullscreen(true);
-    el?.scrollTo({ top: 0, left: 0 });
-  }, [isFullscreen]);
-
   const handleResetScores = () => {
     if (soundEnabled) playClickSound();
     safeWriteScores([]);
@@ -740,7 +664,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
       className={cn(
         'bg-gradient-to-br from-sky-50 via-white to-amber-50/80 transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/60',
         isFullscreen
-          ? 'fixed inset-0 z-50 h-[100dvh] w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-none border-0 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:p-6 lg:p-8'
+          ? 'fixed inset-0 z-50 h-[100dvh] w-full select-none touch-manipulation overflow-x-hidden overflow-y-auto overscroll-contain rounded-none border-0 pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(0.625rem,env(safe-area-inset-right))] pb-[max(0.875rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] sm:p-5 lg:px-7 lg:py-5 xl:px-10 xl:py-6'
           : 'relative w-full min-w-0 overflow-hidden rounded-2xl border-2 border-sky-200/80 p-2.5 shadow-sm sm:rounded-3xl sm:p-4 lg:p-5 dark:border-sky-900/60'
       )}
     >
@@ -768,7 +692,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
           <div
             className={cn(
               'animate-math-pop w-full min-w-0 space-y-4 sm:space-y-5',
-              isFullscreen && 'mx-auto my-auto max-w-6xl'
+              isFullscreen && 'mx-auto my-auto max-w-[1800px]'
             )}
           >
             {/* Header Maskot & Mode Proyektor */}
@@ -783,7 +707,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     if (!soundEnabled) playClickSound();
                     setSoundEnabled((v) => !v);
                   }}
-                  className="rounded-xl"
+                  className={cn('rounded-xl', isFullscreen && 'xl:h-10 xl:px-4')}
                 >
                   {soundEnabled ? <Volume2 className="size-4 text-emerald-600" /> : <VolumeX className="size-4 text-muted-foreground" />}
                   <span>{soundEnabled ? 'Suara Aktif' : 'Suara Mati'}</span>
@@ -793,7 +717,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                   variant="outline"
                   size="sm"
                   onClick={() => void toggleFullscreen()}
-                  className="rounded-xl"
+                  className={cn('rounded-xl', isFullscreen && 'xl:h-10 xl:px-4')}
                   title="Mode Proyektor / Layar Penuh"
                 >
                   {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -802,7 +726,14 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div
+              className={cn(
+                'grid grid-cols-1 gap-4 lg:gap-5',
+                isFullscreen
+                  ? 'lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-6 2xl:grid-cols-[minmax(0,1fr)_460px]'
+                  : 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]'
+              )}
+            >
               {/* Kolom Kiri: Pilih Mode Pemain, Level & Mode */}
               <div className="min-w-0 space-y-4 sm:space-y-5">
                 {/* Selector Jumlah Pemain: Solo vs 2 Pemain */}
@@ -869,11 +800,16 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                   <div
                     role="radiogroup"
                     aria-label="Pilih Materi Matematika Kelas 1"
-                    className="flex flex-col gap-2"
+                    className={cn(
+                      'flex flex-col gap-2',
+                      isFullscreen && 'xl:grid xl:grid-cols-2 xl:gap-3'
+                    )}
                   >
-                    {MATH_LEVELS.map((level) => {
+                    {MATH_LEVELS.map((level, idx) => {
                       const isSelected = selectedLevel === level.id;
                       const style = LEVEL_LIST_STYLES[level.id];
+                      const isOddLast =
+                        idx === MATH_LEVELS.length - 1 && MATH_LEVELS.length % 2 === 1;
                       return (
                         <button
                           key={level.id}
@@ -886,6 +822,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                           }}
                           className={cn(
                             'group relative flex w-full min-w-0 items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-2.5 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-3.5 sm:px-4 sm:py-3',
+                            isFullscreen && isOddLast && 'xl:col-span-2',
                             isSelected
                               ? cn(style.activeRow, 'shadow-xs')
                               : 'border-border/80 bg-white/80 hover:border-border hover:bg-muted/40 dark:bg-slate-900/50 dark:hover:bg-slate-800/70'
@@ -1000,7 +937,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                         onChange={(e) => setPlayerName(e.target.value)}
                         placeholder="Misal: Aisyah atau Kelompok 1"
                         maxLength={28}
-                        className="rounded-xl bg-background"
+                        className="select-text rounded-xl bg-background"
                       />
                     </div>
                     <div className="flex min-w-0 flex-col justify-end">
@@ -1021,7 +958,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                           onChange={(e) => setPlayerName(e.target.value)}
                           placeholder="Misal: Aisyah / Tim A"
                           maxLength={24}
-                          className="rounded-xl border-sky-300 bg-background focus-visible:ring-sky-400"
+                          className="select-text rounded-xl border-sky-300 bg-background focus-visible:ring-sky-400"
                         />
                       </div>
                       <div className="min-w-0 space-y-1.5">
@@ -1035,7 +972,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                           onChange={(e) => setPlayer2Name(e.target.value)}
                           placeholder="Misal: Budi / Tim B"
                           maxLength={24}
-                          className="rounded-xl border-orange-300 bg-background focus-visible:ring-orange-400"
+                          className="select-text rounded-xl border-orange-300 bg-background focus-visible:ring-orange-400"
                         />
                       </div>
                     </div>
@@ -1177,8 +1114,8 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
         {phase === 'playing' && playerMode === 'solo' && currentQuestion && (
           <div
             className={cn(
-              'w-full min-w-0 space-y-2.5 sm:space-y-4 lg:space-y-5',
-              isFullscreen && 'mx-auto my-auto max-w-6xl'
+              'flex w-full min-w-0 flex-col gap-2.5 sm:gap-4 lg:gap-5',
+              isFullscreen && 'mx-auto max-w-[1760px] flex-1 justify-between xl:gap-5'
             )}
           >
             {/* Top HUD Bar 2 Baris Rapi */}
@@ -1190,6 +1127,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     <div
                       className={cn(
                         'flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-black tabular-nums transition-colors sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-base',
+                        isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg',
                         timeLeft <= 10
                           ? 'animate-pulse bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-200'
                           : timeLeft <= 20
@@ -1201,7 +1139,12 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                       <span>{timeLeft} dtk</span>
                     </div>
                   ) : (
-                    <div className="flex shrink-0 items-center gap-1 rounded-xl bg-sky-100 px-2.5 py-1 text-sm font-black text-sky-800 tabular-nums sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-base dark:bg-sky-950/70 dark:text-sky-200">
+                    <div
+                      className={cn(
+                        'flex shrink-0 items-center gap-1 rounded-xl bg-sky-100 px-2.5 py-1 text-sm font-black text-sky-800 tabular-nums sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-base dark:bg-sky-950/70 dark:text-sky-200',
+                        isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg'
+                      )}
+                    >
                       <Star className="size-4 fill-amber-400 text-amber-500 sm:size-5" />
                       <span>
                         {Math.min(records.length + 1, activeMode.targetQuestions ?? 10)}/{activeMode.targetQuestions}
@@ -1209,7 +1152,12 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     </div>
                   )}
 
-                  <div className="relative flex shrink-0 items-center gap-1 rounded-xl bg-primary px-2.5 py-1 text-sm text-primary-foreground shadow-xs sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-base">
+                  <div
+                    className={cn(
+                      'relative flex shrink-0 items-center gap-1 rounded-xl bg-primary px-2.5 py-1 text-sm text-primary-foreground shadow-xs sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-base',
+                      isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg'
+                    )}
+                  >
                     <Trophy className="size-3.5 text-amber-300 sm:size-4" />
                     <span className="font-black tabular-nums">{score}</span>
                     {floatingPoints && (
@@ -1225,7 +1173,10 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                   {streak >= 2 && (
                     <div
                       key={`streak-${streak}`}
-                      className="animate-math-pop flex shrink-0 items-center gap-0.5 rounded-xl bg-orange-100 px-2 py-1 text-xs font-black text-orange-700 sm:gap-1 sm:px-2.5 sm:py-1.5 sm:text-sm dark:bg-orange-950/70 dark:text-orange-200"
+                      className={cn(
+                        'animate-math-pop flex shrink-0 items-center gap-0.5 rounded-xl bg-orange-100 px-2 py-1 text-xs font-black text-orange-700 sm:gap-1 sm:px-2.5 sm:py-1.5 sm:text-sm dark:bg-orange-950/70 dark:text-orange-200',
+                        isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg'
+                      )}
                     >
                       <Flame className="size-3.5 fill-orange-500 text-orange-600 sm:size-4" />
                       {streak}x
@@ -1242,7 +1193,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     onClick={() => setShowVisualAid((v) => !v)}
                     title={showVisualAid ? 'Sembunyikan Bantuan Gambar' : 'Tampilkan Bantuan Gambar'}
                     aria-label="Toggle Bantuan Gambar"
-                    className="rounded-xl"
+                    className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
                   >
                     {showVisualAid ? <Eye className="size-4 text-sky-600" /> : <EyeOff className="size-4 text-muted-foreground" />}
                   </Button>
@@ -1253,7 +1204,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     onClick={() => setSoundEnabled((v) => !v)}
                     title={soundEnabled ? 'Matikan Suara' : 'Nyalakan Suara'}
                     aria-label="Toggle Suara"
-                    className="rounded-xl"
+                    className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
                   >
                     {soundEnabled ? <Volume2 className="size-4 text-emerald-600" /> : <VolumeX className="size-4 text-muted-foreground" />}
                   </Button>
@@ -1264,7 +1215,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     onClick={() => void toggleFullscreen()}
                     title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
                     aria-label={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-                    className="rounded-xl"
+                    className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
                   >
                     {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                   </Button>
@@ -1275,7 +1226,10 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                     onClick={returnToLobby}
                     title="Kembali ke Menu Game"
                     aria-label="Keluar ke Menu Game"
-                    className="ml-0.5 h-8 rounded-xl px-2 text-xs font-bold sm:ml-1 sm:px-3"
+                    className={cn(
+                      'ml-0.5 h-8 rounded-xl px-2 text-xs font-bold sm:ml-1 sm:px-3',
+                      isFullscreen && 'xl:h-10 xl:px-4 xl:text-sm'
+                    )}
                   >
                     <Settings2 className="size-3.5" />
                     <span className="hidden sm:inline">Keluar</span>
@@ -1315,28 +1269,55 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
             {/* Kartu Soal Utama */}
             <div
               key={currentQuestion.id}
-              className="animate-math-pop space-y-4 rounded-2xl border-2 border-sky-200 bg-white/95 p-3.5 shadow-md sm:space-y-5 sm:rounded-3xl sm:p-6 lg:p-7 dark:border-sky-800/60 dark:bg-card/95"
+              className={cn(
+                'animate-math-pop space-y-4 rounded-2xl border-2 border-sky-200 bg-white/95 p-3.5 shadow-md sm:space-y-5 sm:rounded-3xl sm:p-6 lg:p-7 dark:border-sky-800/60 dark:bg-card/95',
+                isFullscreen && 'flex flex-1 flex-col justify-center gap-5 space-y-0 sm:space-y-0 xl:gap-7 xl:p-8 2xl:p-10'
+              )}
             >
               {/* Persamaan Matematika Raksasa (satu baris rapi di mobile 360px+) */}
-              <div className="flex flex-nowrap items-center justify-center gap-2 min-[400px]:gap-3 sm:gap-4 lg:gap-5">
-                <span className="text-4xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-5xl sm:text-6xl lg:text-7xl dark:text-slate-100">
+              <div
+                className={cn(
+                  'flex flex-nowrap items-center justify-center gap-2 min-[400px]:gap-3 sm:gap-4 lg:gap-5',
+                  isFullscreen && 'xl:gap-7 2xl:gap-8'
+                )}
+              >
+                <span
+                  className={cn(
+                    'text-4xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-5xl sm:text-6xl lg:text-7xl dark:text-slate-100',
+                    isFullscreen && 'xl:text-8xl 2xl:text-9xl'
+                  )}
+                >
                   {currentQuestion.a}
                 </span>
                 <span
                   className={cn(
                     'inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-3xl font-black text-white shadow-sm min-[400px]:size-12 min-[400px]:text-4xl sm:size-14 sm:rounded-2xl sm:text-5xl lg:size-16',
+                    isFullscreen && 'xl:size-20 xl:text-6xl 2xl:size-24 2xl:text-7xl',
                     currentQuestion.operator === '+' ? 'bg-emerald-500' : 'bg-amber-500'
                   )}
                 >
                   {currentQuestion.operator === '+' ? '+' : '−'}
                 </span>
-                <span className="text-4xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-5xl sm:text-6xl lg:text-7xl dark:text-slate-100">
+                <span
+                  className={cn(
+                    'text-4xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-5xl sm:text-6xl lg:text-7xl dark:text-slate-100',
+                    isFullscreen && 'xl:text-8xl 2xl:text-9xl'
+                  )}
+                >
                   {currentQuestion.b}
                 </span>
-                <span className="text-3xl font-black text-muted-foreground min-[400px]:text-4xl sm:text-5xl lg:text-6xl">=</span>
+                <span
+                  className={cn(
+                    'text-3xl font-black text-muted-foreground min-[400px]:text-4xl sm:text-5xl lg:text-6xl',
+                    isFullscreen && 'xl:text-7xl 2xl:text-8xl'
+                  )}
+                >
+                  =
+                </span>
                 <span
                   className={cn(
                     'inline-flex min-w-[3.25rem] items-center justify-center rounded-xl border-[3px] border-dashed px-2.5 py-0.5 text-4xl font-black tabular-nums transition-all duration-200 min-[400px]:min-w-[4rem] min-[400px]:text-5xl sm:min-w-[5.25rem] sm:rounded-2xl sm:border-4 sm:px-4 sm:py-1 sm:text-6xl lg:text-7xl',
+                    isFullscreen && 'xl:min-w-[7rem] xl:px-6 xl:text-8xl 2xl:min-w-[8.5rem] 2xl:text-9xl',
                     selectedChoice === null
                       ? 'border-sky-300 bg-sky-50 text-sky-500 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
                       : selectedChoice === currentQuestion.answer
@@ -1355,11 +1336,17 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                   b={currentQuestion.b}
                   operator={currentQuestion.operator}
                   theme={currentQuestion.theme}
+                  expanded={isFullscreen}
                 />
               )}
 
               {/* 4 Tombol Pilihan Ganda 3D Besar */}
-              <div className="grid grid-cols-2 gap-3 pt-0.5 pb-1.5 sm:gap-4">
+              <div
+                className={cn(
+                  'grid grid-cols-2 gap-3 pt-0.5 pb-1.5 sm:gap-4',
+                  isFullscreen && 'xl:gap-5 2xl:gap-6'
+                )}
+              >
                 {currentQuestion.choices.map((choice, idx) => {
                   const isSelected = selectedChoice === choice;
                   const isCorrectChoice = choice === currentQuestion.answer;
@@ -1386,6 +1373,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                       onClick={() => handleSelectAnswer(choice)}
                       className={cn(
                         'game-btn-3d game-btn-3d-lg relative flex h-16 items-center justify-center rounded-2xl border-2 px-3 min-[400px]:h-18 sm:h-22 sm:px-4 lg:h-24',
+                        isFullscreen && 'lg:h-26 xl:h-30 2xl:h-34',
                         stateClass
                       )}
                     >
@@ -1401,13 +1389,30 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
                         {idx + 1}
                       </span>
 
-                      <span className="text-3xl font-black tabular-nums min-[400px]:text-4xl sm:text-5xl">{choice}</span>
+                      <span
+                        className={cn(
+                          'text-3xl font-black tabular-nums min-[400px]:text-4xl sm:text-5xl',
+                          isFullscreen && 'xl:text-6xl 2xl:text-7xl'
+                        )}
+                      >
+                        {choice}
+                      </span>
 
                       {revealMode && isCorrectChoice && (
-                        <Check className="absolute right-2.5 size-6 stroke-[3] sm:right-3 sm:size-8" />
+                        <Check
+                          className={cn(
+                            'absolute right-2.5 size-6 stroke-[3] sm:right-3 sm:size-8',
+                            isFullscreen && 'xl:right-5 xl:size-10'
+                          )}
+                        />
                       )}
                       {revealMode && isSelected && !isCorrectChoice && (
-                        <X className="absolute right-2.5 size-6 stroke-[3] sm:right-3 sm:size-8" />
+                        <X
+                          className={cn(
+                            'absolute right-2.5 size-6 stroke-[3] sm:right-3 sm:size-8',
+                            isFullscreen && 'xl:right-5 xl:size-10'
+                          )}
+                        />
                       )}
                     </button>
                   );
@@ -1442,7 +1447,7 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
           <div
             className={cn(
               'animate-math-pop w-full space-y-4 sm:space-y-5',
-              isFullscreen && 'mx-auto my-auto max-w-6xl'
+              isFullscreen && 'mx-auto my-auto max-w-[1760px]'
             )}
           >
             {/* Bar Atas Hasil (selalu ada tombol keluar fullscreen) */}
@@ -1482,7 +1487,12 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
             </div>
 
             {/* Kartu Perayaan Utama */}
-            <div className="relative overflow-hidden rounded-3xl border-2 border-amber-300 bg-white/95 p-5 text-center shadow-lg sm:p-7 lg:p-8 dark:border-amber-700/70 dark:bg-card/95">
+            <div
+              className={cn(
+                'relative overflow-hidden rounded-3xl border-2 border-amber-300 bg-white/95 p-5 text-center shadow-lg sm:p-7 lg:p-8 dark:border-amber-700/70 dark:bg-card/95',
+                isFullscreen && 'xl:p-10'
+              )}
+            >
               {/* Confetti Shower (di dalam overflow-hidden agar tidak memicu horizontal scroll) */}
               {resultSummary.correctCount > 0 && (
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden" aria-hidden="true">
@@ -1536,26 +1546,31 @@ export function MathGameClient({ teacherName }: { teacherName: string }) {
               )}
 
               {/* 4 Statistik Ringkas */}
-              <div className="relative z-10 mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:grid-cols-4 sm:gap-3">
+              <div
+                className={cn(
+                  'relative z-10 mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:grid-cols-4 sm:gap-3',
+                  isFullscreen && 'xl:gap-4'
+                )}
+              >
                 <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3">
                   <p className="text-[11px] font-bold uppercase text-muted-foreground">Total Skor</p>
-                  <p className="mt-1 text-2xl font-black text-primary tabular-nums sm:text-3xl">{resultSummary.score}</p>
+                  <p className={cn('mt-1 text-2xl font-black text-primary tabular-nums sm:text-3xl', isFullscreen && 'xl:text-4xl')}>{resultSummary.score}</p>
                 </div>
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3 dark:border-emerald-800/50 dark:bg-emerald-950/30">
                   <p className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Benar / Salah</p>
-                  <p className="mt-1 text-2xl font-black text-emerald-700 tabular-nums sm:text-3xl dark:text-emerald-200">
+                  <p className={cn('mt-1 text-2xl font-black text-emerald-700 tabular-nums sm:text-3xl dark:text-emerald-200', isFullscreen && 'xl:text-4xl')}>
                     {resultSummary.correctCount} / {resultSummary.wrongCount}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-3 dark:border-sky-800/50 dark:bg-sky-950/30">
                   <p className="text-[11px] font-bold uppercase text-sky-700 dark:text-sky-300">Akurasi</p>
-                  <p className="mt-1 text-2xl font-black text-sky-700 tabular-nums sm:text-3xl dark:text-sky-200">
+                  <p className={cn('mt-1 text-2xl font-black text-sky-700 tabular-nums sm:text-3xl dark:text-sky-200', isFullscreen && 'xl:text-4xl')}>
                     {resultSummary.accuracy}%
                   </p>
                 </div>
                 <div className="rounded-2xl border border-orange-200 bg-orange-50/80 p-3 dark:border-orange-800/50 dark:bg-orange-950/30">
                   <p className="text-[11px] font-bold uppercase text-orange-700 dark:text-orange-300">Beruntun Terbaik</p>
-                  <p className="mt-1 flex items-center justify-center gap-1 text-2xl font-black text-orange-600 tabular-nums sm:text-3xl dark:text-orange-300">
+                  <p className={cn('mt-1 flex items-center justify-center gap-1 text-2xl font-black text-orange-600 tabular-nums sm:text-3xl dark:text-orange-300', isFullscreen && 'xl:text-4xl')}>
                     <Flame className="size-5 fill-orange-500 text-orange-600 sm:size-6" />
                     {resultSummary.maxStreak}
                   </p>

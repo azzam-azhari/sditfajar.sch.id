@@ -77,6 +77,7 @@ interface PlayerPanelProps {
   floatingPoints: { id: number; value: number } | null;
   showVisualAid: boolean;
   flippedOnMobile?: boolean;
+  isFullscreen?: boolean;
   disabled: boolean;
   onSelect: (choice: number) => void;
 }
@@ -93,6 +94,7 @@ function PlayerPanel({
   floatingPoints,
   showVisualAid,
   flippedOnMobile = false,
+  isFullscreen = false,
   disabled,
   onSelect,
 }: PlayerPanelProps) {
@@ -108,6 +110,7 @@ function PlayerPanel({
         isP1
           ? 'border-sky-300 bg-gradient-to-b from-sky-50/95 via-white to-sky-50/40 dark:border-sky-800 dark:from-sky-950/50 dark:via-card dark:to-sky-950/20'
           : 'border-orange-300 bg-gradient-to-b from-orange-50/95 via-white to-orange-50/40 dark:border-orange-800 dark:from-orange-950/50 dark:via-card dark:to-orange-950/20',
+        isFullscreen && 'h-full xl:gap-5 xl:p-6 2xl:p-7',
         flippedOnMobile && 'rotate-180 md:rotate-0'
       )}
     >
@@ -117,13 +120,21 @@ function PlayerPanel({
           <span
             className={cn(
               'inline-flex size-7 shrink-0 items-center justify-center rounded-xl text-xs font-black text-white shadow-xs sm:size-8 sm:text-sm',
+              isFullscreen && 'xl:size-10 xl:text-base',
               isP1 ? 'bg-sky-500' : 'bg-orange-500'
             )}
           >
             P{playerNumber}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-foreground sm:text-base">{name}</p>
+            <p
+              className={cn(
+                'truncate text-sm font-extrabold text-foreground sm:text-base',
+                isFullscreen && 'xl:text-xl'
+              )}
+            >
+              {name}
+            </p>
             {targetQuestions !== null && (
               <p className="text-[11px] font-bold text-muted-foreground tabular-nums">
                 Benar {correctCount}/{targetQuestions}
@@ -145,6 +156,7 @@ function PlayerPanel({
           <div
             className={cn(
               'relative flex items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-black text-white tabular-nums shadow-xs sm:px-3 sm:text-base',
+              isFullscreen && 'xl:px-4 xl:py-1.5 xl:text-xl',
               isP1 ? 'bg-sky-600' : 'bg-orange-600'
             )}
           >
@@ -165,27 +177,54 @@ function PlayerPanel({
       {/* Persamaan Soal (1 baris utuh di mobile 360px+) */}
       <div
         key={question.id}
-        className="animate-math-pop space-y-2 rounded-2xl border border-border/70 bg-white/90 px-2 py-2 shadow-xs sm:space-y-3 sm:p-4 dark:bg-card/90"
+        className={cn(
+          'animate-math-pop space-y-2 rounded-2xl border border-border/70 bg-white/90 px-2 py-2 shadow-xs sm:space-y-3 sm:p-4 dark:bg-card/90',
+          isFullscreen && 'flex flex-1 flex-col justify-center gap-3 space-y-0 sm:space-y-0 xl:gap-5 xl:p-6'
+        )}
       >
-        <div className="flex flex-nowrap items-center justify-center gap-1.5 min-[400px]:gap-2.5 sm:gap-3">
-          <span className="text-3xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-4xl sm:text-5xl lg:text-6xl dark:text-slate-100">
+        <div
+          className={cn(
+            'flex flex-nowrap items-center justify-center gap-1.5 min-[400px]:gap-2.5 sm:gap-3',
+            isFullscreen && 'xl:gap-4 2xl:gap-5'
+          )}
+        >
+          <span
+            className={cn(
+              'text-3xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-4xl sm:text-5xl lg:text-6xl dark:text-slate-100',
+              isFullscreen && 'xl:text-7xl 2xl:text-8xl'
+            )}
+          >
             {question.a}
           </span>
           <span
             className={cn(
               'inline-flex size-8 shrink-0 items-center justify-center rounded-xl text-2xl font-black text-white shadow-xs min-[400px]:size-10 min-[400px]:text-3xl sm:size-12 sm:text-4xl',
+              isFullscreen && 'xl:size-16 xl:text-5xl 2xl:size-20 2xl:text-6xl',
               question.operator === '+' ? 'bg-emerald-500' : 'bg-amber-500'
             )}
           >
             {question.operator === '+' ? '+' : '−'}
           </span>
-          <span className="text-3xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-4xl sm:text-5xl lg:text-6xl dark:text-slate-100">
+          <span
+            className={cn(
+              'text-3xl font-black tracking-tight text-slate-800 tabular-nums min-[400px]:text-4xl sm:text-5xl lg:text-6xl dark:text-slate-100',
+              isFullscreen && 'xl:text-7xl 2xl:text-8xl'
+            )}
+          >
             {question.b}
           </span>
-          <span className="text-2xl font-black text-muted-foreground min-[400px]:text-3xl sm:text-4xl">=</span>
+          <span
+            className={cn(
+              'text-2xl font-black text-muted-foreground min-[400px]:text-3xl sm:text-4xl',
+              isFullscreen && 'xl:text-5xl 2xl:text-6xl'
+            )}
+          >
+            =
+          </span>
           <span
             className={cn(
               'inline-flex min-w-[2.75rem] items-center justify-center rounded-xl border-[3px] border-dashed px-2 py-0.5 text-3xl font-black tabular-nums transition-all duration-150 min-[400px]:min-w-[3.5rem] min-[400px]:text-4xl sm:min-w-[4.5rem] sm:border-4 sm:px-3 sm:text-5xl',
+              isFullscreen && 'xl:min-w-[6rem] xl:px-4 xl:text-7xl 2xl:min-w-[7rem] 2xl:text-8xl',
               selectedChoice === null
                 ? isP1
                   ? 'border-sky-300 bg-sky-50 text-sky-500 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
@@ -210,7 +249,7 @@ function PlayerPanel({
       </div>
 
       {/* 4 Tombol Pilihan Jawaban 3D */}
-      <div className="grid grid-cols-2 gap-2.5 pb-1 sm:gap-3">
+      <div className={cn('grid grid-cols-2 gap-2.5 pb-1 sm:gap-3', isFullscreen && 'xl:gap-4')}>
         {question.choices.map((choice, idx) => {
           const isSelected = selectedChoice === choice;
           const isCorrectChoice = choice === question.answer;
@@ -237,6 +276,7 @@ function PlayerPanel({
               onClick={() => onSelect(choice)}
               className={cn(
                 'game-btn-3d relative flex h-11 items-center justify-center rounded-xl border-2 px-2 min-[400px]:h-13 sm:h-18 sm:rounded-2xl lg:h-20',
+                isFullscreen && 'lg:h-22 xl:h-26 2xl:h-32',
                 stateClass
               )}
             >
@@ -251,13 +291,30 @@ function PlayerPanel({
                 {keyLabels[idx]}
               </span>
 
-              <span className="text-2xl font-black tabular-nums min-[400px]:text-3xl sm:text-4xl">{choice}</span>
+              <span
+                className={cn(
+                  'text-2xl font-black tabular-nums min-[400px]:text-3xl sm:text-4xl',
+                  isFullscreen && 'xl:text-5xl 2xl:text-6xl'
+                )}
+              >
+                {choice}
+              </span>
 
               {revealMode && isCorrectChoice && (
-                <Check className="absolute right-2 size-5 stroke-[3] sm:right-2.5 sm:size-6" />
+                <Check
+                  className={cn(
+                    'absolute right-2 size-5 stroke-[3] sm:right-2.5 sm:size-6',
+                    isFullscreen && 'xl:right-3.5 xl:size-8'
+                  )}
+                />
               )}
               {revealMode && isSelected && !isCorrectChoice && (
-                <X className="absolute right-2 size-5 stroke-[3] sm:right-2.5 sm:size-6" />
+                <X
+                  className={cn(
+                    'absolute right-2 size-5 stroke-[3] sm:right-2.5 sm:size-6',
+                    isFullscreen && 'xl:right-3.5 xl:size-8'
+                  )}
+                />
               )}
             </button>
           );
@@ -551,8 +608,7 @@ export function MultiplayerArena({
     <div
       className={cn(
         'relative flex w-full min-w-0 flex-col gap-2 sm:gap-3.5',
-        isFullscreen && 'mx-auto my-auto max-w-6xl',
-        isFullscreen && !showVisualAid && 'min-h-full justify-between md:min-h-0'
+        isFullscreen && 'max-w-none flex-1 justify-between gap-2.5 xl:gap-4'
       )}
     >
       {/* Top Shared HUD Bar */}
@@ -563,6 +619,7 @@ export function MultiplayerArena({
               <div
                 className={cn(
                   'flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-sm font-black tabular-nums transition-colors sm:px-3 sm:py-1.5 sm:text-base',
+                  isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg',
                   timeLeft <= 10
                     ? 'animate-pulse bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-200'
                     : timeLeft <= 20
@@ -574,7 +631,12 @@ export function MultiplayerArena({
                 <span>{timeLeft} dtk</span>
               </div>
             ) : (
-              <div className="flex shrink-0 items-center gap-1 rounded-xl bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-900 sm:px-3 sm:py-1.5 sm:text-sm dark:bg-amber-950/70 dark:text-amber-200">
+              <div
+                className={cn(
+                  'flex shrink-0 items-center gap-1 rounded-xl bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-900 sm:px-3 sm:py-1.5 sm:text-sm dark:bg-amber-950/70 dark:text-amber-200',
+                  isFullscreen && 'xl:px-4 xl:py-2 xl:text-lg'
+                )}
+              >
                 <Flag className="size-3.5 sm:size-4" />
                 <span>Balap {target} Benar</span>
               </div>
@@ -608,7 +670,7 @@ export function MultiplayerArena({
               onClick={onToggleVisualAid}
               title={showVisualAid ? 'Sembunyikan Bantuan Gambar' : 'Tampilkan Bantuan Gambar'}
               aria-label="Toggle Bantuan Gambar"
-              className="rounded-xl"
+              className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
             >
               {showVisualAid ? <Eye className="size-4 text-sky-600" /> : <EyeOff className="size-4 text-muted-foreground" />}
             </Button>
@@ -619,7 +681,7 @@ export function MultiplayerArena({
               onClick={onToggleSound}
               title={soundEnabled ? 'Matikan Suara' : 'Nyalakan Suara'}
               aria-label="Toggle Suara"
-              className="rounded-xl"
+              className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
             >
               {soundEnabled ? <Volume2 className="size-4 text-emerald-600" /> : <VolumeX className="size-4 text-muted-foreground" />}
             </Button>
@@ -630,7 +692,7 @@ export function MultiplayerArena({
               onClick={onToggleFullscreen}
               title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
               aria-label={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-              className="rounded-xl"
+              className={cn('rounded-xl', isFullscreen && 'xl:size-10')}
             >
               {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </Button>
@@ -641,7 +703,10 @@ export function MultiplayerArena({
               onClick={onExit}
               title="Kembali ke Menu Game"
               aria-label="Keluar ke Menu Game"
-              className="ml-0.5 h-8 rounded-xl px-2 text-xs font-bold sm:px-3"
+              className={cn(
+                'ml-0.5 h-8 rounded-xl px-2 text-xs font-bold sm:px-3',
+                isFullscreen && 'xl:h-10 xl:px-4 xl:text-sm'
+              )}
             >
               <Settings2 className="size-3.5" />
               <span className="hidden sm:inline">Keluar</span>
@@ -711,7 +776,12 @@ export function MultiplayerArena({
       </div>
 
       {/* Arena Split-Screen 2 Pemain */}
-      <div className="relative grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-4">
+      <div
+        className={cn(
+          'relative grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-4',
+          isFullscreen && 'flex-1 md:gap-5 xl:gap-8'
+        )}
+      >
         <PlayerPanel
           playerNumber={1}
           name={p1Name}
@@ -724,6 +794,7 @@ export function MultiplayerArena({
           floatingPoints={p1Float}
           showVisualAid={showVisualAid}
           flippedOnMobile={flipP1}
+          isFullscreen={isFullscreen}
           disabled={countdown > 0}
           onSelect={(choice) => handlePlayerAnswer(1, choice)}
         />
@@ -738,6 +809,7 @@ export function MultiplayerArena({
           targetQuestions={target}
           floatingPoints={p2Float}
           showVisualAid={showVisualAid}
+          isFullscreen={isFullscreen}
           disabled={countdown > 0}
           onSelect={(choice) => handlePlayerAnswer(2, choice)}
         />
