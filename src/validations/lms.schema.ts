@@ -92,7 +92,10 @@ export const scheduleSchema = z
     day_of_week: z.number().int().min(1, 'Hari tidak valid.').max(5, 'Jadwal hanya Senin–Jumat.'),
     start_time: timeField,
     end_time: timeField,
-    room: optionalText(80),
+    facility_id: uuid
+      .nullable()
+      .optional()
+      .transform((value) => value ?? null),
   })
   .refine((value) => value.end_time > value.start_time, {
     message: 'Jam selesai harus setelah jam mulai.',
@@ -109,7 +112,10 @@ export const scheduleUpdateSchema = z
     day_of_week: z.number().int().min(1, 'Hari tidak valid.').max(5, 'Jadwal hanya Senin–Jumat.'),
     start_time: timeField,
     end_time: timeField,
-    room: optionalText(80),
+    facility_id: uuid
+      .nullable()
+      .optional()
+      .transform((value) => value ?? null),
   })
   .refine((value) => value.end_time > value.start_time, {
     message: 'Jam selesai harus setelah jam mulai.',
@@ -132,16 +138,7 @@ export const studentAttendanceSchema = z.object({
     .min(1, 'Pilih minimal satu murid.'),
 });
 
-/** Buka (wajib keterangan kegiatan) atau tutup presensi guru akhir pekan. */
-export const weekendAttendanceSchema = z.discriminatedUnion('enabled', [
-  z.object({
-    enabled: z.literal(true),
-    note: z.string().trim().min(3, 'Keterangan minimal 3 karakter.').max(200, 'Keterangan maksimal 200 karakter.'),
-  }),
-  z.object({ enabled: z.literal(false) }),
-]);
-
-/** Check-in/check-out guru; keterangan opsional (diisi lewat popup akhir pekan). */
+/** Check-in/check-out guru; keterangan opsional. */
 export const teacherAttendanceSchema = z.object({
   session: z.enum(['check_in', 'check_out']),
   note: z.string().trim().max(200, 'Keterangan maksimal 200 karakter.').optional(),
@@ -163,6 +160,5 @@ export type FinalGradeInput = z.input<typeof finalGradeSchema>;
 export type ScheduleInput = z.input<typeof scheduleSchema>;
 export type ScheduleUpdateInput = z.input<typeof scheduleUpdateSchema>;
 export type StudentAttendanceInput = z.input<typeof studentAttendanceSchema>;
-export type WeekendAttendanceInput = z.input<typeof weekendAttendanceSchema>;
 export type TeacherAttendanceInput = z.input<typeof teacherAttendanceSchema>;
 export type LmsFileRequest =z.input<typeof lmsFileRequestSchema>;

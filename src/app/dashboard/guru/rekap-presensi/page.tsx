@@ -99,7 +99,7 @@ export default async function RekapPresensiGuruPage(props: { searchParams: Promi
                   d.checkIn ? (
                     <span className="flex items-center gap-1.5">
                       <span className="font-mono text-xs">{d.checkIn}</span>
-                      {!d.isWeekend && <StatusBadge status={d.statusLabel} variant={d.status === 'late' ? 'warning' : 'success'} size="sm" />}
+                      <StatusBadge status={d.statusLabel} variant={d.status === 'late' ? 'warning' : 'success'} size="sm" />
                     </span>
                   ) : (
                     '-'

@@ -44,7 +44,6 @@ function timeOf(iso: string): string {
 export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: string | null }) {
   const supabase = await createClient();
   const today = jakartaToday();
-  // Presensi akhir pekan bebas jam: tampilkan jam saja tanpa label tepat waktu/terlambat.
   const isWeekend = jakartaIsoDow() > 5;
   const month = jakartaMonth();
   const { start, end } = monthRange(month);
@@ -94,49 +93,62 @@ export async function PrincipalPanel({ activeSemesterId }: { activeSemesterId: s
     <div className="space-y-6">
       <SectionCard
         title="Kepala Sekolah · Presensi Guru Hari Ini"
-        description={`Tepat waktu ${onTime} · Terlambat ${late} · Belum check-in ${notYet}`}
+        description={
+          isWeekend
+            ? 'Presensi guru hanya berlaku pada hari kerja (Senin–Jumat).'
+            : `Tepat waktu ${onTime} · Terlambat ${late} · Belum check-in ${notYet}`
+        }
         action={
           <Link href="/dashboard/guru/rekap-presensi" className="text-xs font-medium text-primary hover:underline">
             Lihat rekap bulanan →
           </Link>
         }
       >
-        <ZebraDataTable<TeacherRecap>
-          data={teacherRecap}
-          keyExtractor={(row) => row.id}
-          emptyText="Belum ada data guru aktif."
-          columns={[
-            { header: 'Guru', accessorKey: 'name' },
-            {
-              header: 'Check-in',
-              cell: (row) =>
-                row.checkIn ? (
-                  <span className="flex items-center gap-1.5">
-                    <span className="font-mono text-xs">{timeOf(row.checkIn.recorded_at)}</span>
-                    {!isWeekend && (
+        {isWeekend ? (
+          <p className="rounded-lg border border-dashed border-border/80 p-4 text-xs text-muted-foreground">
+            Hari ini akhir pekan (Sabtu/Minggu). Presensi guru hanya dapat dicatat pada hari kerja (Senin–Jumat).
+          </p>
+        ) : (
+          <ZebraDataTable<TeacherRecap>
+            data={teacherRecap}
+            keyExtractor={(row) => row.id}
+            emptyText="Belum ada data guru aktif."
+            columns={[
+              { header: 'Guru', accessorKey: 'name' },
+              {
+                header: 'Check-in',
+                cell: (row) =>
+                  row.checkIn ? (
+                    <span className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs">{timeOf(row.checkIn.recorded_at)}</span>
                       <StatusBadge
                         status={row.checkIn.status === 'late' ? 'Terlambat' : 'Tepat waktu'}
                         variant={row.checkIn.status === 'late' ? 'warning' : 'success'}
                         size="sm"
                       />
-                    )}
-                  </span>
-                ) : (
-                  <StatusBadge status="Belum" variant="neutral" size="sm" />
-                ),
-            },
-            {
-              header: 'Check-out',
-              isMono: true,
-              cell: (row) => (row.checkOut ? timeOf(row.checkOut.recorded_at) : '-'),
-            },
-          ]}
-        />
+                    </span>
+                  ) : (
+                    <StatusBadge status="Belum" variant="neutral" size="sm" />
+                  ),
+              },
+              {
+                header: 'Check-out',
+                isMono: true,
+                cell: (row) => (row.checkOut ? timeOf(row.checkOut.recorded_at) : '-'),
+              },
+            ]}
+          />
+        )}
       </SectionCard>
 
       <SectionCard
         title="Kepala Sekolah · Laporan Akademik & Presensi Murid per Kelas"
         description={`Pengumpulan dan nilai semester aktif · presensi murid bulan ${month}`}
+        action={
+          <Link href="/dashboard/sop-sekolah" className="text-xs font-medium text-primary hover:underline">
+            Buka SOP Sekolah →
+          </Link>
+        }
       >
         <ZebraDataTable<ClassRecap>
           data={classRecap}

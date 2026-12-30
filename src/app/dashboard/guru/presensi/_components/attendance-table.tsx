@@ -216,8 +216,8 @@ export function AttendanceTable({ rows }: { rows: AttendanceTableRow[] }) {
                                     />
                                   ) : row.status && row.statusLabel ? (
                                     <StatusBadge
-                                      status={row.isWeekend ? 'Hadir Akhir Pekan' : row.statusLabel}
-                                      variant={row.isWeekend ? 'success' : ATTENDANCE_STATUS_VARIANT[row.status] ?? 'info'}
+                                      status={row.statusLabel}
+                                      variant={ATTENDANCE_STATUS_VARIANT[row.status] ?? 'info'}
                                       size="sm"
                                     />
                                   ) : row.isWeekend ? (

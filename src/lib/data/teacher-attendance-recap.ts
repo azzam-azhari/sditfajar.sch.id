@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { SCHOOL_TIME_ZONE, addDays, datesBetween, isWeekendDate, jakartaToday, monthRange, workdaysBetween } from '@/lib/date';
+import { SCHOOL_TIME_ZONE, addDays, datesBetween, jakartaToday, monthRange, workdaysBetween } from '@/lib/date';
 import { ATTENDANCE_LABELS } from '@/lib/data/lms';
 
 /** Bulan YYYY-MM yang valid untuk rekap. */
@@ -57,13 +57,11 @@ export interface DailyRow {
   teacherId: string;
   teacherName: string;
   date: string;
-  /** Sabtu/Ahad: bebas jam, tanpa label tepat waktu/terlambat. */
-  isWeekend: boolean;
   checkIn: string | null;
   status: string | null;
   statusLabel: string;
   checkOut: string | null;
-  /** Keterangan kegiatan (presensi akhir pekan), null bila tidak ada. */
+  /** Keterangan presensi, null bila tidak ada. */
   note: string | null;
 }
 
@@ -168,10 +166,9 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
       teacherId: e.teacherId,
       teacherName: names.get(e.teacherId) ?? '-',
       date: e.date,
-      isWeekend: isWeekendDate(e.date),
       checkIn: e.checkIn ? clock(e.checkIn.recorded_at) : null,
       status: e.checkIn?.status ?? null,
-      statusLabel: isWeekendDate(e.date) ? '-' : e.checkIn ? (ATTENDANCE_LABELS[e.checkIn.status] ?? e.checkIn.status) : 'Tanpa check-in',
+      statusLabel: e.checkIn ? (ATTENDANCE_LABELS[e.checkIn.status] ?? e.checkIn.status) : 'Tanpa check-in',
       checkOut: e.checkOut ? clock(e.checkOut.recorded_at) : null,
       note: e.checkIn?.notes ?? e.checkOut?.notes ?? null,
     }))
@@ -190,8 +187,8 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
       id: t.id,
       name: t.name,
       daysPresent: withCheckIn.length,
-      onTime: withCheckIn.filter((d) => !d.isWeekend && d.status === 'present').length,
-      late: withCheckIn.filter((d) => !d.isWeekend && d.status === 'late').length,
+      onTime: withCheckIn.filter((d) => d.status === 'present').length,
+      late: withCheckIn.filter((d) => d.status === 'late').length,
       missingCheckOut: countMissingCheckOut(
         own.map((d) => ({ date: d.date, hasCheckIn: Boolean(d.checkIn), hasCheckOut: Boolean(d.checkOut) })),
         month,

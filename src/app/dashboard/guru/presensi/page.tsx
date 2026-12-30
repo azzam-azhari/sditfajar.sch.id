@@ -38,7 +38,7 @@ import { MonthNavigator, MonthSelect } from '@/components/common/month-navigator
 import { SectionCard } from '@/components/lms/section-card';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { AttendanceActions, WeekendToggle } from './_components/attendance-actions';
+import { AttendanceActions } from './_components/attendance-actions';
 import {
   AttendanceTable,
   type AttendanceCorrectionDetail,
@@ -146,7 +146,6 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   const [
     { data: records },
     { data: weekRecords },
-    { data: settings },
     { data: leaves },
     ownCorrectionsRes,
     headmasterCorrectionsRes,
@@ -165,12 +164,6 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       .eq('teacher_id', ctx.teacherId)
       .gte('attendance_date', weekDates[0])
       .lte('attendance_date', weekDates[weekDates.length - 1]),
-    supabase
-      .from('school_period_settings')
-      .select('teacher_weekend_attendance_enabled, teacher_weekend_attendance_note, academic_years!inner(is_active)')
-      .eq('academic_years.is_active', true)
-      .limit(1)
-      .maybeSingle(),
     // Perizinan non-cancelled (pending / approved / rejected) yang beririsan dengan rentang.
     supabase
       .from('teacher_leave_requests')
@@ -331,13 +324,11 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   // "Minggu ini" selalu kembali ke bulan berjalan; "Semua" mempertahankan bulan terpilih.
   const toggleHref = showAll ? '?' : `?${new URLSearchParams({ ...(isCurrentMonth ? {} : { bulan: month }), tampil: 'semua' })}`;
   const todayRow = weekByDate.get(today);
-  const weekendEnabled = Boolean(settings?.teacher_weekend_attendance_enabled);
-  const weekendNote = weekendEnabled ? (settings?.teacher_weekend_attendance_note ?? null) : null;
   const dow = jakartaIsoDow();
 
   // Statistik bulan terpilih. Hari ini belum dihitung alpa / tanpa check-out sebelum hari berakhir.
   const count = (status: string) => days.filter((d) => d.status === status).length;
-  // Tepat waktu / terlambat hanya berlaku hari kerja; akhir pekan bebas jam.
+  // Tepat waktu / terlambat hanya berlaku hari kerja; catatan historis akhir pekan diabaikan.
   const countWorkday = (status: string) => days.filter((d) => d.status === status && !isWeekendDate(d.date)).length;
   const recordedDates = new Set(days.map((d) => d.date));
   // Aturan alpa & tanpa check-out sama dengan rekap kepala sekolah (lib/data/teacher-attendance-recap).
@@ -349,10 +340,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     const leave = approvedLeaveByDate.get(d);
     if (leave && !recordedDates.has(d)) leaveDays[leave.category] += 1;
   }
-  // Akhir pekan: Sabtu & Ahad bulan terpilih s.d. hari ini, terlepas dari presensi akhir pekan dibuka atau tidak.
-  const weekendDays = datesBetween(start, leaveUntil).filter(isWeekendDate).length;
-  const weekendPresent = days.filter((d) => d.checkIn && isWeekendDate(d.date)).length;
-  const stats: { label: string; value: number; of?: number; tone: string }[] = [
+  const stats: { label: string; value: number; tone: string }[] = [
     {
       label: 'Hadir',
       value: days.filter((d) => d.checkIn && ['present', 'late'].includes(d.status) && !isWeekendDate(d.date)).length,
@@ -373,7 +361,6 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       ),
       tone: 'text-muted-foreground',
     },
-    { label: 'Akhir Pekan', value: weekendPresent, of: weekendDays, tone: 'text-foreground' },
   ];
 
   return (
@@ -389,19 +376,14 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
 
       <section className="flex flex-col gap-2 rounded-xl border border-border/80 bg-card p-2.5 sm:gap-3 sm:p-4 lg:p-5">
         <MonthNavigator month={month} max={currentMonth} />
-        <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-border/80 sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0">
+        <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-border/80 sm:grid-cols-4 sm:gap-3 sm:overflow-visible sm:rounded-none sm:border-0">
           {stats.map((s) => (
             <div
               key={s.label}
-              className="border-r border-b border-border/80 px-1.5 py-1.5 text-center [&:nth-child(3n)]:border-r-0 [&:nth-last-child(-n+3)]:border-b-0 sm:rounded-lg sm:border sm:p-3"
+              className="border-r border-b border-border/80 px-1.5 py-1.5 text-center [&:nth-child(2n)]:border-r-0 [&:nth-last-child(-n+2)]:border-b-0 sm:rounded-lg sm:border sm:p-3"
             >
               <div className={cn('font-mono text-base font-semibold tabular-nums sm:text-xl', s.tone)}>
                 {s.value}
-                {s.of !== undefined && (
-                  <span className="ml-0.5 text-[10px] font-normal text-muted-foreground sm:ml-1 sm:text-sm">
-                    /{s.of}
-                  </span>
-                )}
               </div>
               <div className="text-[10px] leading-tight text-muted-foreground sm:text-[11px]">{s.label}</div>
             </div>
@@ -439,30 +421,16 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         </SectionCard>
       )}
 
-      <div className={cn('grid gap-3 lg:gap-6', canManageAttendance && 'lg:grid-cols-2')}>
-        <SectionCard
-          title={`Hari ini · ${DAY_LABELS[dow]}, ${formatDate(today)}`}
-          className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
-        >
-          <AttendanceActions
-            checkIn={todayRow?.checkIn ? { time: formatClockDot(todayRow.checkIn.recorded_at), status: todayRow.checkIn.status } : null}
-            checkOut={todayRow?.checkOut ? { time: formatClockDot(todayRow.checkOut.recorded_at) } : null}
-            isWeekend={dow > 5}
-            weekendEnabled={weekendEnabled}
-            weekendNote={weekendNote}
-          />
-        </SectionCard>
-
-        {canManageAttendance && (
-          <SectionCard
-            title="Pengaturan Presensi Akhir Pekan"
-            description="Khusus pemegang hak akses Kelola Presensi Guru (mis. Kepala Sekolah). Berlaku untuk seluruh guru pada tahun ajaran aktif."
-            className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
-          >
-            <WeekendToggle enabled={weekendEnabled} note={weekendNote} />
-          </SectionCard>
-        )}
-      </div>
+      <SectionCard
+        title={`Hari ini · ${DAY_LABELS[dow]}, ${formatDate(today)}`}
+        className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
+      >
+        <AttendanceActions
+          checkIn={todayRow?.checkIn ? { time: formatClockDot(todayRow.checkIn.recorded_at), status: todayRow.checkIn.status } : null}
+          checkOut={todayRow?.checkOut ? { time: formatClockDot(todayRow.checkOut.recorded_at) } : null}
+          isWeekend={dow > 5}
+        />
+      </SectionCard>
     </div>
   );
 }

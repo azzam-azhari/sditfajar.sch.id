@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
@@ -9,7 +10,6 @@ import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { TimeSelect } from '@/components/common/time-select';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -26,12 +26,22 @@ export interface ClassTeachingOption {
   teachers: { profiles: { name: string } | null } | null;
 }
 
+export interface FacilityRoomOption {
+  id: string;
+  name: string;
+  location: string | null;
+  capacity: string | null;
+  condition: string;
+}
+
 interface Props {
   classrooms: { id: string; name: string }[];
   selectedClassroomId: string;
+  selectedClassroomFacilityId: string | null;
   semesterId: string;
   slots: ScheduleSlot[];
   options: ClassTeachingOption[];
+  facilities: FacilityRoomOption[];
 }
 
 interface FormState {
@@ -40,24 +50,61 @@ interface FormState {
   day: string;
   start: string;
   end: string;
-  room: string;
+  facilityId: string;
+  legacyRoom: string | null;
 }
+
+const NO_ROOM = '__none__';
 
 const optionKey = (o: { teacher_id: string; subject_id: string }) => `${o.teacher_id}:${o.subject_id}`;
 
-export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slots, options }: Props) {
+function formatFacilityOptionLabel(f: FacilityRoomOption): string {
+  const details = [f.location, f.capacity].filter(Boolean).join(' · ');
+  const conditionNote = f.condition === 'rusak_berat' ? ' (Rusak Berat)' : '';
+  return `${f.name}${details ? ` — ${details}` : ''}${conditionNote}`;
+}
+
+export function ScheduleAdmin({
+  classrooms,
+  selectedClassroomId,
+  selectedClassroomFacilityId,
+  semesterId,
+  slots,
+  options,
+  facilities,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = React.useTransition();
   const [open, setOpen] = React.useState(false);
   const [toDelete, setToDelete] = React.useState<ScheduleSlot | null>(null);
-  const [form, setForm] = React.useState<FormState>({ id: null, optionKey: '', day: '1', start: '07:30', end: '08:40', room: '' });
+  const [form, setForm] = React.useState<FormState>({
+    id: null,
+    optionKey: '',
+    day: '1',
+    start: '07:30',
+    end: '08:40',
+    facilityId: NO_ROOM,
+    legacyRoom: null,
+  });
   const pagination = useTablePagination(slots);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const openCreate = () => {
-    setForm({ id: null, optionKey: options[0] ? optionKey(options[0]) : '', day: '1', start: '07:30', end: '08:40', room: '' });
+    const defaultFacilityId =
+      selectedClassroomFacilityId && facilities.some((f) => f.id === selectedClassroomFacilityId)
+        ? selectedClassroomFacilityId
+        : NO_ROOM;
+    setForm({
+      id: null,
+      optionKey: options[0] ? optionKey(options[0]) : '',
+      day: '1',
+      start: '07:30',
+      end: '08:40',
+      facilityId: defaultFacilityId,
+      legacyRoom: null,
+    });
     setOpen(true);
   };
 
@@ -68,7 +115,8 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
       day: String(s.day_of_week),
       start: s.start_time.slice(0, 5),
       end: s.end_time.slice(0, 5),
-      room: s.room ?? '',
+      facilityId: s.facility_id ?? NO_ROOM,
+      legacyRoom: !s.facility_id && s.room ? s.room : null,
     });
     setOpen(true);
   };
@@ -88,7 +136,7 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
       day_of_week: Number(form.day),
       start_time: form.start,
       end_time: form.end,
-      room: form.room,
+      facility_id: form.facilityId === NO_ROOM ? null : form.facilityId,
     };
     startTransition(async () => {
       const res = form.id ? await updateScheduleAction({ ...payload, id: form.id }) : await createScheduleAction(payload);
@@ -172,7 +220,7 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-sm">{form.id ? 'Ubah Jadwal' : 'Tambah Jadwal'}</DialogTitle>
-              <DialogDescription className="text-xs">Jadwal hanya Senin–Jumat. Jam yang bentrok dengan kelas atau guru yang sama ditolak.</DialogDescription>
+              <DialogDescription className="text-xs">Jadwal hanya Senin–Jumat. Jam yang bentrok pada rombel, guru, atau ruang kelas yang sama ditolak.</DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
               <Label className="text-xs">Mapel · Guru</Label>
@@ -209,8 +257,38 @@ export function ScheduleAdmin({ classrooms, selectedClassroomId, semesterId, slo
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="s-room" className="text-xs">Ruang (opsional)</Label>
-              <Input id="s-room" value={form.room} onChange={(e) => update('room', e.target.value)} maxLength={80} />
+              <Label htmlFor="s-room" className="text-xs">Ruang Kelas (opsional)</Label>
+              <Select value={form.facilityId} onValueChange={(v) => update('facilityId', v)}>
+                <SelectTrigger id="s-room" className="h-9 w-full text-xs" aria-label="Ruang kelas">
+                  <SelectValue placeholder="Pilih ruang kelas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_ROOM} className="text-xs">Tanpa ruang kelas</SelectItem>
+                  {facilities.map((f) => (
+                    <SelectItem key={f.id} value={f.id} className="text-xs">
+                      {formatFacilityOptionLabel(f)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {facilities.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Belum ada data Ruang Kelas.{' '}
+                  <Link href="/dashboard/admin/sarana-prasarana" className="text-primary underline underline-offset-2">
+                    Tambah Ruang Kelas di Sarana Prasarana
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  Opsi diambil dari Sarana Prasarana kategori Ruang Kelas.
+                </p>
+              )}
+              {form.legacyRoom && form.facilityId === NO_ROOM && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Ruang sebelumnya &ldquo;{form.legacyRoom}&rdquo; belum tertaut ke data Sarana Prasarana. Pilih Ruang Kelas di atas untuk menautkannya (atau biarkan kosong untuk menghapus).
+                </p>
+              )}
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Batal</Button>

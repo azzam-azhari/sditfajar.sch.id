@@ -1,9 +1,9 @@
 'use server';
 
 import { randomUUID } from 'crypto';
+import { revalidatePath } from 'next/cache';
 import { requireRole, requireUser } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { createAdminSignedUrl, deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
 import { jakartaIsoDow, jakartaToday } from '@/lib/date';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
@@ -12,11 +12,11 @@ import type { ActionError, ActionResult } from '@/types/action.types';
 import {
   assignmentSchema, assignmentUpdateSchema, finalGradeSchema, gradeSubmissionSchema,
   lmsFileRequestSchema, materialSchema, materialStatusSchema, materialUpdateSchema,
-  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema, teacherAttendanceSchema, weekendAttendanceSchema,
+  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema, teacherAttendanceSchema,
   type AssignmentInput, type AssignmentUpdateInput, type FinalGradeInput,
   type GradeSubmissionInput, type LmsFileRequest, type MaterialInput, type MaterialStatusInput,
   type MaterialUpdateInput, type ScheduleInput, type ScheduleUpdateInput,
-  type StudentAttendanceInput, type SubmissionInput, type TeacherAttendanceInput, type WeekendAttendanceInput,
+  type StudentAttendanceInput, type SubmissionInput, type TeacherAttendanceInput,
 } from '@/validations/lms.schema';
 
 type IdResult = ActionResult<{ id: string }>;
@@ -482,7 +482,8 @@ export async function createScheduleAction(input: ScheduleInput): Promise<IdResu
   const supabase = await createClient();
   const { data, error } = await supabase.from('schedules').insert(fields).select('id').single();
   if (error || !data) return dbError(error, 'Gagal menyimpan jadwal.');
-  await writeAudit('create_schedule', 'schedules', data.id, { day_of_week: fields.day_of_week });
+  await writeAudit('create_schedule', 'schedules', data.id, { day_of_week: fields.day_of_week, facility_id: fields.facility_id });
+  revalidatePath('/dashboard/admin/sarana-prasarana');
   revalidateDashboards();
   return { success: true, data: { id: data.id }, message: 'Jadwal berhasil disimpan.' };
 }
@@ -503,7 +504,8 @@ export async function updateScheduleAction(input: ScheduleUpdateInput): Promise<
   const { data, error } = await supabase.from('schedules').update(fields).eq('id', id).select('id');
   if (error) return dbError(error, 'Gagal memperbarui jadwal.');
   if (!data?.length) return { success: false, error: 'Jadwal tidak ditemukan.', code: 'NOT_FOUND' };
-  await writeAudit('update_schedule', 'schedules', id, { day_of_week: fields.day_of_week });
+  await writeAudit('update_schedule', 'schedules', id, { day_of_week: fields.day_of_week, facility_id: fields.facility_id });
+  revalidatePath('/dashboard/admin/sarana-prasarana');
   revalidateDashboards();
   return { success: true, data: undefined, message: 'Jadwal berhasil diperbarui.' };
 }
@@ -517,6 +519,7 @@ export async function deleteScheduleAction(id: string): Promise<VoidResult> {
   if (error) return dbError(error, 'Gagal menghapus jadwal.');
   if (!data?.length) return { success: false, error: 'Jadwal tidak ditemukan.', code: 'NOT_FOUND' };
   await writeAudit('delete_schedule', 'schedules', parsed.data, {});
+  revalidatePath('/dashboard/admin/sarana-prasarana');
   revalidateDashboards();
   return { success: true, data: undefined, message: 'Jadwal berhasil dihapus.' };
 }
@@ -530,12 +533,18 @@ export async function recordTeacherAttendanceAction(input: TeacherAttendanceInpu
   if ('success' in teacher) return teacher;
   const parsed = teacherAttendanceSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
+  if (jakartaIsoDow() > 5) {
+    return {
+      success: false,
+      error: 'Presensi guru hanya dapat dicatat pada hari kerja (Senin–Jumat).',
+      code: 'FORBIDDEN',
+    };
+  }
   const { session, note } = parsed.data;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('teacher_attendances')
-    // attendance_date, status & batas jam ditentukan trigger memakai jam server (Asia/Jakarta);
-    // pada akhir pekan trigger menggabungkan keterangan guru dengan keterangan kegiatan.
+    // attendance_date, status & batas jam ditentukan trigger memakai jam server (Asia/Jakarta).
     .insert({
       teacher_id: teacher.teacherId,
       attendance_date: jakartaToday(),
@@ -560,11 +569,9 @@ export async function recordTeacherAttendanceAction(input: TeacherAttendanceInpu
   const message =
     session === 'check_out'
       ? 'Check-out berhasil dicatat.'
-      : jakartaIsoDow() > 5
-        ? 'Check-in berhasil dicatat.'
-        : data.status === 'late'
-          ? 'Check-in tercatat terlambat (setelah 07.00 WIB).'
-          : 'Check-in tepat waktu berhasil dicatat.';
+      : data.status === 'late'
+        ? 'Check-in tercatat terlambat (setelah 07.00 WIB).'
+        : 'Check-in tepat waktu berhasil dicatat.';
   return { success: true, data: { id: data.id }, message };
 }
 
@@ -588,65 +595,6 @@ export async function recordStudentAttendanceAction(input: StudentAttendanceInpu
   await writeAudit('record_student_attendance', 'student_attendances', parsed.data.schedule_id, { count: rows.length });
   revalidateDashboards();
   return { success: true, data: undefined, message: `Presensi ${rows.length} murid berhasil disimpan.` };
-}
-
-export async function updateWeekendAttendanceAction(input: WeekendAttendanceInput): Promise<VoidResult> {
-  const teacher = await requireTeacher();
-  if ('success' in teacher) return teacher;
-  const parsed = weekendAttendanceSchema.safeParse(input);
-  if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
-
-  // Berbasis hak akses jabatan presensi.kelola (default: Kepala Sekolah).
-  const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc('has_permission', { perm: 'presensi.kelola' });
-  if (allowed !== true) {
-    return {
-      success: false,
-      error: 'Anda tidak memiliki hak akses Kelola Presensi Guru untuk membuka atau menutup presensi akhir pekan.',
-      code: 'FORBIDDEN',
-    };
-  }
-
-  const { enabled } = parsed.data;
-  const note = parsed.data.enabled ? parsed.data.note : null;
-  const admin = createAdminClient();
-  const { data: year } = await admin
-    .from('academic_years')
-    .select('id, start_date')
-    .eq('is_active', true)
-    .maybeSingle();
-  if (!year) return { success: false, error: 'Belum ada tahun ajaran aktif.', code: 'NOT_FOUND' };
-  let { data, error } = await admin
-    .from('school_period_settings')
-    .update({ teacher_weekend_attendance_enabled: enabled, teacher_weekend_attendance_note: note })
-    .eq('academic_year_id', year.id)
-    .select('id');
-  if (error) return dbError(error, 'Gagal memperbarui pengaturan presensi.');
-  if (!data?.length) {
-    // Fallback aman bila baris school_period_settings tahun ajaran aktif belum dibuat trigger.
-    const startYear = Number(year.start_date.slice(0, 4));
-    const startMonth = Number(year.start_date.slice(5, 7));
-    const inserted = await admin
-      .from('school_period_settings')
-      .insert({
-        academic_year_id: year.id,
-        active_month: startMonth >= 1 && startMonth <= 12 ? startMonth : 7,
-        active_year: Number.isFinite(startYear) && startYear > 2000 ? startYear : new Date().getFullYear(),
-        teacher_weekend_attendance_enabled: enabled,
-        teacher_weekend_attendance_note: note,
-      })
-      .select('id');
-    data = inserted.data;
-    error = inserted.error;
-    if (error) return dbError(error, 'Gagal menyimpan pengaturan presensi.');
-  }
-  await writeAudit('update_weekend_attendance', 'school_period_settings', data?.[0]?.id ?? null, { enabled, note });
-  revalidateDashboards();
-  return {
-    success: true,
-    data: undefined,
-    message: enabled ? 'Presensi guru akhir pekan dibuka.' : 'Presensi guru akhir pekan ditutup.',
-  };
 }
 
 // ============================================================================

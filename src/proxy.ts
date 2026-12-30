@@ -150,7 +150,11 @@ export async function proxy(request: NextRequest) {
     // Game edukasi: khusus semua guru, admin, dan super admin
     if (
       (matchesRoute(pathname, '/dashboard/game-matematika') ||
-        matchesRoute(pathname, '/dashboard/game-jam-kantin')) &&
+        matchesRoute(pathname, '/dashboard/game-jam-kantin') ||
+        matchesRoute(pathname, '/dashboard/game-perkalian-pecahan') ||
+        matchesRoute(pathname, '/dashboard/game-bangun-sudut') ||
+        matchesRoute(pathname, '/dashboard/game-pecahan-kpk') ||
+        matchesRoute(pathname, '/dashboard/game-ruang-data')) &&
       role !== 'super_admin' &&
       role !== 'admin' &&
       role !== 'guru'
@@ -172,6 +176,64 @@ export async function proxy(request: NextRequest) {
     // Berita Sekolah: khusus semua guru, admin, dan super admin
     if (
       matchesRoute(pathname, '/dashboard/berita') &&
+      role !== 'super_admin' &&
+      role !== 'admin' &&
+      role !== 'guru'
+    ) {
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // SOP Sekolah: khusus admin, super admin, dan guru pemegang sop.kelola atau laporan.lihat_semua
+    if (matchesRoute(pathname, '/dashboard/sop-sekolah')) {
+      if (role !== 'super_admin' && role !== 'admin' && role !== 'guru') {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+      if (role === 'guru') {
+        const [{ data: canManageSop }, { data: canViewReports }] = supabase
+          ? await Promise.all([
+              supabase.rpc('has_permission', { perm: 'sop.kelola' }),
+              supabase.rpc('has_permission', { perm: 'laporan.lihat_semua' }),
+            ])
+          : [{ data: false }, { data: false }];
+        if (canManageSop !== true && canViewReports !== true) {
+          return NextResponse.redirect(new URL(roleDashboard, request.url));
+        }
+      }
+    }
+
+    // Kehadiran Ekstrakurikuler: khusus admin, super admin, dan guru (pembina/pimpinan dicek di halaman & RLS)
+    if (
+      matchesRoute(pathname, '/dashboard/ekstrakurikuler') &&
+      role !== 'super_admin' &&
+      role !== 'admin' &&
+      role !== 'guru'
+    ) {
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // Piket Guru: khusus admin, super admin, dan guru (murid/wali hanya melihat Piket Siswa)
+    if (
+      matchesRoute(pathname, '/dashboard/piket/guru') &&
+      role !== 'super_admin' &&
+      role !== 'admin' &&
+      role !== 'guru'
+    ) {
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // Alat Pembelajaran (Spin Wheel & Pengacak Siswa): khusus admin, super admin, dan guru
+    if (
+      matchesRoute(pathname, '/dashboard/alat-pembelajaran') &&
+      role !== 'super_admin' &&
+      role !== 'admin' &&
+      role !== 'guru'
+    ) {
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // Manajemen Rapat: khusus admin, super admin, dan guru (pengelolaan dicek lewat rapat.kelola & RLS)
+    if (
+      matchesRoute(pathname, '/dashboard/rapat') &&
       role !== 'super_admin' &&
       role !== 'admin' &&
       role !== 'guru'

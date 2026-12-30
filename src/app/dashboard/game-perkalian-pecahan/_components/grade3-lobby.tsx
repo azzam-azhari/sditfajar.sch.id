@@ -160,14 +160,20 @@ export function Grade3Lobby({
     <div
       className={cn(
         'animate-math-pop w-full min-w-0 space-y-4 sm:space-y-5',
-        isFullscreen && 'mx-auto my-auto max-w-6xl'
+        isFullscreen && 'mx-auto my-auto max-w-[1800px]'
       )}
     >
       {/* Header Maskot & Mode Proyektor */}
       <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200/80 bg-white/85 p-3 shadow-xs backdrop-blur-xs sm:flex-row sm:items-center sm:justify-between sm:p-4 dark:border-emerald-800/50 dark:bg-card/85">
         <MascotCompanion mood={mascotMood} message={mascotMessage} />
         <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
-          <Button type="button" variant="outline" size="sm" onClick={onToggleSound} className="rounded-xl">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onToggleSound}
+            className={cn('rounded-xl', isFullscreen && 'xl:h-10 xl:px-4')}
+          >
             {soundEnabled ? (
               <Volume2 className="size-4 text-emerald-600" />
             ) : (
@@ -180,7 +186,7 @@ export function Grade3Lobby({
             variant="outline"
             size="sm"
             onClick={onToggleFullscreen}
-            className="rounded-xl"
+            className={cn('rounded-xl', isFullscreen && 'xl:h-10 xl:px-4')}
             title="Mode Proyektor / Layar Penuh"
           >
             {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
@@ -189,7 +195,14 @@ export function Grade3Lobby({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4 lg:gap-5',
+          isFullscreen
+            ? 'lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-6 2xl:grid-cols-[minmax(0,1fr)_460px]'
+            : 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]'
+        )}
+      >
         {/* Kolom Kiri: Mode Pemain, 6 Materi & 3 Mode Waktu/Soal */}
         <div className="min-w-0 space-y-4 sm:space-y-5">
           {/* Selector Solo vs Duel 2 Pemain */}
@@ -255,7 +268,10 @@ export function Grade3Lobby({
             <div
               role="radiogroup"
               aria-label="Pilih Materi Kebun dan Dapur Berbagi Kelas 3"
-              className="flex flex-col gap-2"
+              className={cn(
+                'flex flex-col gap-2',
+                isFullscreen && 'xl:grid xl:grid-cols-2 xl:gap-3'
+              )}
             >
               {GRADE3_LEVELS.map((level) => {
                 const isSelected = selectedLevel === level.id;
@@ -381,7 +397,7 @@ export function Grade3Lobby({
                     onChange={(e) => onChangePlayerName(e.target.value)}
                     placeholder="Contoh: Maryam / Kelas 3A"
                     maxLength={28}
-                    className="h-10 rounded-xl bg-white dark:bg-slate-950/60"
+                    className="h-10 select-text rounded-xl bg-white dark:bg-slate-950/60"
                   />
                 </div>
               ) : (
@@ -402,7 +418,7 @@ export function Grade3Lobby({
                       onChange={(e) => onChangePlayerName(e.target.value)}
                       placeholder="Pemain 1"
                       maxLength={24}
-                      className="h-10 rounded-xl border-sky-200 bg-sky-50/40 dark:border-sky-800 dark:bg-sky-950/30"
+                      className="h-10 select-text rounded-xl border-sky-200 bg-sky-50/40 dark:border-sky-800 dark:bg-sky-950/30"
                     />
                   </div>
                   <div className="space-y-1">
@@ -421,7 +437,7 @@ export function Grade3Lobby({
                       onChange={(e) => onChangePlayer2Name(e.target.value)}
                       placeholder="Pemain 2"
                       maxLength={24}
-                      className="h-10 rounded-xl border-orange-200 bg-orange-50/40 dark:border-orange-800 dark:bg-orange-950/30"
+                      className="h-10 select-text rounded-xl border-orange-200 bg-orange-50/40 dark:border-orange-800 dark:bg-orange-950/30"
                     />
                   </div>
                 </div>

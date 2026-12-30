@@ -41,7 +41,7 @@ describe('project-docs consistency', () => {
 
   it('memiliki daftar modul dashboard dan bucket storage yang valid', () => {
     expect(DASHBOARD_MODULES.length).toBeGreaterThan(0);
-    expect(STORAGE_BUCKETS.length).toBe(7);
+    expect(STORAGE_BUCKETS.length).toBe(8);
   });
 });
 

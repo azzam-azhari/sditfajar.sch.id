@@ -65,7 +65,7 @@ export function Grade3SoloResult({
     <div
       className={cn(
         'animate-math-pop w-full min-w-0 space-y-4 sm:space-y-5',
-        isFullscreen && 'mx-auto my-auto max-w-5xl'
+        isFullscreen && 'mx-auto my-auto max-w-[1760px]'
       )}
     >
       {/* Bar Atas */}
@@ -135,7 +135,12 @@ export function Grade3SoloResult({
           {summary.encouragement}
         </p>
 
-        <div className="relative z-10 mx-auto grid max-w-2xl grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+        <div
+          className={cn(
+            'relative z-10 mx-auto grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3',
+            isFullscreen ? 'max-w-5xl xl:gap-4' : 'max-w-2xl'
+          )}
+        >
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3">
             <Trophy className="mx-auto mb-1 size-4 text-primary" />
             <p className="text-[10px] font-bold uppercase text-muted-foreground">Skor Akhir</p>
@@ -196,7 +201,12 @@ export function Grade3SoloResult({
                 Ajak siswa mengulas kembali cara mengalikan, membagi adil, dan membaca pecahan.
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div
+              className={cn(
+                'grid grid-cols-1 gap-2.5 sm:grid-cols-2',
+                isFullscreen && 'lg:grid-cols-3 xl:grid-cols-4 xl:gap-3'
+              )}
+            >
               {records.map((rec, idx) => (
                 <div
                   key={`${rec.question.id}-${idx}`}

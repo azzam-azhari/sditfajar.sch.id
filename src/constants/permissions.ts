@@ -17,6 +17,8 @@ export const PERMISSIONS = [
   'spmb.kelola',
   'tahsin.pengajar',
   'tabungan.lihat',
+  'sop.kelola',
+  'rapat.kelola',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -33,6 +35,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'spmb.kelola': 'Kelola SPMB',
   'tahsin.pengajar': 'Pengajar Tahsin',
   'tabungan.lihat': 'Lihat Tabungan Siswa',
+  'sop.kelola': 'Kelola SOP Sekolah',
+  'rapat.kelola': 'Kelola Manajemen Rapat',
 };
 
 /** Ringkasan halaman/fitur yang terbuka bagi role guru ketika hak akses ini dicentang. */
@@ -44,10 +48,12 @@ export const PERMISSION_ROUTE_HINTS: Record<Permission, string> = {
   'tahfidz.koordinator': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',
   'jabatan.kelola': 'Data Tenaga Pendidik (/dashboard/admin/guru) · Jabatan (/dashboard/admin/jabatan)',
   'perizinan.setujui': 'Perizinan Guru (/dashboard/guru/perizinan)',
-  'presensi.kelola': 'Koreksi Absen & Akhir Pekan (/dashboard/guru/presensi)',
+  'presensi.kelola': 'Koreksi Absen Guru (/dashboard/guru/presensi)',
   'spmb.kelola': 'Verifikasi SPMB (/dashboard/admin/spmb)',
   'tahsin.pengajar': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',
   'tabungan.lihat': 'Tabungan Siswa (/dashboard/tabungan)',
+  'sop.kelola': 'SOP Sekolah (/dashboard/sop-sekolah)',
+  'rapat.kelola': 'Manajemen Rapat (/dashboard/rapat/jadwal, /notulen, /presensi, /follow-up)',
 };
 
 export function isPermission(value: string): value is Permission {

@@ -24,6 +24,12 @@ describe('validateFileServer', () => {
     expect(validateFileServer('bukti.pdf', 'application/pdf', 1 * MB, 'payment-files').valid).toBe(true);
     expect(validateFileServer('bukti.pdf', 'application/pdf', 6 * MB, 'payment-files').valid).toBe(false);
   });
+
+  it('menerima PDF SOP <= 10 MB dan menolak non-PDF atau > 10 MB', () => {
+    expect(validateFileServer('sop-ks-001.pdf', 'application/pdf', 2 * MB, 'sop-files').valid).toBe(true);
+    expect(validateFileServer('sop-ks-001.pdf', 'application/pdf', 11 * MB, 'sop-files').valid).toBe(false);
+    expect(validateFileServer('sop-ks-001.png', 'image/png', 1 * MB, 'sop-files').valid).toBe(false);
+  });
 });
 
 describe('isPathInFolder', () => {

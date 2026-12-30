@@ -6,6 +6,7 @@ export const STORAGE_BUCKETS = [
   'payment-files',
   'leave-files',
   'achievement-photos',
+  'sop-files',
 ] as const;
 
 export type StorageBucket = (typeof STORAGE_BUCKETS)[number];
@@ -92,6 +93,13 @@ export const STORAGE_BUCKET_RULES: Record<StorageBucket, BucketRule> = {
     maxSizeBytes: 5 * 1024 * 1024, // 5 MB
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp'],
+  },
+  'sop-files': {
+    bucket: 'sop-files',
+    isPrivate: true,
+    maxSizeBytes: 10 * 1024 * 1024, // 10 MB
+    allowedMimeTypes: ['application/pdf'],
+    allowedExtensions: ['.pdf'],
   },
 };
 

@@ -14,6 +14,7 @@ export default async function AdminRombelPage() {
     { data: classes },
     { data: academicYears },
     { data: teachers },
+    { data: facilities },
   ] = await Promise.all([
     supabase
       .from('classrooms')
@@ -25,6 +26,7 @@ export default async function AdminRombelPage() {
         class_id,
         academic_year_id,
         homeroom_teacher_id,
+        facility_id,
         classes (
           id,
           name,
@@ -33,6 +35,12 @@ export default async function AdminRombelPage() {
         academic_years (
           id,
           name
+        ),
+        school_facilities (
+          id,
+          name,
+          location,
+          capacity
         ),
         teachers (
           id,
@@ -47,6 +55,11 @@ export default async function AdminRombelPage() {
     supabase.from('classes').select('id, name, grade_level').order('grade_level'),
     supabase.from('academic_years').select('id, name, is_active').order('name', { ascending: false }),
     supabase.from('teachers').select('id, nuptk, is_active, profiles ( name )'),
+    supabase
+      .from('school_facilities')
+      .select('id, name, location, capacity, condition')
+      .eq('category', 'ruang_kelas')
+      .order('name'),
   ]);
 
   const classroomRows = (classrooms as unknown as ClassroomItem[]) || [];
@@ -88,6 +101,7 @@ export default async function AdminRombelPage() {
         classes={classes || []}
         academicYears={academicYears || []}
         teachers={teacherOptions}
+        facilities={facilities || []}
       />
     </div>
   );

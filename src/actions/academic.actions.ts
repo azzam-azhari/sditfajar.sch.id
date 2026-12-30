@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { writeAudit, invalidIdError, revalidateDashboards } from '@/lib/actions/helpers';
+import { dbError, writeAudit, invalidIdError, revalidateDashboards } from '@/lib/actions/helpers';
 import { requirePermission, requireRole } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath, updateTag } from 'next/cache';
@@ -53,7 +53,6 @@ async function ensurePeriodSettingsRow(academicYearId: string, startDate: string
     academic_year_id: academicYearId,
     active_month: startMonth >= 1 && startMonth <= 12 ? startMonth : 7,
     active_year: Number.isFinite(startYear) && startYear > 2000 ? startYear : new Date().getFullYear(),
-    teacher_weekend_attendance_enabled: false,
   });
 }
 
@@ -336,12 +335,13 @@ export async function createClassroomAction(
       academic_year_id: parsed.data.academic_year_id,
       name: parsed.data.name,
       is_active: parsed.data.is_active,
+      facility_id: parsed.data.facility_id ?? null,
     })
     .select('id')
     .single();
 
   if (error || !data) {
-    return { success: false, error: error?.message || 'Gagal membuat rombel.', code: 'SERVER_ERROR' };
+    return dbError(error, 'Gagal membuat rombel.');
   }
 
   let transferredFrom: { id: string; name: string }[] = [];
@@ -364,12 +364,15 @@ export async function createClassroomAction(
   await writeAudit('create_classroom', 'classrooms', data.id, {
     name: parsed.data.name,
     homeroom_teacher_id: homeroomTeacherId,
+    facility_id: parsed.data.facility_id ?? null,
     ...(transferredFrom.length ? { transferred_from: transferredFrom.map((c) => c.name) } : {}),
   });
 
   revalidatePath('/dashboard/admin/rombel');
   revalidatePath('/dashboard/admin/guru');
   revalidatePath('/dashboard/admin/jabatan');
+  revalidatePath('/dashboard/admin/sarana-prasarana');
+  revalidatePath('/dashboard/jadwal');
   if (homeroomTeacherId) {
     revalidateDashboards();
   }
@@ -453,12 +456,14 @@ export async function updateClassroomAction(
     class_id?: string;
     academic_year_id?: string;
     is_active?: boolean;
+    facility_id?: string | null;
     homeroom_teacher_id?: string | null;
   } = {
     ...(data.name ? { name: data.name } : {}),
     ...(data.class_id ? { class_id: data.class_id } : {}),
     ...(data.academic_year_id ? { academic_year_id: data.academic_year_id } : {}),
     ...(input.is_active !== undefined ? { is_active: data.is_active } : {}),
+    ...(input.facility_id !== undefined ? { facility_id: data.facility_id ?? null } : {}),
     // Bila tahun ajaran & wali kelas berubah bersamaan, kosongkan wali lama dulu agar tidak
     // sempat melanggar index uq_classrooms_homeroom_per_year pada tahun ajaran baru.
     ...(yearChanged && teacherChanged && current.homeroom_teacher_id
@@ -473,7 +478,7 @@ export async function updateClassroomAction(
       .eq('id', id);
 
     if (error) {
-      return { success: false, error: error.message, code: 'SERVER_ERROR' };
+      return dbError(error, 'Gagal memperbarui rombel.');
     }
   }
 
@@ -494,6 +499,8 @@ export async function updateClassroomAction(
   revalidatePath('/dashboard/admin/rombel');
   revalidatePath('/dashboard/admin/guru');
   revalidatePath('/dashboard/admin/jabatan');
+  revalidatePath('/dashboard/admin/sarana-prasarana');
+  revalidatePath('/dashboard/jadwal');
   if (teacherChanged || (yearChanged && targetTeacherId)) {
     revalidateDashboards();
   }
@@ -829,7 +836,7 @@ export async function cloneClassroomsAction(
       admin.from('academic_years').select('id, name').eq('id', targetYearId).maybeSingle(),
       admin
         .from('classrooms')
-        .select('id, class_id, name, homeroom_teacher_id, teachers(id, is_active)')
+        .select('id, class_id, name, homeroom_teacher_id, facility_id, teachers(id, is_active)')
         .eq('academic_year_id', sourceYearId)
         .eq('is_active', true)
         .order('name'),
@@ -864,6 +871,7 @@ export async function cloneClassroomsAction(
         name: room.name,
         is_active: true,
         homeroom_teacher_id: null,
+        facility_id: room.facility_id ?? null,
       })
       .select('id')
       .single();

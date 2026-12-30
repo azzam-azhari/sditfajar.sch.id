@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
@@ -48,6 +49,16 @@ import {
   type TeacherOption,
 } from './rombel-helpers';
 
+export interface FacilityOption {
+  id: string;
+  name: string;
+  location: string | null;
+  capacity: string | null;
+  condition: string;
+}
+
+const NONE_FACILITY = '__none__';
+
 export interface ClassroomItem {
   id: string;
   name: string;
@@ -55,6 +66,7 @@ export interface ClassroomItem {
   class_id: string;
   academic_year_id: string;
   homeroom_teacher_id: string | null;
+  facility_id: string | null;
   classes?: {
     name: string;
     grade_level: number;
@@ -62,6 +74,12 @@ export interface ClassroomItem {
   academic_years?: {
     name: string;
   };
+  school_facilities?: {
+    id: string;
+    name: string;
+    location: string | null;
+    capacity: string | null;
+  } | null;
   teachers?: {
     nuptk: string;
     profiles?: {
@@ -75,6 +93,7 @@ interface RombelClientProps {
   classes: { id: string; name: string; grade_level: number }[];
   academicYears: { id: string; name: string; is_active?: boolean }[];
   teachers: TeacherOption[];
+  facilities: FacilityOption[];
 }
 
 interface PendingHomeroomTransfer {
@@ -88,6 +107,7 @@ export function RombelClient({
   classes,
   academicYears,
   teachers,
+  facilities,
 }: RombelClientProps) {
   const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
@@ -119,8 +139,22 @@ export function RombelClient({
     academicYears.find((y) => y.is_active)?.id || academicYears[0]?.id || ''
   );
   const [homeroomTeacherId, setHomeroomTeacherId] = React.useState(NONE_TEACHER);
+  const [facilityId, setFacilityId] = React.useState(NONE_FACILITY);
   const [transferHomeroom, setTransferHomeroom] = React.useState(false);
   const [pendingTransfer, setPendingTransfer] = React.useState<PendingHomeroomTransfer | null>(null);
+
+  const sharedFacilityClassroom = React.useMemo(() => {
+    if (facilityId === NONE_FACILITY) return null;
+    return (
+      classrooms.find(
+        (c) =>
+          c.is_active &&
+          c.academic_year_id === yearId &&
+          c.facility_id === facilityId &&
+          c.id !== editing?.id
+      ) ?? null
+    );
+  }, [classrooms, facilityId, yearId, editing?.id]);
 
   const teacherOptions = React.useMemo(
     () => buildTeacherSelectOptions(teachers, classrooms, yearId, editing?.id),
@@ -150,6 +184,7 @@ export function RombelClient({
     setClassId(classes[0]?.id || '');
     setYearId(defaultYear);
     setHomeroomTeacherId(NONE_TEACHER);
+    setFacilityId(NONE_FACILITY);
     setTransferHomeroom(false);
     setPendingTransfer(null);
     setIsFormOpen(true);
@@ -161,6 +196,7 @@ export function RombelClient({
     setClassId(item.class_id);
     setYearId(item.academic_year_id);
     setHomeroomTeacherId(item.homeroom_teacher_id ?? NONE_TEACHER);
+    setFacilityId(item.facility_id ?? NONE_FACILITY);
     setTransferHomeroom(false);
     setPendingTransfer(null);
     setIsFormOpen(true);
@@ -224,6 +260,7 @@ export function RombelClient({
       class_id: classId,
       academic_year_id: yearId,
       homeroom_teacher_id: homeroomTeacherId === NONE_TEACHER ? null : homeroomTeacherId,
+      facility_id: facilityId === NONE_FACILITY ? null : facilityId,
       transfer_homeroom: Boolean(activeConflict && transferHomeroom),
     };
     startTransition(async () => {
@@ -294,6 +331,22 @@ export function RombelClient({
           {item.classes?.name || `Kelas ${item.classes?.grade_level || '-'}`}
         </Badge>
       ),
+    },
+    {
+      header: 'Ruang Kelas',
+      cell: (item) => {
+        const room = item.school_facilities;
+        if (!room) {
+          return <span className="text-xs text-muted-foreground italic">Belum ditetapkan</span>;
+        }
+        const meta = [room.location, room.capacity].filter(Boolean).join(' · ');
+        return (
+          <div>
+            <span className="text-xs font-medium text-foreground block">{room.name}</span>
+            {meta && <span className="text-[10px] text-muted-foreground">{meta}</span>}
+          </div>
+        );
+      },
     },
     {
       header: 'Wali Kelas (Pembina)',
@@ -534,6 +587,43 @@ export function RombelClient({
               <p className="text-[11px] text-muted-foreground">
                 Satu guru maksimal menjadi wali 1 rombel per tahun ajaran. Perubahan otomatis disinkronkan dengan jabatan Wali Kelas di Data Tenaga Pendidik.
               </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="rombel-facility" className="text-xs">
+                Ruang Kelas (Sarana Prasarana)
+              </Label>
+              <Select value={facilityId} onValueChange={setFacilityId}>
+                <SelectTrigger id="rombel-facility" className="text-xs h-8 w-full">
+                  <SelectValue placeholder="Pilih ruang kelas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE_FACILITY} className="text-xs">Belum ditetapkan</SelectItem>
+                  {facilities.map((f) => {
+                    const meta = [f.location, f.capacity].filter(Boolean).join(' · ');
+                    return (
+                      <SelectItem key={f.id} value={f.id} className="text-xs">
+                        {f.name}{meta ? ` — ${meta}` : ''}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+              {facilities.length === 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  Belum ada data Ruang Kelas.{' '}
+                  <Link href="/dashboard/admin/sarana-prasarana" className="text-primary underline underline-offset-2">
+                    Tambah di Sarana Prasarana
+                  </Link>
+                  .
+                </p>
+              )}
+              {sharedFacilityClassroom && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Catatan: Ruang ini juga dipakai oleh rombel{' '}
+                  <span className="font-semibold">{sharedFacilityClassroom.name}</span> pada tahun ajaran yang sama (mis. beda shift). Bentrok jam tetap dijaga di Jadwal Pelajaran.
+                </p>
+              )}
             </div>
 
             <DialogFooter className="pt-2">

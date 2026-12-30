@@ -10,6 +10,7 @@ import {
   UserCheck,
   CalendarDays,
   BookOpen,
+  Building2,
   Newspaper,
   ArrowRight,
 } from 'lucide-react';
@@ -143,6 +144,16 @@ export default async function AdminDashboardPage() {
                   <span className="flex items-center gap-2">
                     <BookOpen className="size-3.5 text-primary" />
                     Master Mata Pelajaran
+                  </span>
+                  <ArrowRight className="size-3.5 text-muted-foreground" />
+                </Link>
+              </Button>
+
+              <Button asChild variant="outline" className="w-full justify-between text-xs h-9">
+                <Link href="/dashboard/admin/sarana-prasarana">
+                  <span className="flex items-center gap-2">
+                    <Building2 className="size-3.5 text-primary" />
+                    Data Sarana Prasarana
                   </span>
                   <ArrowRight className="size-3.5 text-muted-foreground" />
                 </Link>

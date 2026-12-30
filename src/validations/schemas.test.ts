@@ -5,7 +5,7 @@ import { teacherCsvRowSchema } from './import.schema';
 import { createStaffUserSchema } from './super-admin.schema';
 import { checkoutSchema, tahfidzRecordSchema, tahsinRecordSchema, tahsinStudentSchema, tilawahRecordSchema } from './fase6.schema';
 import { countAyatInRange, nextReadingStart } from '@/constants/quran';
-import { assignmentSchema, teacherAttendanceSchema, weekendAttendanceSchema } from './lms.schema';
+import { assignmentSchema, scheduleSchema, scheduleUpdateSchema, teacherAttendanceSchema } from './lms.schema';
 import { ageInYears, publicRegistrationSchema } from './spmb.schema';
 import { linkParentStudentSchema } from './parent.schema';
 import { assignTeacherPositionSchema, createPositionSchema, updatePositionSchema } from './position.schema';
@@ -291,19 +291,6 @@ describe('position schemas', () => {
   });
 });
 
-describe('weekendAttendanceSchema', () => {
-  it('membuka presensi wajib dengan keterangan', () => {
-    expect(weekendAttendanceSchema.safeParse({ enabled: true, note: 'Rapat di hari Sabtu' }).success).toBe(true);
-    expect(weekendAttendanceSchema.safeParse({ enabled: true, note: '  ' }).success).toBe(false);
-    expect(weekendAttendanceSchema.safeParse({ enabled: true }).success).toBe(false);
-    expect(weekendAttendanceSchema.safeParse({ enabled: true, note: 'x'.repeat(201) }).success).toBe(false);
-  });
-
-  it('menutup presensi tanpa keterangan', () => {
-    expect(weekendAttendanceSchema.safeParse({ enabled: false }).success).toBe(true);
-  });
-});
-
 describe('teacherAttendanceSchema', () => {
   it('keterangan opsional, maksimal 200 karakter', () => {
     expect(teacherAttendanceSchema.safeParse({ session: 'check_in' }).success).toBe(true);
@@ -379,5 +366,46 @@ describe('classroomSchema', () => {
   it('menerima flag transfer_homeroom boolean opsional', () => {
     expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: ID, transfer_homeroom: true }).success).toBe(true);
     expect(classroomSchema.safeParse({ ...base, homeroom_teacher_id: ID, transfer_homeroom: false }).success).toBe(true);
+  });
+
+  it('menerima facility_id kosong, null, atau UUID valid dan menolak bukan UUID', () => {
+    expect(classroomSchema.safeParse({ ...base, facility_id: null }).success).toBe(true);
+    expect(classroomSchema.safeParse({ ...base, facility_id: ID }).success).toBe(true);
+    expect(classroomSchema.safeParse({ ...base, facility_id: 'bukan-uuid' }).success).toBe(false);
+  });
+});
+
+describe('scheduleSchema & scheduleUpdateSchema', () => {
+  const base = {
+    classroom_id: ID,
+    subject_id: SEED_ID,
+    teacher_id: ID,
+    semester_id: SEED_ID,
+    day_of_week: 1,
+    start_time: '07:30',
+    end_time: '08:40',
+  };
+
+  it('menerima facility_id kosong, null, atau UUID valid dan menormalisasi ke null', () => {
+    const empty = scheduleSchema.safeParse(base);
+    expect(empty.success).toBe(true);
+    if (empty.success) expect(empty.data.facility_id).toBeNull();
+
+    const withNull = scheduleSchema.safeParse({ ...base, facility_id: null });
+    expect(withNull.success).toBe(true);
+    if (withNull.success) expect(withNull.data.facility_id).toBeNull();
+
+    const withId = scheduleSchema.safeParse({ ...base, facility_id: ID });
+    expect(withId.success).toBe(true);
+    if (withId.success) expect(withId.data.facility_id).toBe(ID);
+
+    const upd = scheduleUpdateSchema.safeParse({ ...base, id: ID, facility_id: ID });
+    expect(upd.success).toBe(true);
+    if (upd.success) expect(upd.data.facility_id).toBe(ID);
+  });
+
+  it('menolak facility_id bukan UUID', () => {
+    expect(scheduleSchema.safeParse({ ...base, facility_id: 'ruang-kelas-1' }).success).toBe(false);
+    expect(scheduleUpdateSchema.safeParse({ ...base, id: ID, facility_id: 'ruang-kelas-1' }).success).toBe(false);
   });
 });

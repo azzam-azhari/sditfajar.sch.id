@@ -14,7 +14,7 @@ import { ScheduleAdmin, type ClassTeachingOption } from './_components/schedule-
 export const instant = false;
 
 const SCHEDULE_SELECT =
-  'id, day_of_week, start_time, end_time, room, classroom_id, subject_id, teacher_id, classrooms(name), subjects(name), teachers(profiles(name))';
+  'id, day_of_week, start_time, end_time, room, facility_id, classroom_id, subject_id, teacher_id, classrooms(name), subjects(name), teachers(profiles(name))';
 
 export default async function JadwalPage(props: { searchParams: Promise<{ kelas?: string; anak?: string }> }) {
   const { user, profile } = await requireRole(['admin', 'super_admin', 'guru', 'murid', 'wali_murid']);
@@ -23,15 +23,24 @@ export default async function JadwalPage(props: { searchParams: Promise<{ kelas?
 
   // ADMIN: kelola jadwal per rombel
   if (profile.role === 'admin' || profile.role === 'super_admin') {
-    const [{ data: classrooms }, semester] = await Promise.all([
+    const [{ data: classrooms }, semester, { data: facilityRows }] = await Promise.all([
       supabase
         .from('classrooms')
-        .select('id, name, academic_years!inner(is_active)')
+        .select('id, name, facility_id, academic_years!inner(is_active)')
         .eq('academic_years.is_active', true)
         .order('name'),
       getActiveSemester(),
+      supabase
+        .from('school_facilities')
+        .select('id, name, location, capacity, condition')
+        .eq('category', 'ruang_kelas')
+        .order('name'),
     ]);
-    const classList = (classrooms ?? []).map((c) => ({ id: c.id as string, name: c.name as string }));
+    const classList = (classrooms ?? []).map((c) => ({
+      id: c.id as string,
+      name: c.name as string,
+      facility_id: (c.facility_id as string | null) ?? null,
+    }));
     const selected = classList.find((c) => c.id === params.kelas) ?? classList[0] ?? null;
 
     const [{ data: slots }, { data: teaching }] = selected
@@ -61,11 +70,13 @@ export default async function JadwalPage(props: { searchParams: Promise<{ kelas?
         ) : (
           <ScheduleAdmin
             key={selected.id}
-            classrooms={classList}
+            classrooms={classList.map(({ id, name }) => ({ id, name }))}
             selectedClassroomId={selected.id}
+            selectedClassroomFacilityId={selected.facility_id}
             semesterId={semester.id}
             slots={(slots ?? []) as unknown as ScheduleSlot[]}
             options={(teaching ?? []) as unknown as ClassTeachingOption[]}
+            facilities={facilityRows ?? []}
           />
         )}
       </div>

@@ -1,7 +1,12 @@
 import { Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { connection } from 'next/server';
-import { getCurrentProfile, getPermissionsForProfile, hasActiveHomeroomPosition } from '@/lib/supabase/auth-helpers';
+import {
+  getCurrentProfile,
+  getPermissionsForProfile,
+  hasActiveExtracurricularCoach,
+  hasActiveHomeroomPosition,
+} from '@/lib/supabase/auth-helpers';
 import { getAcademicYearOptions, getActiveSemester } from '@/lib/data/reference';
 import { semesterTermLabel } from '@/lib/utils';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
@@ -21,14 +26,16 @@ export default async function DashboardLayout({
   const profile = await getCurrentProfile();
   const isAdmin = profile?.role === 'admin' || profile?.role === 'super_admin';
 
-  const [permissions, isHomeroom, academicYears, activeSemester] = await Promise.all([
-    // Permission (dari role + jabatan guru) menentukan menu tambahan, mis. Keuangan untuk bendahara.
-    profile ? getPermissionsForProfile(profile.id, profile.role) : Promise.resolve([]),
-    profile ? hasActiveHomeroomPosition(profile.id, profile.role) : Promise.resolve(false),
-    // Pemilih tahun ajaran di header hanya untuk admin & super admin.
-    isAdmin ? getAcademicYearOptions() : Promise.resolve(undefined),
-    isAdmin ? getActiveSemester() : Promise.resolve(null),
-  ]);
+  const [permissions, isHomeroom, isExtracurricularCoach, academicYears, activeSemester] =
+    await Promise.all([
+      // Permission (dari role + jabatan guru) menentukan menu tambahan, mis. Keuangan untuk bendahara.
+      profile ? getPermissionsForProfile(profile.id, profile.role) : Promise.resolve([]),
+      profile ? hasActiveHomeroomPosition(profile.id, profile.role) : Promise.resolve(false),
+      profile ? hasActiveExtracurricularCoach(profile.id, profile.role) : Promise.resolve(false),
+      // Pemilih tahun ajaran di header hanya untuk admin & super admin.
+      isAdmin ? getAcademicYearOptions() : Promise.resolve(undefined),
+      isAdmin ? getActiveSemester() : Promise.resolve(null),
+    ]);
 
   const displayIdentifier = profile
     ? profile.email &&
@@ -56,7 +63,13 @@ export default async function DashboardLayout({
     <SidebarProvider>
       <SidebarAutoClose />
       <ServiceWorkerRegister />
-      <AppSidebar variant="inset" user={user} permissions={permissions} isHomeroom={isHomeroom} />
+      <AppSidebar
+        variant="inset"
+        user={user}
+        permissions={permissions}
+        isHomeroom={isHomeroom}
+        isExtracurricularCoach={isExtracurricularCoach}
+      />
       {/* min-w-0: tabel lebar tidak boleh mendorong lebar halaman melebihi viewport */}
       <SidebarInset className="min-w-0">
         <SiteHeader

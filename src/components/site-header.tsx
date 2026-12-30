@@ -33,6 +33,15 @@ const SEGMENT_LABELS: Record<string, string> = {
   pembayaran: "Pembayaran",
   spmb: "Verifikasi SPMB",
   "tahun-ajaran": "Tahun Ajaran & Periode",
+  "sarana-prasarana": "Data Sarana Prasarana",
+  "inventaris-barang": "Inventaris Barang",
+  "sop-sekolah": "SOP Sekolah",
+  ekstrakurikuler: "Ekstrakurikuler",
+  kehadiran: "Kehadiran Ekstrakurikuler",
+  piket: "Jadwal Piket",
+  rapat: "Manajemen Rapat",
+  notulen: "Notulen",
+  "follow-up": "Follow Up",
   dokumentasi: "Dokumentasi",
   konten: "Konten",
   rombel: "Rombel & Kelas",
@@ -58,6 +67,12 @@ const SEGMENT_LABELS: Record<string, string> = {
   "game-matematika": "Game Matematika",
   "game-jam-kantin": "Jam & Kantin Kejujuran",
   "game-perkalian-pecahan": "Kebun & Dapur Berbagi",
+  "game-bangun-sudut": "Arsitek & Taman Sekolah",
+  "game-pecahan-kpk": "Dapur & Koperasi Cermat",
+  "game-ruang-data": "Studio 3D & Data Sekolah",
+  "alat-pembelajaran": "Alat Pembelajaran",
+  "spin-wheel": "Spin Wheel",
+  "pengacak-siswa": "Pengacak Siswa",
 }
 
 function labelFor(segment: string): string {
@@ -70,10 +85,20 @@ function labelFor(segment: string): string {
 
 function buildCrumbs(pathname: string): { href: string; label: string }[] {
   const segments = pathname.split("/").filter(Boolean)
-  const crumbs = segments.map((segment, i) => ({
-    href: "/" + segments.slice(0, i + 1).join("/"),
-    label: labelFor(segment),
-  }))
+  const crumbs = segments.map((segment, i) => {
+    const prev = i > 0 ? segments[i - 1] : null
+    let label = labelFor(segment)
+    if (prev === "piket" && segment === "guru") label = "Piket Guru"
+    if (prev === "piket" && segment === "siswa") label = "Piket Siswa"
+    if (prev === "rapat" && segment === "jadwal") label = "Jadwal Rapat"
+    if (prev === "rapat" && segment === "notulen") label = "Notulen"
+    if (prev === "rapat" && segment === "presensi") label = "Presensi"
+    if (prev === "rapat" && segment === "follow-up") label = "Follow Up"
+    return {
+      href: "/" + segments.slice(0, i + 1).join("/"),
+      label,
+    }
+  })
   // /dashboard/<role>/... → mulai dari role; root role tampil "<Role> › Dashboard".
   if (segments[0] === "dashboard" && ROLE_SEGMENTS.includes(segments[1])) {
     const rest = crumbs.slice(1)
@@ -105,7 +130,7 @@ export function SiteHeader({
     : "SD"
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b rounded-t-xl">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b rounded-t-xl print:hidden">
       <div className="flex w-full min-w-0 items-center px-3 sm:px-4 lg:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <SidebarTrigger className="-ml-1 shrink-0" />

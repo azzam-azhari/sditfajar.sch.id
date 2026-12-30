@@ -207,7 +207,7 @@ export const PERMISSION_DOCS: PermissionDocItem[] = [
     label: 'Kelola Presensi Guru',
     defaultHolders: 'Kepala Sekolah',
     routes: '/dashboard/guru/presensi',
-    notes: 'Menyetujui/menolak koreksi absen guru (anti self-approval) serta membuka/menutup Presensi Akhir Pekan.',
+    notes: 'Menyetujui/menolak koreksi absen guru (anti self-approval).',
   },
   {
     code: 'spmb.kelola',
@@ -229,6 +229,20 @@ export const PERMISSION_DOCS: PermissionDocItem[] = [
     defaultHolders: 'Kepala Sekolah, Wakil Kepala',
     routes: '/dashboard/tabungan',
     notes: 'Hanya lihat tabungan seluruh rombel tahun ajaran aktif. Input setoran/penarikan tetap khusus Wali Kelas rombelnya.',
+  },
+  {
+    code: 'sop.kelola',
+    label: 'Kelola SOP Sekolah',
+    defaultHolders: 'Kepala Sekolah',
+    routes: '/dashboard/sop-sekolah',
+    notes: 'Membuat, mengubah, mengarsipkan, dan menghapus SOP sekolah serta lampiran PDF resmi. Pemegang laporan.lihat_semua hanya membaca SOP berstatus Berlaku.',
+  },
+  {
+    code: 'rapat.kelola',
+    label: 'Kelola Manajemen Rapat',
+    defaultHolders: 'Kepala Sekolah, Wakil Kepala Sekolah',
+    routes: '/dashboard/rapat/jadwal, /notulen, /presensi, /follow-up',
+    notes: 'Mengelola jadwal rapat, notulen, daftar hadir, dan follow up rapat sekolah (termasuk rapat Khusus Pimpinan). Guru biasa hanya membaca rapat Semua Guru; notulis & penanggung jawab dapat memperbarui data tugas miliknya.',
   },
 ];
 
@@ -286,11 +300,6 @@ export const PERIOD_RESET_SUMMARY: PeriodResetCategory[] = [
         module: 'Rekap Poin Pelanggaran',
         behavior: 'Total poin pelanggaran otomatis dihitung ulang sesuai rentang tanggal Tahun Ajaran aktif.',
         archiveNote: 'Tabel riwayat pelanggaran tetap menyimpan catatan semua periode.',
-      },
-      {
-        module: 'Presensi Akhir Pekan (Guru)',
-        behavior: 'Tahun ajaran baru otomatis mendapat baris pengaturan baru dengan status Nonaktif.',
-        archiveNote: 'Kepala Sekolah dapat mengaktifkan kembali kapan pun saat ada kegiatan akhir pekan.',
       },
       {
         module: 'Tagihan & Rekap Keuangan (SPP/Iuran)',
@@ -383,12 +392,12 @@ export const DASHBOARD_MODULES: FeatureGroup[] = [
   },
   {
     id: 'pembelajaran',
-    title: 'Pembelajaran, LMS & Permainan',
+    title: 'Pembelajaran, LMS & Game Edukatif',
     items: [
       { title: 'Mata Pelajaran', href: '/dashboard/admin/mapel', description: 'Master kurikulum mata pelajaran per tingkat kelas 1–6.', roles: ['Admin', 'Super Admin'] },
       { title: 'Penugasan Mengajar', href: '/dashboard/admin/penugasan', description: 'Tetapkan guru pengampu per mapel, rombel, dan semester aktif + tombol Salin dari Semester Lain.', roles: ['Admin', 'Super Admin'] },
       { title: 'Jadwal Pelajaran', href: '/dashboard/jadwal', description: 'Jadwal mingguan Senin–Jumat per rombel dengan trigger anti-bentrok guru dan kelas.', roles: ['Semua Role'] },
-      { title: 'Permainan Edukasi', href: '/dashboard/game-matematika', description: 'Game Matematika Kelas 1 (/dashboard/game-matematika) & Jam & Kantin Kejujuran Kelas 2 (/dashboard/game-jam-kantin) untuk media ajar.', roles: ['Admin', 'Super Admin', 'Guru'] },
+      { title: 'Game Edukatif', href: '/dashboard/game-matematika', description: 'Game Matematika Kelas 1 (/dashboard/game-matematika), Jam & Kantin Kejujuran Kelas 2 (/dashboard/game-jam-kantin), Kebun & Dapur Berbagi Kelas 3 (/dashboard/game-perkalian-pecahan), Arsitek & Taman Sekolah Kelas 4 (/dashboard/game-bangun-sudut), Dapur & Koperasi Cermat Kelas 5 (/dashboard/game-pecahan-kpk), dan Studio 3D & Data Sekolah Kelas 6 (/dashboard/game-ruang-data) untuk media ajar.', roles: ['Admin', 'Super Admin', 'Guru'] },
     ],
   },
   {
@@ -508,6 +517,7 @@ export const STORAGE_BUCKETS: StorageBucketItem[] = [
   { name: 'marketplace-files', visibility: 'Privat (Signed URL)', usage: 'Berkas produk digital (modul/e-book PDF) yang hanya terbuka setelah pesanan lunas.' },
   { name: 'leave-files', visibility: 'Privat (Signed URL)', usage: 'Surat keterangan dokter atau bukti pendukung pengajuan izin/cuti/sakit guru.' },
   { name: 'achievement-photos', visibility: 'Privat (Signed URL)', usage: 'Foto dokumentasi atau piagam prestasi murid.' },
+  { name: 'sop-files', visibility: 'Privat (Signed URL)', usage: 'Lampiran dokumen PDF resmi SOP Sekolah pegangan Kepala Sekolah (maks. 10 MB).' },
 ];
 
 export const DEV_COMMANDS: DevCommandItem[] = [

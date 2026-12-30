@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Settings2,
   FileSpreadsheet,
+  FileText,
   FileCheck2,
   History,
   UserCheck,
@@ -46,7 +47,16 @@ import {
   TriangleAlert,
   Gamepad2,
   Clock,
+  ClipboardCheck,
   PieChart,
+  Compass,
+  Percent,
+  Box,
+  Building2,
+  Map,
+  Disc3,
+  Shuffle,
+  Sparkles,
   GraduationCap as SchoolLogoIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -57,6 +67,8 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   permissions?: Permission[];
   /** Guru berjabatan Wali Kelas aktif: menu Tabungan Siswa. */
   isHomeroom?: boolean;
+  /** Guru yang menjadi pembina ekskul aktif: menu Kehadiran Ekstrakurikuler. */
+  isExtracurricularCoach?: boolean;
   user?: {
     name: string
     email: string
@@ -82,7 +94,13 @@ function getPortalLabel(role: string): string {
   }
 }
 
-export function AppSidebar({ user, permissions = [], isHomeroom = false, ...props }: AppSidebarProps) {
+export function AppSidebar({
+  user,
+  permissions = [],
+  isHomeroom = false,
+  isExtracurricularCoach = false,
+  ...props
+}: AppSidebarProps) {
   const pathname = usePathname()
 
   // Tentukan role berdasarkan prop atau URL path
@@ -97,6 +115,12 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
 
   const icon = (Icon: LucideIcon) => <Icon className="size-4" />
   const link = (title: string, url: string, Icon: LucideIcon): NavLink => ({ title, url, icon: icon(Icon) })
+  const disabledLink = (
+    title: string,
+    key: string,
+    Icon: LucideIcon,
+    badge = "Segera"
+  ): NavLink => ({ title, url: key, icon: icon(Icon), disabled: true, badge })
   const group = (
     title: string,
     Icon: LucideIcon,
@@ -116,6 +140,17 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
       link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
     ]),
+    group(
+      "Sarana Prasarana",
+      Building2,
+      [
+        link("Data Sarana Prasarana", "/dashboard/admin/sarana-prasarana", Building2),
+        link("Inventaris Barang", "/dashboard/admin/inventaris-barang", Database),
+        disabledLink("Peminjaman", "#sarpras-peminjaman", BookOpen),
+        disabledLink("Denah Sekolah", "#sarpras-denah", Map),
+      ],
+      true
+    ),
     group("Kesiswaan", GraduationCap, [
       link("Verifikasi SPMB", "/dashboard/admin/spmb", UserCheck),
       link("Data Pokok Murid", "/dashboard/admin/siswa", GraduationCap),
@@ -123,18 +158,59 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
       link("Pelanggaran Siswa", "/dashboard/pelanggaran", TriangleAlert),
     ]),
+    group(
+      "Ekskul & Kokurikuler",
+      Users,
+      [
+        link("Ekstrakurikuler", "/dashboard/admin/ekstrakurikuler", Users),
+        link("Kehadiran Ekstrakurikuler", "/dashboard/ekstrakurikuler/kehadiran", ClipboardCheck),
+      ],
+      true
+    ),
     group("Pembelajaran", BookOpen, [
       link("Mata Pelajaran", "/dashboard/admin/mapel", BookOpen),
       link("Penugasan Mengajar", "/dashboard/admin/penugasan", ShieldCheck),
       link("Jadwal Pelajaran", "/dashboard/jadwal", CalendarDays),
     ]),
     group(
-      "Permainan",
+      "Jadwal Piket",
+      ClipboardCheck,
+      [
+        link("Piket Guru", "/dashboard/piket/guru", UserCheck),
+        link("Piket Siswa", "/dashboard/piket/siswa", Users),
+      ],
+      true
+    ),
+    group(
+      "Manajemen Rapat",
+      Users,
+      [
+        link("Jadwal", "/dashboard/rapat/jadwal", CalendarDays),
+        link("Notulen", "/dashboard/rapat/notulen", FileText),
+        link("Presensi", "/dashboard/rapat/presensi", UserCheck),
+        link("Follow Up", "/dashboard/rapat/follow-up", ClipboardCheck),
+      ],
+      true
+    ),
+    group(
+      "Game Edukatif",
       Gamepad2,
       [
         link("Matematika Kelas 1", "/dashboard/game-matematika", Gamepad2),
         link("Jam & Kantin (Kls 2)", "/dashboard/game-jam-kantin", Clock),
         link("Perkalian & Pecahan (Kls 3)", "/dashboard/game-perkalian-pecahan", PieChart),
+        link("Bangun & Sudut (Kls 4)", "/dashboard/game-bangun-sudut", Compass),
+        link("Pecahan & KPK (Kls 5)", "/dashboard/game-pecahan-kpk", Percent),
+        link("Ruang 3D & Data (Kls 6)", "/dashboard/game-ruang-data", Box),
+      ],
+      true
+    ),
+    group(
+      "Alat Pembelajaran",
+      Sparkles,
+      [
+        link("Spin Wheel", "/dashboard/alat-pembelajaran/spin-wheel", Disc3),
+        link("Pengacak Siswa", "/dashboard/alat-pembelajaran/pengacak-siswa", Shuffle),
       ],
       true
     ),
@@ -145,6 +221,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Konten", "/dashboard/admin/konten", LayoutTemplate),
     ]),
     link("Marketplace", "/dashboard/marketplace", ShoppingBag),
+    link("SOP Sekolah", "/dashboard/sop-sekolah", FileCheck2),
     link("Dokumentasi", "/dashboard/admin/dokumentasi", BookText),
   ]
 
@@ -169,6 +246,9 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
 
   const teacherNav: NavEntry[] = [
     link("Dashboard", "/dashboard/guru", LayoutDashboard),
+    ...(permissions.includes("sop.kelola") || permissions.includes("laporan.lihat_semua")
+      ? [link("SOP Sekolah", "/dashboard/sop-sekolah", FileCheck2)]
+      : []),
     group("Pembelajaran", BookOpen, [
       link("Jadwal", "/dashboard/jadwal", CalendarDays),
       link("Materi", "/dashboard/guru/materi", BookOpen),
@@ -177,12 +257,24 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Tahsin & Tahfidz", "/dashboard/guru/tahfidz", BookMarked),
     ]),
     group(
-      "Permainan",
+      "Game Edukatif",
       Gamepad2,
       [
         link("Matematika Kelas 1", "/dashboard/game-matematika", Gamepad2),
         link("Jam & Kantin (Kls 2)", "/dashboard/game-jam-kantin", Clock),
         link("Perkalian & Pecahan (Kls 3)", "/dashboard/game-perkalian-pecahan", PieChart),
+        link("Bangun & Sudut (Kls 4)", "/dashboard/game-bangun-sudut", Compass),
+        link("Pecahan & KPK (Kls 5)", "/dashboard/game-pecahan-kpk", Percent),
+        link("Ruang 3D & Data (Kls 6)", "/dashboard/game-ruang-data", Box),
+      ],
+      true
+    ),
+    group(
+      "Alat Pembelajaran",
+      Sparkles,
+      [
+        link("Spin Wheel", "/dashboard/alat-pembelajaran/spin-wheel", Disc3),
+        link("Pengacak Siswa", "/dashboard/alat-pembelajaran/pengacak-siswa", Shuffle),
       ],
       true
     ),
@@ -192,10 +284,48 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       link("Perizinan", "/dashboard/guru/perizinan", FileCheck2),
       ...(permissions.includes("laporan.lihat_semua") ? [link("Rekap Presensi Guru", "/dashboard/guru/rekap-presensi", FileSpreadsheet)] : []),
     ]),
+    group(
+      "Jadwal Piket",
+      ClipboardCheck,
+      [
+        link("Piket Guru", "/dashboard/piket/guru", UserCheck),
+        ...(isHomeroom || permissions.includes("laporan.lihat_semua")
+          ? [link("Piket Siswa", "/dashboard/piket/siswa", Users)]
+          : []),
+      ],
+      true
+    ),
+    group(
+      "Manajemen Rapat",
+      Users,
+      [
+        link("Jadwal", "/dashboard/rapat/jadwal", CalendarDays),
+        link("Notulen", "/dashboard/rapat/notulen", FileText),
+        link("Presensi", "/dashboard/rapat/presensi", UserCheck),
+        link("Follow Up", "/dashboard/rapat/follow-up", ClipboardCheck),
+      ],
+      true
+    ),
     group("Kesiswaan", GraduationCap, [
       link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
       link("Pelanggaran Siswa", "/dashboard/pelanggaran", TriangleAlert),
     ]),
+    ...(isExtracurricularCoach || permissions.includes("laporan.lihat_semua")
+      ? [
+          group(
+            "Ekskul & Kokurikuler",
+            Users,
+            [
+              link(
+                "Kehadiran Ekstrakurikuler",
+                "/dashboard/ekstrakurikuler/kehadiran",
+                ClipboardCheck
+              ),
+            ],
+            true
+          ),
+        ]
+      : []),
     group("Keuangan", Wallet, [
       ...(isHomeroom || permissions.includes("tabungan.lihat") ? [link("Tabungan Siswa", "/dashboard/tabungan", PiggyBank)] : []),
       ...(permissions.includes("keuangan.verifikasi") ? [link("Keuangan", "/dashboard/guru/keuangan", Wallet)] : []),
@@ -220,6 +350,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     link("Dashboard", "/dashboard/murid", LayoutDashboard),
     group("Pembelajaran", BookOpen, [
       link("Jadwal", "/dashboard/murid/jadwal", CalendarDays),
+      link("Piket Kelas", "/dashboard/piket/siswa", ClipboardCheck),
       link("Materi", "/dashboard/murid/materi", BookOpen),
       link("Tugas Saya", "/dashboard/murid/tugas", ShieldCheck),
       link("Nilai Saya", "/dashboard/murid/nilai", GraduationCap),
@@ -237,6 +368,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
     link("Data Anak", "/dashboard/wali-murid/anak", GraduationCap),
     group("Pembelajaran", BookOpen, [
       link("Jadwal Anak", "/dashboard/jadwal", CalendarDays),
+      link("Piket Kelas Anak", "/dashboard/piket/siswa", ClipboardCheck),
       link("Tugas Anak", "/dashboard/wali-murid/tugas", ShieldCheck),
       link("Nilai Anak", "/dashboard/wali-murid/nilai", BookOpen),
       link("Hafalan Anak", "/dashboard/wali-murid/tahfidz", BookMarked),

@@ -15,6 +15,10 @@ export const RATE_LIMITS = {
   avatarUpload: { max: 15, windowSeconds: 60 * 60 }, // 15 unggahan foto profil / jam / akun
   newsWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 simpan berita / jam / akun
   achievementUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan foto prestasi / jam / akun
+  sopUpload: { max: 20, windowSeconds: 60 * 60 }, // 20 unggahan lampiran PDF SOP / jam / akun
+  extracurricularWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 simpan ekstrakurikuler / jam / akun
+  dutyScheduleWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan jadwal piket / jam / akun
+  meetingWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan data rapat / jam / akun
   excelImport: { max: 20, windowSeconds: 60 * 60 }, // 20 validasi/impor Excel / jam / akun
   loginIdentifier: { max: 8, windowSeconds: 15 * 60 }, // 8 percobaan login / 15 menit / identitas
   loginIp: { max: 40, windowSeconds: 15 * 60 }, // 40 percobaan login / 15 menit / IP

@@ -8,6 +8,7 @@ export interface ScheduleSlot {
   start_time: string;
   end_time: string;
   room: string | null;
+  facility_id?: string | null;
   classroom_id: string;
   subject_id: string;
   teacher_id: string;

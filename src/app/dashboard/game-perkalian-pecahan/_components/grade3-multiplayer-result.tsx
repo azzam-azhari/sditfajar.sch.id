@@ -160,7 +160,7 @@ export function Grade3MultiplayerResult({
     <div
       className={cn(
         'animate-math-pop w-full min-w-0 space-y-4 sm:space-y-5',
-        isFullscreen && 'mx-auto my-auto max-w-6xl'
+        isFullscreen && 'mx-auto my-auto max-w-[1760px]'
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200/80 bg-white/85 px-3 py-2 shadow-xs backdrop-blur-xs sm:px-4 dark:border-amber-800/50 dark:bg-card/85">
@@ -216,7 +216,12 @@ export function Grade3MultiplayerResult({
           {result.subtext}
         </p>
 
-        <div className="relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <div
+          className={cn(
+            'relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4',
+            isFullscreen && 'xl:gap-6'
+          )}
+        >
           {renderPlayerCard(1)}
           {renderPlayerCard(2)}
         </div>
@@ -286,7 +291,12 @@ export function Grade3MultiplayerResult({
                 Belum ada soal yang dijawab pemain ini.
               </p>
             ) : (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div
+                className={cn(
+                  'grid grid-cols-1 gap-2.5 sm:grid-cols-2',
+                  isFullscreen && 'lg:grid-cols-3 xl:grid-cols-4 xl:gap-3'
+                )}
+              >
                 {activeRecords.map((rec, idx) => (
                   <div
                     key={`${reviewTab}-${rec.question.id}-${idx}`}

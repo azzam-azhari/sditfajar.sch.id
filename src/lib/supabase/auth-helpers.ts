@@ -143,3 +143,24 @@ export const hasActiveHomeroomPosition = cache(async (profileId: string, role: U
     return Boolean(year?.is_active);
   });
 });
+
+/** Guru yang ditunjuk sebagai pembina pada minimal satu ekstrakurikuler aktif. */
+export const hasActiveExtracurricularCoach = cache(
+  async (profileId: string, role: UserRole): Promise<boolean> => {
+    if (role !== 'guru') return false;
+    const supabase = await createClient();
+    const { data: teacher } = await supabase
+      .from('teachers')
+      .select('id')
+      .eq('profile_id', profileId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (!teacher) return false;
+    const { count } = await supabase
+      .from('extracurriculars')
+      .select('id', { count: 'exact', head: true })
+      .eq('coach_teacher_id', teacher.id)
+      .eq('is_active', true);
+    return (count ?? 0) > 0;
+  }
+);

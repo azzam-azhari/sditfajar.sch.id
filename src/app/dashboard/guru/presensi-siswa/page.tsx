@@ -15,6 +15,7 @@ type ScheduleRow = {
   teacher_id: string;
   start_time: string;
   end_time: string;
+  room: string | null;
   classrooms: { name: string } | null;
   subjects: { name: string } | null;
 };
@@ -39,7 +40,7 @@ export default async function PresensiSiswaPage(props: {
     ? [
         supabase
           .from('schedules')
-          .select('id, classroom_id, teacher_id, start_time, end_time, classrooms!inner(name, academic_year_id), subjects(name)')
+          .select('id, classroom_id, teacher_id, start_time, end_time, room, classrooms!inner(name, academic_year_id), subjects(name)')
           .eq('teacher_id', ctx.teacherId)
           .eq('day_of_week', dow)
           .eq('classrooms.academic_year_id', activeYear.id),
@@ -49,7 +50,7 @@ export default async function PresensiSiswaPage(props: {
     sessionQueries.push(
       supabase
         .from('schedules')
-        .select('id, classroom_id, teacher_id, start_time, end_time, classrooms!inner(name, academic_year_id), subjects(name)')
+        .select('id, classroom_id, teacher_id, start_time, end_time, room, classrooms!inner(name, academic_year_id), subjects(name)')
         .in('classroom_id', homeroomIds)
         .eq('day_of_week', dow)
         .eq('classrooms.academic_year_id', activeYear.id)
@@ -63,7 +64,7 @@ export default async function PresensiSiswaPage(props: {
     .map((s) => ({
       id: s.id,
       classroomId: s.classroom_id,
-      label: `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)} · ${s.subjects?.name ?? '-'} · ${s.classrooms?.name ?? '-'}`,
+      label: `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)} · ${s.subjects?.name ?? '-'} · ${s.classrooms?.name ?? '-'}${s.room ? ` · ${s.room}` : ''}`,
       isHomeroomOnly: s.teacher_id !== ctx.teacherId,
     }));
   const selectedSession = sessions.find((s) => s.id === params.sesi) ?? sessions[0] ?? null;
