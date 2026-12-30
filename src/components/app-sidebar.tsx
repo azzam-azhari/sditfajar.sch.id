@@ -44,6 +44,7 @@ import {
   TriangleAlert,
   Gamepad2,
   Clock,
+  PieChart,
   GraduationCap as SchoolLogoIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -131,6 +132,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       [
         link("Matematika Kelas 1", "/dashboard/game-matematika", Gamepad2),
         link("Jam & Kantin (Kls 2)", "/dashboard/game-jam-kantin", Clock),
+        link("Perkalian & Pecahan (Kls 3)", "/dashboard/game-perkalian-pecahan", PieChart),
       ],
       true
     ),
@@ -176,6 +178,7 @@ export function AppSidebar({ user, permissions = [], isHomeroom = false, ...prop
       [
         link("Matematika Kelas 1", "/dashboard/game-matematika", Gamepad2),
         link("Jam & Kantin (Kls 2)", "/dashboard/game-jam-kantin", Clock),
+        link("Perkalian & Pecahan (Kls 3)", "/dashboard/game-perkalian-pecahan", PieChart),
       ],
       true
     ),

@@ -55,6 +55,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   profil: "Profil Saya",
   "game-matematika": "Game Matematika",
   "game-jam-kantin": "Jam & Kantin Kejujuran",
+  "game-perkalian-pecahan": "Kebun & Dapur Berbagi",
 }
 
 function labelFor(segment: string): string {
