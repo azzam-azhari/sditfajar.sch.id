@@ -16,6 +16,7 @@ export default async function WaliMarketplacePage() {
       .from('marketplace_products')
       .select('id, title, description, price, product_type, stock, cover_url')
       .eq('is_published', true)
+      .eq('is_active', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('marketplace_orders')

@@ -10,6 +10,8 @@ import {
   History,
   Maximize2,
   Minimize2,
+  PanelRightClose,
+  PanelRightOpen,
   PartyPopper,
   RotateCcw,
   Settings2,
@@ -21,6 +23,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -246,11 +249,15 @@ export function SpinWheelClient({
   const [removedWinnerIds, setRemovedWinnerIds] = React.useState<Set<string>>(
     () => new Set()
   );
-  const [autoRemoveWinner, setAutoRemoveWinner] = React.useState(false);
+  const [autoRemoveWinner, setAutoRemoveWinner] = React.useState(true);
   const [soundEnabled, setSoundEnabled] = React.useState(true);
   const [spinDurationKey, setSpinDurationKey] =
     React.useState<SpinDurationKey>('normal');
-  const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = React.useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = React.useState(false);
+  const isFullscreen = isNativeFullscreen || isPseudoFullscreen;
+  const [showFsSidebar, setShowFsSidebar] = React.useState(true);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = React.useState(false);
   const [fsClassMenuOpen, setFsClassMenuOpen] = React.useState(false);
   const [rightTab, setRightTab] = React.useState<'riwayat' | 'peserta'>('riwayat');
   const [participantSearch, setParticipantSearch] = React.useState('');
@@ -309,16 +316,25 @@ export function SpinWheelClient({
   }, []);
 
   React.useEffect(() => {
+    const getFsElement = () =>
+      document.fullscreenElement ||
+      (document as unknown as { webkitFullscreenElement?: Element | null })
+        .webkitFullscreenElement ||
+      null;
+
     const onFsChange = () => {
-      const active = document.fullscreenElement === stageRef.current;
-      setIsFullscreen(active);
+      const active = getFsElement() === stageRef.current;
+      setIsNativeFullscreen(active);
       if (!active) {
         setFsClassMenuOpen(false);
+        setMobileHistoryOpen(false);
       }
     };
     document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
     return () => {
       document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
       stopAnimation();
       if (respinTimerRef.current !== null) {
         window.clearTimeout(respinTimerRef.current);
@@ -330,6 +346,35 @@ export function SpinWheelClient({
       }
     };
   }, [stopAnimation]);
+
+  // Kunci scroll body saat fallback viewport fullscreen (iOS Safari / mobile webview) aktif
+  React.useEffect(() => {
+    if (!isPseudoFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (winnerDialogOpen) {
+        setWinnerDialogOpen(false);
+        return;
+      }
+      if (mobileHistoryOpen) {
+        setMobileHistoryOpen(false);
+        return;
+      }
+      if (fsClassMenuOpen) {
+        setFsClassMenuOpen(false);
+        return;
+      }
+      setIsPseudoFullscreen(false);
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onEscape);
+    };
+  }, [isPseudoFullscreen, winnerDialogOpen, mobileHistoryOpen, fsClassMenuOpen]);
 
   const ensureAudioContext = React.useCallback(() => {
     if (!soundEnabled || typeof window === 'undefined') return null;
@@ -503,15 +548,44 @@ export function SpinWheelClient({
   };
 
   const handleToggleFullscreen = async () => {
-    if (!stageRef.current) return;
+    const el = stageRef.current as
+      | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+      | null;
+    if (!el) return;
+
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+
+    const currentFs = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+
+    if (currentFs === el || isPseudoFullscreen) {
+      setIsPseudoFullscreen(false);
+      setFsClassMenuOpen(false);
+      setMobileHistoryOpen(false);
+      if (currentFs === el) {
+        try {
+          if (doc.exitFullscreen) await doc.exitFullscreen();
+          else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+        } catch {
+          // Abaikan error keluar fullscreen.
+        }
+      }
+      return;
+    }
+
     try {
-      if (document.fullscreenElement === stageRef.current) {
-        await document.exitFullscreen();
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      } else if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen();
       } else {
-        await stageRef.current.requestFullscreen();
+        setIsPseudoFullscreen(true);
       }
     } catch {
-      toast.error('Mode layar penuh tidak didukung oleh browser ini.');
+      // Fallback bersih ke viewport fullscreen overlay untuk iOS Safari / mobile webview.
+      setIsPseudoFullscreen(true);
     }
   };
 
@@ -584,9 +658,11 @@ export function SpinWheelClient({
   const renderWheelVisual = (fullscreenMode: boolean) => (
     <div
       className={cn(
-        'relative flex aspect-square items-center justify-center',
+        'relative flex aspect-square shrink-0 items-center justify-center',
         fullscreenMode
-          ? 'h-[min(64vh,52vw)] w-[min(64vh,52vw)] max-h-[800px] max-w-[800px] pt-5'
+          ? showFsSidebar
+            ? 'h-[min(92vw,64dvh)] w-[min(92vw,64dvh)] sm:h-[min(86vw,68dvh)] sm:w-[min(86vw,68dvh)] lg:h-[min(76dvh,64vw)] lg:w-[min(76dvh,64vw)] xl:h-[min(80dvh,68vw)] xl:w-[min(80dvh,68vw)] pt-4 sm:pt-5'
+            : 'h-[min(92vw,64dvh)] w-[min(92vw,64dvh)] sm:h-[min(86vw,68dvh)] sm:w-[min(86vw,68dvh)] lg:h-[min(80dvh,86vw)] lg:w-[min(80dvh,86vw)] xl:h-[min(82dvh,88vw)] xl:w-[min(82dvh,88vw)] pt-4 sm:pt-5'
           : 'w-full max-w-[440px] pt-4'
       )}
     >
@@ -595,7 +671,7 @@ export function SpinWheelClient({
         aria-hidden="true"
         className={cn(
           'pointer-events-none absolute top-0 left-1/2 z-20 -translate-x-1/2 drop-shadow-lg',
-          fullscreenMode ? 'scale-125' : ''
+          fullscreenMode ? 'scale-95 sm:scale-110 lg:scale-125' : ''
         )}
       >
         <div
@@ -794,15 +870,15 @@ export function SpinWheelClient({
           disabled={isSpinning || count === 0}
           aria-label="Putar roda untuk memilih siswa"
           className={cn(
-            'absolute top-1/2 left-1/2 z-10 flex size-[21%] min-h-14 min-w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 font-extrabold tracking-widest text-white shadow-[0_0_0_4px_rgba(245,158,11,0.55),0_12px_28px_rgba(15,23,42,0.55)] transition-transform duration-150',
-            fullscreenMode ? 'text-base sm:text-xl lg:text-2xl' : 'text-sm',
+            'absolute top-1/2 left-1/2 z-10 flex size-[21%] min-h-12 min-w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 font-extrabold tracking-widest text-white shadow-[0_0_0_4px_rgba(245,158,11,0.55),0_12px_28px_rgba(15,23,42,0.55)] transition-transform duration-150',
+            fullscreenMode ? 'text-xs sm:text-base lg:text-xl xl:text-2xl' : 'text-sm',
             !isSpinning && count > 0 && 'hover:scale-105 active:scale-95',
             'disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:scale-100',
             'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300/60'
           )}
         >
           {isSpinning ? (
-            <Disc3 className={cn('animate-spin', fullscreenMode ? 'size-8' : 'size-6')} />
+            <Disc3 className={cn('animate-spin', fullscreenMode ? 'size-5 sm:size-7 lg:size-8' : 'size-6')} />
           ) : (
             'SPIN'
           )}
@@ -822,8 +898,8 @@ export function SpinWheelClient({
     return (
       <div
         className={cn(
-          'flex min-w-0 max-w-full items-center gap-2 rounded-full border px-4 transition-all',
-          fullscreenMode ? 'py-2 text-lg lg:text-2xl' : 'py-1.5 text-sm',
+          'flex min-w-0 max-w-full items-center gap-2 rounded-full border px-3 sm:px-4 transition-all',
+          fullscreenMode ? 'py-1 text-sm sm:py-1.5 sm:text-lg lg:text-xl' : 'py-1.5 text-sm',
           isSpinning
             ? fullscreenMode
               ? 'border-amber-300/60 bg-amber-500/20 text-amber-100 shadow-lg'
@@ -854,28 +930,28 @@ export function SpinWheelClient({
       ref={stageRef}
       className={cn(
         isFullscreen
-          ? 'relative flex h-screen w-screen flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white'
+          ? 'fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-white'
           : 'space-y-5'
       )}
     >
       {isFullscreen ? (
         <>
-          {/* Fullscreen Top Bar (seluruh kontrol di dalam stageRef, tanpa portal) */}
-          <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-950/55 px-5 py-3 backdrop-blur-md lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-md">
+          {/* Fullscreen Top Bar (kompak 1 baris di mobile, lega di TV/proyektor) */}
+          <header className="relative z-30 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 border-b border-white/10 bg-slate-950/60 px-3 py-2 backdrop-blur-md sm:gap-3 sm:px-5 sm:py-2.5 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3">
+              <div className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-md sm:flex lg:size-10">
                 <Disc3 className="size-5" />
               </div>
 
               <div className="relative min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   {classrooms.length > 1 && (
                     <button
                       type="button"
                       disabled={isSpinning}
                       onClick={() => handleStepClassroom(-1)}
                       aria-label="Kelas sebelumnya"
-                      className="flex size-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 disabled:opacity-40"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 sm:size-8"
                     >
                       <ChevronLeft className="size-4" />
                     </button>
@@ -884,13 +960,13 @@ export function SpinWheelClient({
                     type="button"
                     disabled={isSpinning || classrooms.length <= 1}
                     onClick={() => setFsClassMenuOpen((prev) => !prev)}
-                    className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-white/10 disabled:hover:bg-transparent"
+                    className="flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-white/10 disabled:hover:bg-transparent sm:gap-2 sm:px-2"
                   >
-                    <span className="truncate text-xl font-extrabold tracking-tight sm:text-2xl 2xl:text-3xl">
+                    <span className="truncate text-sm font-extrabold tracking-tight sm:text-xl lg:text-2xl 2xl:text-3xl">
                       {selectedClassroom?.name ?? 'Spin Wheel'}
                     </span>
                     {classrooms.length > 1 && (
-                      <ChevronDown className="size-4 shrink-0 text-white/75" />
+                      <ChevronDown className="size-3.5 shrink-0 text-white/75 sm:size-4" />
                     )}
                   </button>
                   {classrooms.length > 1 && (
@@ -899,16 +975,16 @@ export function SpinWheelClient({
                       disabled={isSpinning}
                       onClick={() => handleStepClassroom(1)}
                       aria-label="Kelas berikutnya"
-                      className="flex size-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 disabled:opacity-40"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 disabled:opacity-40 sm:size-8"
                     >
                       <ChevronRight className="size-4" />
                     </button>
                   )}
                 </div>
 
-                {/* In-Stage Class Switcher Panel (non-portal) */}
+                {/* In-Stage Class Switcher Panel (non-portal, anti-overflow mobile) */}
                 {fsClassMenuOpen && classrooms.length > 1 && (
-                  <div className="absolute left-0 top-full mt-2 max-h-72 w-72 overflow-y-auto rounded-xl border border-white/20 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md">
+                  <div className="absolute left-0 top-full mt-2 max-h-72 w-[min(280px,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-white/20 bg-slate-900/95 p-1.5 shadow-2xl backdrop-blur-md">
                     {classrooms.map((room) => {
                       const active = room.id === selectedClassroom?.id;
                       return (
@@ -938,151 +1014,272 @@ export function SpinWheelClient({
               </div>
 
               {selectedClassroom && (
-                <span className="hidden rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white/90 sm:inline-flex">
-                  {count} / {selectedClassroom.students.length} peserta aktif
+                <span className="hidden shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/90 md:inline-flex">
+                  {count}/{selectedClassroom.students.length} aktif
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setAutoRemoveWinner((prev) => !prev)}
+                aria-label="Toggle hapus pemenang sementara"
+                title={autoRemoveWinner ? 'Hapus Pemenang: Aktif' : 'Hapus Pemenang: Nonaktif'}
                 className={cn(
-                  'inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors sm:text-sm',
+                  'inline-flex size-8 items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition-colors sm:h-9 sm:w-auto sm:px-3 sm:text-sm',
                   autoRemoveWinner
                     ? 'border-amber-300/60 bg-amber-500/25 text-amber-100'
                     : 'border-white/15 bg-white/10 text-white/85 hover:bg-white/20'
                 )}
               >
                 <UserMinus className="size-4" />
-                <span className="hidden sm:inline">
-                  {autoRemoveWinner ? 'Hapus Pemenang: Aktif' : 'Hapus Pemenang'}
+                <span className="hidden xl:inline">
+                  {autoRemoveWinner ? 'Hapus: Aktif' : 'Hapus Pemenang'}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => setSoundEnabled((prev) => !prev)}
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 sm:text-sm"
+                aria-label={soundEnabled ? 'Matikan suara' : 'Nyalakan suara'}
+                title={soundEnabled ? 'Suara Aktif' : 'Suara Mati'}
+                className="inline-flex size-8 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 sm:h-9 sm:w-auto sm:px-3 sm:text-sm"
               >
                 {soundEnabled ? (
                   <Volume2 className="size-4 text-emerald-300" />
                 ) : (
                   <VolumeX className="size-4 text-white/60" />
                 )}
-                <span className="hidden md:inline">
-                  {soundEnabled ? 'Suara Aktif' : 'Suara Mati'}
+                <span className="hidden xl:inline">
+                  {soundEnabled ? 'Suara' : 'Mati'}
                 </span>
               </button>
               <button
                 type="button"
                 disabled={isSpinning}
                 onClick={handleReset}
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-50 sm:text-sm"
+                aria-label="Reset roda"
+                title="Reset"
+                className="inline-flex size-8 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 disabled:opacity-50 sm:h-9 sm:w-auto sm:px-3 sm:text-sm"
               >
                 <RotateCcw className="size-4" />
-                <span className="hidden md:inline">Reset</span>
+                <span className="hidden xl:inline">Reset</span>
+              </button>
+              {/* Toggle Riwayat (mobile: overlay sheet; desktop/TV: tampil/sembunyikan panel kanan agar roda maksimal) */}
+              <button
+                type="button"
+                onClick={() => setMobileHistoryOpen((prev) => !prev)}
+                aria-label="Buka riwayat"
+                title="Riwayat"
+                className="relative inline-flex size-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 lg:hidden"
+              >
+                <History className="size-4" />
+                {history.length > 0 && (
+                  <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-indigo-500 text-[9px] font-bold">
+                    {history.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFsSidebar((prev) => !prev)}
+                aria-label={showFsSidebar ? 'Sembunyikan panel riwayat' : 'Tampilkan panel riwayat'}
+                title={showFsSidebar ? 'Perbesar Roda (Sembunyikan Riwayat)' : 'Tampilkan Panel Riwayat'}
+                className="hidden h-9 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20 lg:inline-flex sm:text-sm"
+              >
+                {showFsSidebar ? (
+                  <PanelRightClose className="size-4" />
+                ) : (
+                  <PanelRightOpen className="size-4" />
+                )}
+                <span className="hidden xl:inline">
+                  {showFsSidebar ? 'Fokus Roda' : 'Panel Riwayat'}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleFullscreen}
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3.5 text-xs font-bold text-slate-900 shadow-sm hover:bg-white/90 sm:text-sm"
+                aria-label="Keluar layar penuh"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-2.5 text-xs font-bold text-slate-900 shadow-sm hover:bg-white/90 sm:h-9 sm:px-3.5 sm:text-sm"
               >
                 <Minimize2 className="size-4" />
-                <span>Keluar (Esc)</span>
+                <span className="hidden sm:inline">Keluar</span>
+                <span className="hidden lg:inline">(Esc)</span>
               </button>
             </div>
           </header>
 
-          {/* Fullscreen Main 2-Column TV / Projector Arena */}
-          <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-6 px-6 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,26vw)] lg:px-10 lg:py-6">
+          {/* Fullscreen Main Responsive Arena (Mobile -> Tablet -> Projector -> 4K TV) */}
+          <div
+            className={cn(
+              'grid min-h-0 flex-1 items-center gap-3 px-3 py-2 sm:gap-5 sm:px-6 sm:py-3 lg:px-8 lg:py-4',
+              showFsSidebar
+                ? 'grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(270px,22vw)]'
+                : 'grid-cols-1'
+            )}
+          >
             {/* Left Wheel Arena */}
-            <div className="flex min-h-0 flex-col items-center justify-center gap-4">
+            <div className="flex min-h-0 flex-col items-center justify-center gap-2 sm:gap-3 lg:gap-4">
               {renderLiveTicker(true)}
               {renderWheelVisual(true)}
-              <div className="flex flex-wrap items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                 <Button
                   type="button"
                   onClick={handleSpin}
                   disabled={isSpinning || count === 0}
-                  className="h-12 min-w-[210px] rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 px-8 text-lg font-extrabold text-white shadow-[0_8px_28px_rgba(139,92,246,0.45)] hover:from-indigo-400 hover:via-violet-400 hover:to-fuchsia-400"
+                  className="h-10 min-w-[170px] rounded-xl bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 px-6 text-sm font-extrabold text-white shadow-[0_8px_28px_rgba(139,92,246,0.45)] hover:from-indigo-400 hover:via-violet-400 hover:to-fuchsia-400 sm:h-12 sm:min-w-[210px] sm:px-8 sm:text-lg"
                 >
-                  <Disc3 className={cn('mr-2 size-5', isSpinning && 'animate-spin')} />
+                  <Disc3 className={cn('mr-2 size-4 sm:size-5', isSpinning && 'animate-spin')} />
                   {isSpinning ? 'Berputar...' : 'Putar Roda'}
                 </Button>
               </div>
-              <p className="text-xs font-medium text-white/55">
+              <p className="hidden text-xs font-medium text-white/55 lg:block">
                 Tekan tombol <kbd className="rounded border border-white/25 bg-white/10 px-1.5 py-0.5 text-[11px] text-white/80">Spasi</kbd> untuk memutar roda
               </p>
             </div>
 
             {/* Right Spotlight Sidebar (TV / Projector) */}
-            <aside className="hidden h-full min-h-0 flex-col gap-4 lg:flex">
-              <div className="rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-500/20 via-violet-500/15 to-slate-900/60 p-5 shadow-xl">
-                <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300">
-                  <Trophy className="size-4" />
-                  <span>Siswa Terpilih Terakhir</span>
-                </div>
-                {winner ? (
-                  <div>
-                    <p className="break-words text-2xl font-extrabold leading-tight text-white xl:text-3xl 2xl:text-4xl">
-                      {winner.name}
-                    </p>
-                    <p className="mt-1.5 text-sm text-white/75">
-                      {selectedClassroom?.name} · NIS: {winner.nis}
-                    </p>
+            {showFsSidebar && (
+              <aside className="hidden h-full min-h-0 flex-col gap-4 lg:flex">
+                <div className="rounded-2xl border border-amber-300/30 bg-gradient-to-br from-amber-500/20 via-violet-500/15 to-slate-900/60 p-5 shadow-xl">
+                  <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300">
+                    <Trophy className="size-4" />
+                    <span>Siswa Terpilih Terakhir</span>
                   </div>
-                ) : (
-                  <p className="text-lg font-medium text-white/60">
-                    Belum ada pemenang
-                  </p>
-                )}
-              </div>
+                  {winner ? (
+                    <div>
+                      <p className="break-words text-2xl font-extrabold leading-tight text-white xl:text-3xl 2xl:text-4xl">
+                        {winner.name}
+                      </p>
+                      <p className="mt-1.5 text-sm text-white/75">
+                        {selectedClassroom?.name} · NIS: {winner.nis}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-lg font-medium text-white/60">
+                      Belum ada pemenang
+                    </p>
+                  )}
+                </div>
 
-              <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-white/15 bg-white/5 p-5 backdrop-blur-xs">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-bold text-white/90">
+                <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-white/15 bg-white/5 p-5 backdrop-blur-xs">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-bold text-white/90">
+                      <History className="size-4 text-indigo-300" />
+                      <span>Riwayat Terbaru</span>
+                      {history.length > 0 && (
+                        <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">
+                          {history.length}
+                        </span>
+                      )}
+                    </div>
+                    {history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHistory([])}
+                        className="text-xs font-medium text-rose-300 hover:text-rose-200"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                    {history.length === 0 ? (
+                      <p className="py-8 text-center text-sm text-white/55">
+                        Putar roda untuk mulai mencatat riwayat pilihan.
+                      </p>
+                    ) : (
+                      <ol className="space-y-2">
+                        {history.map((entry, idx) => (
+                          <li
+                            key={entry.id}
+                            className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"
+                          >
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/35 text-xs font-bold text-indigo-100">
+                              {history.length - idx}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-base font-bold text-white xl:text-lg">
+                                {entry.student.name}
+                              </p>
+                              <p className="text-xs text-white/60">
+                                {entry.pickedAt}
+                              </p>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                </div>
+              </aside>
+            )}
+          </div>
+
+          {/* Mobile In-Stage History Sheet (non-portal) */}
+          {mobileHistoryOpen && (
+            <div className="absolute inset-0 z-40 flex flex-col justify-end bg-slate-950/75 backdrop-blur-xs lg:hidden">
+              <div className="flex max-h-[75dvh] flex-col rounded-t-3xl border-t border-white/20 bg-slate-900 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-white shadow-2xl">
+                <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2 text-sm font-bold">
                     <History className="size-4 text-indigo-300" />
-                    <span>Riwayat Terbaru</span>
+                    <span>Riwayat Pilihan</span>
                     {history.length > 0 && (
                       <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs">
                         {history.length}
                       </span>
                     )}
                   </div>
-                  {history.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    {history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setHistory([])}
+                        className="text-xs font-medium text-rose-300 hover:text-rose-200"
+                      >
+                        Hapus
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setHistory([])}
-                      className="text-xs font-medium text-rose-300 hover:text-rose-200"
+                      onClick={() => setMobileHistoryOpen(false)}
+                      aria-label="Tutup riwayat"
+                      className="flex size-8 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
                     >
-                      Hapus
+                      <X className="size-4" />
                     </button>
-                  )}
+                  </div>
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <div className="min-h-0 flex-1 overflow-y-auto space-y-2">
+                  {winner && (
+                    <div className="mb-3 rounded-xl border border-amber-300/30 bg-amber-500/15 p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        Terakhir Terpilih
+                      </p>
+                      <p className="mt-0.5 text-base font-extrabold">{winner.name}</p>
+                    </div>
+                  )}
                   {history.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-white/55">
-                      Putar roda untuk mulai mencatat riwayat pilihan.
+                    <p className="py-8 text-center text-sm text-white/60">
+                      Belum ada riwayat pilihan.
                     </p>
                   ) : (
                     <ol className="space-y-2">
                       {history.map((entry, idx) => (
                         <li
                           key={entry.id}
-                          className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"
+                          className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2"
                         >
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/35 text-xs font-bold text-indigo-100">
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-indigo-500/35 text-xs font-bold text-indigo-100">
                             {history.length - idx}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-base font-bold text-white xl:text-lg">
+                            <p className="truncate text-sm font-bold text-white">
                               {entry.student.name}
                             </p>
-                            <p className="text-xs text-white/60">
-                              {entry.pickedAt}
-                            </p>
+                            <p className="text-[11px] text-white/60">{entry.pickedAt}</p>
                           </div>
                         </li>
                       ))}
@@ -1090,40 +1287,40 @@ export function SpinWheelClient({
                   )}
                 </div>
               </div>
-            </aside>
-          </div>
+            </div>
+          )}
 
           {/* Non-Portal Fullscreen Winner Celebration Overlay */}
           {winnerDialogOpen && winner && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-md">
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md sm:p-6">
               <ConfettiLayer />
-              <div className="animate-wheel-winner-pop relative w-full max-w-2xl overflow-hidden rounded-3xl border border-white/25 bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 text-center text-white shadow-2xl">
-                <div className="px-8 py-10 sm:px-12 sm:py-12">
-                  <div className="mx-auto mb-5 flex size-20 items-center justify-center rounded-full bg-white/20 ring-8 ring-white/15">
-                    <PartyPopper className="size-10 text-amber-200" />
+              <div className="animate-wheel-winner-pop relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/25 bg-gradient-to-br from-indigo-700 via-violet-700 to-fuchsia-700 text-center text-white shadow-2xl">
+                <div className="px-5 py-7 sm:px-10 sm:py-10">
+                  <div className="mx-auto mb-4 flex size-16 items-center justify-center rounded-full bg-white/20 ring-8 ring-white/15 sm:mb-5 sm:size-20">
+                    <PartyPopper className="size-8 text-amber-200 sm:size-10" />
                   </div>
-                  <p className="text-sm font-bold uppercase tracking-[0.25em] text-amber-200">
+                  <p className="text-xs font-bold uppercase tracking-[0.25em] text-amber-200 sm:text-sm">
                     Siswa Terpilih
                   </p>
-                  <h2 className="mt-3 break-words text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl xl:text-7xl">
+                  <h2 className="mt-2.5 break-words text-3xl font-extrabold leading-tight tracking-tight sm:mt-3 sm:text-5xl xl:text-7xl">
                     {winner.name}
                   </h2>
-                  <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-sm font-semibold sm:text-base">
-                    <span className="rounded-full bg-white/20 px-4 py-1.5">
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold sm:mt-5 sm:gap-3 sm:text-base">
+                    <span className="rounded-full bg-white/20 px-3 py-1 sm:px-4 sm:py-1.5">
                       {selectedClassroom?.name}
                     </span>
-                    <span className="rounded-full bg-white/20 px-4 py-1.5">
+                    <span className="rounded-full bg-white/20 px-3 py-1 sm:px-4 sm:py-1.5">
                       NIS: {winner.nis}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-3 border-t border-white/20 bg-slate-950/35 px-6 py-5">
+                <div className="flex flex-col-reverse flex-wrap items-center justify-center gap-2.5 border-t border-white/20 bg-slate-950/35 px-4 py-4 sm:flex-row sm:gap-3 sm:px-6 sm:py-5">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setWinnerDialogOpen(false)}
-                    className="h-12 border-white/30 bg-white/10 px-6 text-base font-semibold text-white hover:bg-white/20 hover:text-white"
+                    className="h-11 w-full border-white/30 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white/20 hover:text-white sm:h-12 sm:w-auto sm:text-base"
                   >
                     Tutup
                   </Button>
@@ -1131,9 +1328,9 @@ export function SpinWheelClient({
                     <Button
                       type="button"
                       onClick={removeCurrentWinner}
-                      className="h-12 bg-amber-500 px-6 text-base font-bold text-slate-950 hover:bg-amber-400"
+                      className="h-11 w-full bg-amber-500 px-6 text-sm font-bold text-slate-950 hover:bg-amber-400 sm:h-12 sm:w-auto sm:text-base"
                     >
-                      <UserMinus className="mr-2 size-5" />
+                      <UserMinus className="mr-2 size-4 sm:size-5" />
                       Keluarkan dari Roda
                     </Button>
                   )}
@@ -1141,9 +1338,9 @@ export function SpinWheelClient({
                     type="button"
                     disabled={count === 0}
                     onClick={handleSpinAgain}
-                    className="h-12 bg-white px-7 text-base font-extrabold text-indigo-700 hover:bg-white/90"
+                    className="h-11 w-full bg-white px-7 text-sm font-extrabold text-indigo-700 hover:bg-white/90 sm:h-12 sm:w-auto sm:text-base"
                   >
-                    <Disc3 className="mr-2 size-5" />
+                    <Disc3 className="mr-2 size-4 sm:size-5" />
                     Putar Lagi
                   </Button>
                 </div>

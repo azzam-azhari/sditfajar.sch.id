@@ -406,7 +406,7 @@ export const DASHBOARD_MODULES: FeatureGroup[] = [
     items: [
       { title: 'Tagihan & Pembayaran', href: '/dashboard/admin/tagihan', description: 'Buat tagihan massal/individu, filter per Tahun Ajaran, verifikasi bukti transfer, catat tunai, kuitansi, dan ekspor CSV.', roles: ['Admin', 'Super Admin', 'Guru (keuangan.verifikasi)'] },
       { title: 'Tabungan Siswa', href: '/dashboard/tabungan', description: 'Rekap & riwayat tabungan per rombel tahun ajaran aktif (input oleh Wali Kelas, Admin/Kepsek hanya lihat).', roles: ['Admin', 'Super Admin', 'Wali Kelas', 'Guru (tabungan.lihat)'] },
-      { title: 'Marketplace Sekolah', href: '/dashboard/marketplace', description: 'Kelola produk fisik/digital, stok, dan pemenuhan pesanan wali murid.', roles: ['Admin', 'Super Admin'] },
+      { title: 'Koperasi Sekolah & Marketplace', href: '/dashboard/koperasi/stok', description: 'Kelola stok & katalog produk koperasi/marketplace, kasir penjualan, dan laporan keuangan koperasi.', roles: ['Admin', 'Super Admin', 'Guru (keuangan.verifikasi)', 'Kepala Sekolah (laporan)'] },
       { title: 'Pengaturan Pembayaran', href: '/dashboard/super-admin/pembayaran', description: 'Aktifkan jenis tagihan, rekening transfer manual SPP/iuran, dan rekening formulir SPMB.', roles: ['Super Admin'], superAdminOnly: true },
     ],
   },

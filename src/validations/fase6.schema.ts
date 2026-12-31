@@ -147,9 +147,31 @@ export const tahsinStudentSchema = z.object({
 
 export const productSchema = z
   .object({
-    title: z.string().trim().min(3, 'Nama produk minimal 3 karakter.').max(160),
+    product_code: z
+      .string()
+      .trim()
+      .max(32, 'Kode produk maksimal 32 karakter.')
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v.toUpperCase() : null)),
+    title: z.string().trim().min(2, 'Nama produk minimal 2 karakter.').max(160),
     description: optionalText(5000),
-    price: z.number().int('Harga dalam rupiah bulat.').min(1000, 'Harga minimal Rp1.000.').max(100_000_000),
+    category: z
+      .enum(['alat_tulis', 'buku_modul', 'seragam_atribut', 'makanan_minuman', 'perlengkapan', 'lainnya'])
+      .optional()
+      .default('lainnya'),
+    unit: z
+      .enum(['pcs', 'pack', 'lusin', 'buku', 'set', 'botol', 'unit', 'lainnya'])
+      .optional()
+      .default('pcs'),
+    cost_price: z
+      .number()
+      .int('Harga beli dalam rupiah bulat.')
+      .min(0, 'Harga beli tidak boleh negatif.')
+      .max(100_000_000)
+      .optional()
+      .default(0),
+    price: z.number().int('Harga dalam rupiah bulat.').min(100, 'Harga minimal Rp100.').max(100_000_000),
     product_type: z.enum(['physical', 'digital']),
     stock: z
       .number()
@@ -159,6 +181,14 @@ export const productSchema = z
       .nullable()
       .optional()
       .transform((v) => (v === undefined ? null : v)),
+    min_stock: z
+      .number()
+      .int()
+      .min(0, 'Stok minimum tidak boleh negatif.')
+      .max(100000)
+      .optional()
+      .default(5),
+    is_active: z.boolean().optional().default(true),
     is_published: z.boolean(),
   });
 

@@ -57,6 +57,10 @@ import {
   Disc3,
   Shuffle,
   Sparkles,
+  UsersRound,
+  Store,
+  CreditCard,
+  TrendingUp,
   GraduationCap as SchoolLogoIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -211,16 +215,27 @@ export function AppSidebar({
       [
         link("Spin Wheel", "/dashboard/alat-pembelajaran/spin-wheel", Disc3),
         link("Pengacak Siswa", "/dashboard/alat-pembelajaran/pengacak-siswa", Shuffle),
+        link("Pilih Pasangan Random", "/dashboard/alat-pembelajaran/pilih-pasangan", UsersRound),
       ],
       true
     ),
     group("Keuangan", Wallet, keuangan),
+    group(
+      "Koperasi Sekolah",
+      Store,
+      [
+        link("Manajemen Stok", "/dashboard/koperasi/stok", Database),
+        link("Penjualan", "/dashboard/koperasi/penjualan", CreditCard),
+        disabledLink("E-Money", "#koperasi-emoney", Wallet),
+        link("Laporan Keuangan", "/dashboard/koperasi/laporan", TrendingUp),
+      ],
+      true
+    ),
     group("Informasi", Megaphone, [
       link("Berita Sekolah", "/dashboard/berita", Newspaper),
       link("Pengumuman", "/dashboard/pengumuman", Megaphone),
       link("Konten", "/dashboard/admin/konten", LayoutTemplate),
     ]),
-    link("Marketplace", "/dashboard/marketplace", ShoppingBag),
     link("SOP Sekolah", "/dashboard/sop-sekolah", FileCheck2),
     link("Dokumentasi", "/dashboard/admin/dokumentasi", BookText),
   ]
@@ -275,6 +290,7 @@ export function AppSidebar({
       [
         link("Spin Wheel", "/dashboard/alat-pembelajaran/spin-wheel", Disc3),
         link("Pengacak Siswa", "/dashboard/alat-pembelajaran/pengacak-siswa", Shuffle),
+        link("Pilih Pasangan Random", "/dashboard/alat-pembelajaran/pilih-pasangan", UsersRound),
       ],
       true
     ),
@@ -330,6 +346,30 @@ export function AppSidebar({
       ...(isHomeroom || permissions.includes("tabungan.lihat") ? [link("Tabungan Siswa", "/dashboard/tabungan", PiggyBank)] : []),
       ...(permissions.includes("keuangan.verifikasi") ? [link("Keuangan", "/dashboard/guru/keuangan", Wallet)] : []),
     ]),
+    ...(permissions.includes("keuangan.verifikasi")
+      ? [
+          group(
+            "Koperasi Sekolah",
+            Store,
+            [
+              link("Manajemen Stok", "/dashboard/koperasi/stok", Database),
+              link("Penjualan", "/dashboard/koperasi/penjualan", CreditCard),
+              disabledLink("E-Money", "#koperasi-emoney", Wallet),
+              link("Laporan Keuangan", "/dashboard/koperasi/laporan", TrendingUp),
+            ],
+            true
+          ),
+        ]
+      : permissions.includes("laporan.lihat_semua")
+        ? [
+            group(
+              "Koperasi Sekolah",
+              Store,
+              [link("Laporan Keuangan", "/dashboard/koperasi/laporan", TrendingUp)],
+              true
+            ),
+          ]
+        : []),
     group("Data Master", Database, [
       ...(permissions.includes("periode.kelola") ? [link("Tahun Ajaran & Periode", "/dashboard/admin/tahun-ajaran", CalendarDays)] : []),
       ...(permissions.includes("jabatan.kelola")

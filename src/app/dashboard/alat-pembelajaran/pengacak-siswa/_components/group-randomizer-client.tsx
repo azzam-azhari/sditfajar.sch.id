@@ -5,6 +5,8 @@ import {
   Check,
   Copy,
   Crown,
+  Minus,
+  Plus,
   Printer,
   RefreshCw,
   Shuffle,
@@ -129,6 +131,24 @@ export function GroupRandomizerClient({
     );
   }, [selectedClassroom, attendanceSearch]);
 
+  const maxGroupCount = selectedClassroom
+    ? Math.max(2, presentStudents.length)
+    : 50;
+  const parsedGroupCount = Number.parseInt(groupCountInput, 10);
+  const currentGroupCount = Number.isFinite(parsedGroupCount)
+    ? parsedGroupCount
+    : null;
+
+  const handleStepGroupCount = (delta: -1 | 1) => {
+    if (isShuffling) return;
+    if (currentGroupCount === null) {
+      setGroupCountInput('2');
+      return;
+    }
+    const next = Math.min(maxGroupCount, Math.max(2, currentGroupCount + delta));
+    setGroupCountInput(String(next));
+  };
+
   const handleClassChange = (nextId: string) => {
     clearShuffleTimers();
     setIsShuffling(false);
@@ -137,6 +157,12 @@ export function GroupRandomizerClient({
     setAttendanceSearch('');
     setGroups([]);
     setLastResultClassName('');
+    const nextRoom = classrooms.find((c) => c.id === nextId);
+    if (nextRoom && currentGroupCount !== null && nextRoom.students.length >= 2) {
+      if (currentGroupCount > nextRoom.students.length) {
+        setGroupCountInput(String(nextRoom.students.length));
+      }
+    }
   };
 
   const handleGenerate = () => {
@@ -333,19 +359,52 @@ export function GroupRandomizerClient({
 
               <div className="space-y-1.5">
                 <Label htmlFor="randomizer-group-count">Jumlah Kelompok</Label>
-                <Input
-                  id="randomizer-group-count"
-                  type="number"
-                  min={2}
-                  max={Math.max(2, presentStudents.length)}
-                  disabled={isShuffling}
-                  value={groupCountInput}
-                  onChange={(e) => setGroupCountInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleGenerate();
-                  }}
-                  placeholder="minimal 2 kelompok"
-                />
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 shrink-0"
+                    aria-label="Kurangi jumlah kelompok"
+                    disabled={
+                      isShuffling ||
+                      (currentGroupCount !== null && currentGroupCount <= 2)
+                    }
+                    onClick={() => handleStepGroupCount(-1)}
+                  >
+                    <Minus className="size-4" />
+                  </Button>
+                  <Input
+                    id="randomizer-group-count"
+                    type="number"
+                    inputMode="numeric"
+                    min={2}
+                    max={maxGroupCount}
+                    step={1}
+                    disabled={isShuffling}
+                    value={groupCountInput}
+                    onChange={(e) => setGroupCountInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleGenerate();
+                    }}
+                    placeholder="Min. 2"
+                    className="h-9 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 shrink-0"
+                    aria-label="Tambah jumlah kelompok"
+                    disabled={
+                      isShuffling ||
+                      (currentGroupCount !== null && currentGroupCount >= maxGroupCount)
+                    }
+                    onClick={() => handleStepGroupCount(1)}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                </div>
               </div>
 
               <Button

@@ -165,3 +165,169 @@ export function getShortStudentLabel(
   if (firstWord.length <= maxLength) return firstWord;
   return `${firstWord.slice(0, Math.max(1, maxLength - 1))}…`;
 }
+
+export type PairGenderMode = 'same_gender' | 'mixed_gender' | 'any';
+export type OddStudentHandling = 'trio' | 'solo';
+export type RandomPairCategory = 'L-L' | 'P-P' | 'L-P' | 'mixed' | 'unknown';
+
+export interface RandomPair {
+  index: number;
+  members: LearningToolStudent[];
+  category: RandomPairCategory;
+  isTrio: boolean;
+}
+
+export interface CreateRandomPairsOptions {
+  mode?: PairGenderMode;
+  oddHandling?: OddStudentHandling;
+  rng?: () => number;
+}
+
+export interface CreateRandomPairsResult {
+  pairs: RandomPair[];
+  unpaired: LearningToolStudent[];
+}
+
+function resolvePairCategory(
+  members: readonly LearningToolStudent[]
+): RandomPairCategory {
+  if (members.length === 0) return 'unknown';
+  const hasMale = members.some((m) => m.gender === 'L');
+  const hasFemale = members.some((m) => m.gender === 'P');
+  const hasUnknown = members.some((m) => m.gender === null);
+
+  if (hasMale && !hasFemale && !hasUnknown) return 'L-L';
+  if (hasFemale && !hasMale && !hasUnknown) return 'P-P';
+  if (!hasMale && !hasFemale && hasUnknown) return 'unknown';
+  if (
+    hasMale &&
+    hasFemale &&
+    !hasUnknown &&
+    members.length === 2
+  ) {
+    return 'L-P';
+  }
+  return 'mixed';
+}
+
+function pairPool(
+  pool: readonly LearningToolStudent[],
+  oddHandling: OddStudentHandling
+): { groups: LearningToolStudent[][]; unpaired: LearningToolStudent[] } {
+  const groups: LearningToolStudent[][] = [];
+  const unpaired: LearningToolStudent[] = [];
+
+  for (let i = 0; i < pool.length; i += 2) {
+    if (i + 1 < pool.length) {
+      groups.push([pool[i], pool[i + 1]]);
+    } else if (oddHandling === 'trio' && groups.length > 0) {
+      groups[groups.length - 1].push(pool[i]);
+    } else {
+      unpaired.push(pool[i]);
+    }
+  }
+
+  return { groups, unpaired };
+}
+
+/**
+ * Memasangkan daftar siswa secara acak berdasarkan aturan jenis kelamin:
+ * - `same_gender` (default): L dengan L, P dengan P (tidak pernah mencampur L & P).
+ * - `mixed_gender`: mengutamakan pasangan 1L–1P, lalu memasangkan sisa gender terbanyak.
+ * - `any`: bebas acak tanpa batasan gender.
+ */
+export function createRandomPairs(
+  students: readonly LearningToolStudent[],
+  options: CreateRandomPairsOptions = {}
+): CreateRandomPairsResult {
+  if (students.length === 0) {
+    return { pairs: [], unpaired: [] };
+  }
+
+  const mode = options.mode ?? 'same_gender';
+  const oddHandling = options.oddHandling ?? 'trio';
+  const rng = options.rng ?? Math.random;
+
+  let rawGroups: LearningToolStudent[][] = [];
+  let unpaired: LearningToolStudent[] = [];
+
+  if (mode === 'same_gender') {
+    const males = shuffleItems(
+      students.filter((s) => s.gender === 'L'),
+      rng
+    );
+    const females = shuffleItems(
+      students.filter((s) => s.gender === 'P'),
+      rng
+    );
+    const unknown = shuffleItems(
+      students.filter((s) => s.gender !== 'L' && s.gender !== 'P'),
+      rng
+    );
+
+    const maleResult = pairPool(males, oddHandling);
+    const femaleResult = pairPool(females, oddHandling);
+    const unknownResult = pairPool(unknown, oddHandling);
+
+    rawGroups = [
+      ...maleResult.groups,
+      ...femaleResult.groups,
+      ...unknownResult.groups,
+    ];
+    unpaired = [
+      ...maleResult.unpaired,
+      ...femaleResult.unpaired,
+      ...unknownResult.unpaired,
+    ];
+  } else if (mode === 'mixed_gender') {
+    const males = shuffleItems(
+      students.filter((s) => s.gender === 'L'),
+      rng
+    );
+    const females = shuffleItems(
+      students.filter((s) => s.gender === 'P'),
+      rng
+    );
+    const unknown = shuffleItems(
+      students.filter((s) => s.gender !== 'L' && s.gender !== 'P'),
+      rng
+    );
+
+    const mixedCount = Math.min(males.length, females.length);
+    for (let i = 0; i < mixedCount; i += 1) {
+      rawGroups.push([males[i], females[i]]);
+    }
+
+    const leftovers = shuffleItems(
+      [...males.slice(mixedCount), ...females.slice(mixedCount), ...unknown],
+      rng
+    );
+    const leftoverResult = pairPool(leftovers, 'solo');
+    rawGroups.push(...leftoverResult.groups);
+
+    if (leftoverResult.unpaired.length === 1) {
+      const lastOne = leftoverResult.unpaired[0];
+      if (oddHandling === 'trio' && rawGroups.length > 0) {
+        rawGroups[rawGroups.length - 1].push(lastOne);
+      } else {
+        unpaired.push(lastOne);
+      }
+    } else {
+      unpaired.push(...leftoverResult.unpaired);
+    }
+  } else {
+    const shuffled = shuffleItems(students, rng);
+    const anyResult = pairPool(shuffled, oddHandling);
+    rawGroups = anyResult.groups;
+    unpaired = anyResult.unpaired;
+  }
+
+  const pairs: RandomPair[] = rawGroups.map((members, idx) => ({
+    index: idx + 1,
+    members,
+    category: resolvePairCategory(members),
+    isTrio: members.length === 3,
+  }));
+
+  return { pairs, unpaired };
+}

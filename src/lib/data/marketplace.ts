@@ -11,9 +11,11 @@ export interface PublicProduct {
   product_type: 'physical' | 'digital';
   stock: number | null;
   cover_url: string | null;
+  category: string;
+  unit: string;
 }
 
-/** Katalog produk terpublikasi (anon client + RLS `is_published = true`), di-cache dan di-invalidate saat katalog berubah. */
+/** Katalog produk terpublikasi (anon client + RLS `is_published = true AND is_active = true`), di-cache dan di-invalidate saat katalog berubah. */
 export async function getPublishedProducts(): Promise<PublicProduct[]> {
   'use cache';
   cacheLife('minutes');
@@ -21,8 +23,9 @@ export async function getPublishedProducts(): Promise<PublicProduct[]> {
   const supabase = createPublicClient();
   const { data, error } = await supabase
     .from('marketplace_products')
-    .select('id, title, description, price, product_type, stock, cover_url')
+    .select('id, title, description, price, product_type, stock, cover_url, category, unit')
     .eq('is_published', true)
+    .eq('is_active', true)
     .order('created_at', { ascending: false });
   if (error) {
     console.error('[Marketplace] Gagal memuat katalog:', error.message);

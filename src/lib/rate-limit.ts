@@ -19,6 +19,7 @@ export const RATE_LIMITS = {
   extracurricularWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 simpan ekstrakurikuler / jam / akun
   dutyScheduleWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan jadwal piket / jam / akun
   meetingWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan data rapat / jam / akun
+  cooperativeWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 transaksi kasir / jam / akun
   excelImport: { max: 20, windowSeconds: 60 * 60 }, // 20 validasi/impor Excel / jam / akun
   loginIdentifier: { max: 8, windowSeconds: 15 * 60 }, // 8 percobaan login / 15 menit / identitas
   loginIp: { max: 40, windowSeconds: 15 * 60 }, // 40 percobaan login / 15 menit / IP

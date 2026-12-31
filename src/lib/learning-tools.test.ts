@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeTargetRotation,
+  createRandomPairs,
   getShortStudentLabel,
   resolveWheelWinnerIndex,
   shuffleItems,
@@ -130,5 +131,154 @@ describe('learning-tools helpers', () => {
         10
       )
     ).toBe('Abdurrahm…');
+  });
+
+  describe('createRandomPairs', () => {
+    function makeGenderedStudents(
+      maleCount: number,
+      femaleCount: number,
+      unknownCount = 0
+    ): LearningToolStudent[] {
+      const result: LearningToolStudent[] = [];
+      for (let i = 0; i < maleCount; i += 1) {
+        result.push({
+          id: `l-${i + 1}`,
+          name: `Putra ${i + 1}`,
+          nickname: null,
+          nis: `L${i + 1}`,
+          gender: 'L',
+        });
+      }
+      for (let i = 0; i < femaleCount; i += 1) {
+        result.push({
+          id: `p-${i + 1}`,
+          name: `Putri ${i + 1}`,
+          nickname: null,
+          nis: `P${i + 1}`,
+          gender: 'P',
+        });
+      }
+      for (let i = 0; i < unknownCount; i += 1) {
+        result.push({
+          id: `u-${i + 1}`,
+          name: `Siswa U${i + 1}`,
+          nickname: null,
+          nis: `U${i + 1}`,
+          gender: null,
+        });
+      }
+      return result;
+    }
+
+    it('returns empty arrays for empty input', () => {
+      expect(createRandomPairs([])).toEqual({ pairs: [], unpaired: [] });
+    });
+
+    it('pairs strictly same gender (L-L & P-P) by default when counts are even', () => {
+      const students = makeGenderedStudents(6, 4);
+      const result = createRandomPairs(students, {
+        rng: makeSeededRng(101),
+      });
+
+      expect(result.unpaired).toEqual([]);
+      expect(result.pairs).toHaveLength(5);
+      expect(result.pairs.filter((p) => p.category === 'L-L')).toHaveLength(3);
+      expect(result.pairs.filter((p) => p.category === 'P-P')).toHaveLength(2);
+      for (const pair of result.pairs) {
+        expect(pair.members).toHaveLength(2);
+        expect(pair.isTrio).toBe(false);
+        const genders = new Set(pair.members.map((m) => m.gender));
+        expect(genders.size).toBe(1);
+      }
+    });
+
+    it('forms trios within same gender when counts are odd and oddHandling is trio', () => {
+      const students = makeGenderedStudents(5, 3);
+      const result = createRandomPairs(students, {
+        mode: 'same_gender',
+        oddHandling: 'trio',
+        rng: makeSeededRng(202),
+      });
+
+      expect(result.unpaired).toEqual([]);
+      expect(result.pairs).toHaveLength(3);
+      const malePairs = result.pairs.filter((p) => p.category === 'L-L');
+      const femalePairs = result.pairs.filter((p) => p.category === 'P-P');
+      expect(malePairs).toHaveLength(2);
+      expect(malePairs.filter((p) => p.isTrio)).toHaveLength(1);
+      expect(femalePairs).toHaveLength(1);
+      expect(femalePairs[0].isTrio).toBe(true);
+      expect(femalePairs[0].members).toHaveLength(3);
+    });
+
+    it('leaves odd students unpaired when oddHandling is solo', () => {
+      const students = makeGenderedStudents(5, 3);
+      const result = createRandomPairs(students, {
+        mode: 'same_gender',
+        oddHandling: 'solo',
+        rng: makeSeededRng(303),
+      });
+
+      expect(result.pairs).toHaveLength(3);
+      expect(result.pairs.every((p) => p.members.length === 2)).toBe(true);
+      expect(result.unpaired).toHaveLength(2);
+      expect(result.unpaired.map((u) => u.gender).sort()).toEqual(['L', 'P']);
+    });
+
+    it('never mixes a lone male with females in same_gender mode even with trio handling', () => {
+      const students = makeGenderedStudents(1, 4);
+      const result = createRandomPairs(students, {
+        mode: 'same_gender',
+        oddHandling: 'trio',
+        rng: makeSeededRng(404),
+      });
+
+      expect(result.pairs).toHaveLength(2);
+      expect(result.pairs.every((p) => p.category === 'P-P')).toBe(true);
+      expect(result.unpaired).toHaveLength(1);
+      expect(result.unpaired[0].gender).toBe('L');
+    });
+
+    it('pairs L-P in mixed_gender mode when balanced', () => {
+      const students = makeGenderedStudents(4, 4);
+      const result = createRandomPairs(students, {
+        mode: 'mixed_gender',
+        oddHandling: 'trio',
+        rng: makeSeededRng(505),
+      });
+
+      expect(result.unpaired).toEqual([]);
+      expect(result.pairs).toHaveLength(4);
+      expect(result.pairs.every((p) => p.category === 'L-P')).toBe(true);
+    });
+
+    it('handles unequal counts in mixed_gender mode and any mode', () => {
+      const students = makeGenderedStudents(5, 2);
+      const mixedTrio = createRandomPairs(students, {
+        mode: 'mixed_gender',
+        oddHandling: 'trio',
+        rng: makeSeededRng(606),
+      });
+      expect(mixedTrio.unpaired).toEqual([]);
+      expect(mixedTrio.pairs).toHaveLength(3);
+      expect(mixedTrio.pairs.filter((p) => p.category === 'L-P')).toHaveLength(2);
+      expect(mixedTrio.pairs.filter((p) => p.isTrio)).toHaveLength(1);
+
+      const mixedSolo = createRandomPairs(students, {
+        mode: 'mixed_gender',
+        oddHandling: 'solo',
+        rng: makeSeededRng(606),
+      });
+      expect(mixedSolo.pairs).toHaveLength(3);
+      expect(mixedSolo.unpaired).toHaveLength(1);
+
+      const anySolo = createRandomPairs(makeGenderedStudents(2, 2, 1), {
+        mode: 'any',
+        oddHandling: 'solo',
+        rng: makeSeededRng(707),
+      });
+      expect(anySolo.pairs).toHaveLength(2);
+      expect(anySolo.unpaired).toHaveLength(1);
+    });
   });
 });

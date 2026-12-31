@@ -48,6 +48,10 @@ export const ROLES: E2ERole[] = [
       '/dashboard/game-ruang-data',
       '/dashboard/alat-pembelajaran/spin-wheel',
       '/dashboard/alat-pembelajaran/pengacak-siswa',
+      '/dashboard/alat-pembelajaran/pilih-pasangan',
+      '/dashboard/koperasi/stok',
+      '/dashboard/koperasi/penjualan',
+      '/dashboard/koperasi/laporan',
     ],
   },
   {
@@ -64,7 +68,9 @@ export const ROLES: E2ERole[] = [
       '/dashboard/jadwal',
       '/dashboard/berita',
       '/dashboard/pengumuman',
-      '/dashboard/marketplace',
+      '/dashboard/koperasi/stok',
+      '/dashboard/koperasi/penjualan',
+      '/dashboard/koperasi/laporan',
       '/dashboard/admin/tagihan',
       '/dashboard/admin/siswa',
       '/dashboard/admin/guru',
@@ -94,6 +100,7 @@ export const ROLES: E2ERole[] = [
       '/dashboard/game-ruang-data',
       '/dashboard/alat-pembelajaran/spin-wheel',
       '/dashboard/alat-pembelajaran/pengacak-siswa',
+      '/dashboard/alat-pembelajaran/pilih-pasangan',
     ],
   },
   {
@@ -131,6 +138,7 @@ export const ROLES: E2ERole[] = [
       '/dashboard/game-ruang-data',
       '/dashboard/alat-pembelajaran/spin-wheel',
       '/dashboard/alat-pembelajaran/pengacak-siswa',
+      '/dashboard/alat-pembelajaran/pilih-pasangan',
     ],
   },
   {

@@ -545,6 +545,15 @@ describe('Hardening audit 2026-12-29 (tabungan, prestasi, pelanggaran, koreksi a
     expect(aw.error).toBeNull();
   });
 
+  it('anon tidak dapat membaca transaksi kasir koperasi', async () => {
+    const [sales, items] = await Promise.all([
+      anon.from('cooperative_sales').select('id').limit(1),
+      anon.from('cooperative_sale_items').select('id').limit(1),
+    ]);
+    expect(sales.error).not.toBeNull();
+    expect(items.error).not.toBeNull();
+  });
+
   it('tabungan: wali lain tidak dapat membaca tabungan anak wali QA; guru bukan wali kelas tidak dapat menulis', async () => {
     if (qaSavingId) {
       expect((await countRows(waliQa, 'student_savings', 'id', qaSavingId)).n).toBe(1);

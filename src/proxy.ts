@@ -221,6 +221,49 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
+    // Kompatibilitas URL lama: /dashboard/marketplace -> /dashboard/koperasi/stok
+    if (matchesRoute(pathname, '/dashboard/marketplace')) {
+      if (role === 'super_admin' || role === 'admin') {
+        return NextResponse.redirect(new URL('/dashboard/koperasi/stok', request.url), 308);
+      }
+      if (role === 'guru') {
+        const { data: canManage } = supabase
+          ? await supabase.rpc('has_permission', { perm: 'keuangan.verifikasi' })
+          : { data: false };
+        if (canManage === true) {
+          return NextResponse.redirect(new URL('/dashboard/koperasi/stok', request.url), 308);
+        }
+      }
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // Koperasi Sekolah: admin/super admin penuh; guru Bendahara penuh; Kepala Sekolah hanya /laporan
+    if (matchesRoute(pathname, '/dashboard/koperasi')) {
+      if (role !== 'super_admin' && role !== 'admin' && role !== 'guru') {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+      if (role === 'guru') {
+        const isReportRoute = matchesRoute(pathname, '/dashboard/koperasi/laporan');
+        const [{ data: canFinance }, { data: canViewReports }] = supabase
+          ? await Promise.all([
+              supabase.rpc('has_permission', { perm: 'keuangan.verifikasi' }),
+              supabase.rpc('has_permission', { perm: 'laporan.lihat_semua' }),
+            ])
+          : [{ data: false }, { data: false }];
+        if (isReportRoute) {
+          if (canFinance !== true && canViewReports !== true) {
+            return NextResponse.redirect(new URL(roleDashboard, request.url));
+          }
+        } else if (matchesRoute(pathname, '/dashboard/koperasi/stok') || matchesRoute(pathname, '/dashboard/koperasi/penjualan')) {
+          if (canFinance !== true) {
+            return NextResponse.redirect(new URL(canViewReports === true ? '/dashboard/koperasi/laporan' : roleDashboard, request.url));
+          }
+        } else if (canFinance !== true && canViewReports !== true) {
+          return NextResponse.redirect(new URL(roleDashboard, request.url));
+        }
+      }
+    }
+
     // Alat Pembelajaran (Spin Wheel & Pengacak Siswa): khusus admin, super admin, dan guru
     if (
       matchesRoute(pathname, '/dashboard/alat-pembelajaran') &&

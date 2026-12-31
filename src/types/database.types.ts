@@ -1102,6 +1102,8 @@ export type Database = {
       }
       marketplace_products: {
         Row: {
+          category: string
+          cost_price: number
           cover_path: string | null
           cover_url: string | null
           created_at: string
@@ -1110,16 +1112,22 @@ export type Database = {
           file_path: string | null
           file_url: string | null
           id: string
+          is_active: boolean
           is_published: boolean
+          min_stock: number
           price: number
+          product_code: string | null
           product_type: string
           slug: string
           stock: number | null
           title: string
+          unit: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          category?: string
+          cost_price?: number
           cover_path?: string | null
           cover_url?: string | null
           created_at?: string
@@ -1128,15 +1136,21 @@ export type Database = {
           file_path?: string | null
           file_url?: string | null
           id?: string
+          is_active?: boolean
           is_published?: boolean
+          min_stock?: number
           price?: number
+          product_code?: string | null
           product_type?: string
           slug: string
           stock?: number | null
           title: string
+          unit?: string
           updated_at?: string
         }
         Update: {
+          category?: string
+          cost_price?: number
           cover_path?: string | null
           cover_url?: string | null
           created_at?: string
@@ -1145,12 +1159,16 @@ export type Database = {
           file_path?: string | null
           file_url?: string | null
           id?: string
+          is_active?: boolean
           is_published?: boolean
+          min_stock?: number
           price?: number
+          product_code?: string | null
           product_type?: string
           slug?: string
           stock?: number | null
           title?: string
+          unit?: string
           updated_at?: string
         }
         Relationships: [
@@ -1159,6 +1177,169 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cooperative_sales: {
+        Row: {
+          amount_paid: number
+          buyer_name: string | null
+          buyer_type: string
+          cashier_id: string | null
+          change_amount: number
+          created_at: string
+          discount_amount: number
+          id: string
+          notes: string | null
+          payment_method: string
+          sale_date: string
+          sale_number: string
+          status: string
+          student_id: string | null
+          subtotal: number
+          teacher_id: string | null
+          total_amount: number
+          total_cost: number
+          updated_at: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paid?: number
+          buyer_name?: string | null
+          buyer_type?: string
+          cashier_id?: string | null
+          change_amount?: number
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          sale_date?: string
+          sale_number: string
+          status?: string
+          student_id?: string | null
+          subtotal?: number
+          teacher_id?: string | null
+          total_amount?: number
+          total_cost?: number
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount_paid?: number
+          buyer_name?: string | null
+          buyer_type?: string
+          cashier_id?: string | null
+          change_amount?: number
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          sale_date?: string
+          sale_number?: string
+          status?: string
+          student_id?: string | null
+          subtotal?: number
+          teacher_id?: string | null
+          total_amount?: number
+          total_cost?: number
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cooperative_sales_cashier_id_fkey"
+            columns: ["cashier_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sales_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sales_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sales_voided_by_fkey"
+            columns: ["voided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cooperative_sale_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_cost: number
+          line_total: number
+          product_category: string
+          product_id: string
+          product_title: string
+          quantity: number
+          sale_id: string
+          unit_cost: number
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          line_cost?: number
+          line_total: number
+          product_category?: string
+          product_id: string
+          product_title: string
+          quantity: number
+          sale_id: string
+          unit_cost?: number
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_cost?: number
+          line_total?: number
+          product_category?: string
+          product_id?: string
+          product_title?: string
+          quantity?: number
+          sale_id?: string
+          unit_cost?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cooperative_sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "cooperative_sales"
             referencedColumns: ["id"]
           },
         ]
@@ -4332,6 +4513,24 @@ export type Database = {
       create_marketplace_order: {
         Args: { p_items: Json; p_student_id: string }
         Returns: string
+      }
+      create_cooperative_sale: {
+        Args: {
+          p_amount_paid: number
+          p_buyer_name?: string | null
+          p_buyer_type?: string
+          p_discount_amount?: number
+          p_items: Json
+          p_notes?: string | null
+          p_payment_method: string
+          p_student_id?: string | null
+          p_teacher_id?: string | null
+        }
+        Returns: Json
+      }
+      void_cooperative_sale: {
+        Args: { p_reason?: string | null; p_sale_id: string }
+        Returns: undefined
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
       current_teacher_id: { Args: Record<PropertyKey, never>; Returns: string }

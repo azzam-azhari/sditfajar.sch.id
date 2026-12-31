@@ -73,6 +73,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   "alat-pembelajaran": "Alat Pembelajaran",
   "spin-wheel": "Spin Wheel",
   "pengacak-siswa": "Pengacak Siswa",
+  "pilih-pasangan": "Pilih Pasangan Random",
+  koperasi: "Koperasi Sekolah",
+  stok: "Manajemen Stok",
+  penjualan: "Penjualan",
+  laporan: "Laporan Keuangan",
 }
 
 function labelFor(segment: string): string {

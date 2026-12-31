@@ -2,7 +2,7 @@
 
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { getPermissionsForProfile, requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
@@ -57,11 +57,25 @@ async function removeFile(bucket: 'images' | 'marketplace-files', path: string |
 function revalidateMarketplace() {
   revalidateDashboards();
   revalidatePath('/marketplace');
+  revalidatePath('/dashboard/koperasi/stok');
+  revalidatePath('/dashboard/koperasi/penjualan');
+  revalidatePath('/dashboard/koperasi/laporan');
   revalidateTag(MARKETPLACE_CACHE_TAG, 'max');
 }
 
+async function requireCooperativeManager() {
+  const { user, profile } = await requireRole(['admin', 'super_admin', 'guru']);
+  if (profile.role === 'guru') {
+    const permissions = await getPermissionsForProfile(user.id, profile.role);
+    if (!permissions.includes('keuangan.verifikasi')) {
+      throw new Error('Anda tidak memiliki izin mengelola Koperasi Sekolah.');
+    }
+  }
+  return { user, profile };
+}
+
 // ============================================================================
-// ADMIN: KATALOG PRODUK
+// ADMIN / BENDAHARA: KATALOG PRODUK KOPERASI & MARKETPLACE
 // ============================================================================
 
 export async function createProductAction(
@@ -69,7 +83,13 @@ export async function createProductAction(
   cover: File | null,
   digitalFile: File | null
 ): Promise<ActionResult<{ id: string }>> {
-  const { user } = await requireRole(['admin', 'super_admin']);
+  let actorId: string;
+  try {
+    const { user } = await requireCooperativeManager();
+    actorId = user.id;
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Akses ditolak.', code: 'FORBIDDEN' };
+  }
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   if (parsed.data.product_type === 'digital' && !hasFile(digitalFile)) {
@@ -96,14 +116,22 @@ export async function createProductAction(
     cover_url: coverValues?.cover_url ?? null,
     cover_path: coverValues?.cover_path ?? null,
     file_path: filePath,
-    created_by: user.id,
+    created_by: actorId,
   });
   if (error) {
     await removeFile('images', coverValues?.cover_path);
     await removeFile('marketplace-files', filePath);
+    if (error.code === '23505') {
+      return { success: false, error: 'Kode produk sudah digunakan oleh produk lain.', code: 'DUPLICATE_ENTRY' };
+    }
     return dbError(error, 'Gagal menyimpan produk.');
   }
-  await writeAudit('create_marketplace_product', 'marketplace_products', id, { price: parsed.data.price, type: parsed.data.product_type });
+  await writeAudit('create_marketplace_product', 'marketplace_products', id, {
+    price: parsed.data.price,
+    cost_price: parsed.data.cost_price,
+    type: parsed.data.product_type,
+    published: parsed.data.is_published,
+  });
   revalidateMarketplace();
   return { success: true, data: { id }, message: 'Produk berhasil disimpan.' };
 }
@@ -113,7 +141,11 @@ export async function updateProductAction(
   cover: File | null,
   digitalFile: File | null
 ): Promise<ActionResult<void>> {
-  await requireRole(['admin', 'super_admin']);
+  try {
+    await requireCooperativeManager();
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Akses ditolak.', code: 'FORBIDDEN' };
+  }
   const parsed = productUpdateSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const { id, remove_file, ...fields } = parsed.data;
@@ -154,25 +186,76 @@ export async function updateProductAction(
   if (error) {
     await removeFile('images', coverValues?.cover_path);
     await removeFile('marketplace-files', newFile);
+    if (error.code === '23505') {
+      return { success: false, error: 'Kode produk sudah digunakan oleh produk lain.', code: 'DUPLICATE_ENTRY' };
+    }
     return dbError(error, 'Gagal memperbarui produk.');
   }
   if (coverValues && existing.cover_path) await removeFile('images', existing.cover_path);
   if (existing.file_path && existing.file_path !== filePath) await removeFile('marketplace-files', existing.file_path);
-  await writeAudit('update_marketplace_product', 'marketplace_products', id, { price: fields.price, published: fields.is_published });
+  await writeAudit('update_marketplace_product', 'marketplace_products', id, {
+    price: fields.price,
+    cost_price: fields.cost_price,
+    published: fields.is_published,
+    active: fields.is_active,
+  });
   revalidateMarketplace();
   return { success: true, data: undefined, message: 'Produk diperbarui.' };
 }
 
+export async function toggleProductMarketplaceAction(
+  id: string,
+  isPublished: boolean
+): Promise<ActionResult<void>> {
+  try {
+    await requireCooperativeManager();
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Akses ditolak.', code: 'FORBIDDEN' };
+  }
+  if (!uuid.safeParse(id).success) {
+    return { success: false, error: 'Produk tidak valid.', code: 'VALIDATION_ERROR' };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('marketplace_products')
+    .update({ is_published: isPublished })
+    .eq('id', id);
+  if (error) return dbError(error, 'Gagal mengubah status tampil Marketplace.');
+  await writeAudit('toggle_marketplace_visibility', 'marketplace_products', id, { is_published: isPublished });
+  revalidateMarketplace();
+  return {
+    success: true,
+    data: undefined,
+    message: isPublished
+      ? 'Produk ditampilkan di Marketplace beranda publik.'
+      : 'Produk disembunyikan dari Marketplace publik.',
+  };
+}
+
 export async function deleteProductAction(id: string): Promise<ActionResult<void>> {
-  await requireRole(['admin', 'super_admin']);
+  try {
+    await requireCooperativeManager();
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Akses ditolak.', code: 'FORBIDDEN' };
+  }
   if (!uuid.safeParse(id).success) return { success: false, error: 'Produk tidak valid.', code: 'VALIDATION_ERROR' };
   const supabase = await createClient();
-  const { count } = await supabase
-    .from('marketplace_order_items')
-    .select('id', { count: 'exact', head: true })
-    .eq('product_id', id);
-  if ((count ?? 0) > 0) {
-    return { success: false, error: 'Produk sudah pernah dipesan dan tidak dapat dihapus. Nonaktifkan publikasinya.', code: 'FORBIDDEN' };
+  const [{ count: orderCount }, { count: saleCount }] = await Promise.all([
+    supabase
+      .from('marketplace_order_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('product_id', id),
+    supabase
+      .from('cooperative_sale_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('product_id', id),
+  ]);
+  if ((orderCount ?? 0) > 0 || (saleCount ?? 0) > 0) {
+    return {
+      success: false,
+      error: 'Produk sudah memiliki riwayat pesanan/penjualan dan tidak dapat dihapus. Nonaktifkan produk atau sembunyikan dari Marketplace.',
+      code: 'FORBIDDEN',
+    };
   }
   const { data, error } = await supabase.from('marketplace_products').delete().eq('id', id).select('cover_path, file_path');
   if (error) return dbError(error, 'Gagal menghapus produk.');
@@ -186,7 +269,11 @@ export async function deleteProductAction(id: string): Promise<ActionResult<void
 
 /** Tandai pesanan sudah diambil di sekolah; hanya untuk pesanan yang tagihannya lunas. */
 export async function markOrderFulfilledAction(orderId: string): Promise<ActionResult<void>> {
-  await requireRole(['admin', 'super_admin']);
+  try {
+    await requireCooperativeManager();
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : 'Akses ditolak.', code: 'FORBIDDEN' };
+  }
   if (!uuid.safeParse(orderId).success) return { success: false, error: 'Pesanan tidak valid.', code: 'VALIDATION_ERROR' };
   const supabase = await createClient();
   const { data: order } = await supabase
@@ -230,7 +317,13 @@ export async function checkoutAction(input: CheckoutInput): Promise<ActionResult
 }
 
 export async function cancelOrderAction(orderId: string): Promise<ActionResult<void>> {
-  await requireRole(['wali_murid', 'admin', 'super_admin']);
+  const { user, profile } = await requireRole(['wali_murid', 'admin', 'super_admin', 'guru']);
+  if (profile.role === 'guru') {
+    const permissions = await getPermissionsForProfile(user.id, profile.role);
+    if (!permissions.includes('keuangan.verifikasi')) {
+      return { success: false, error: 'Anda tidak memiliki izin membatalkan pesanan.', code: 'FORBIDDEN' };
+    }
+  }
   if (!uuid.safeParse(orderId).success) return { success: false, error: 'Pesanan tidak valid.', code: 'VALIDATION_ERROR' };
   const supabase = await createClient();
   const { error } = await supabase.rpc('cancel_marketplace_order', { p_order_id: orderId });
