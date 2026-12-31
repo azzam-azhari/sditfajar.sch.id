@@ -11,11 +11,9 @@ import {
   Award,
   CalendarRange,
   Check,
-  FileText,
   Landmark,
   MessageCircle,
   Phone,
-  Upload,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +26,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DatePicker } from "@/components/common/date-picker";
+import { FileDropzone } from "@/components/common/file-dropzone";
+import { useUploadProgress } from "@/hooks/use-upload-progress";
 import { cn } from "@/lib/utils";
 import {
   EDUCATION_LEVELS,
@@ -38,7 +38,6 @@ import {
   publicRegistrationSchema,
   type PublicRegistrationInput,
 } from "@/validations/spmb.schema";
-import { submitPublicRegistrationAction } from "@/actions/spmb.actions";
 import type { PublicSpmbInfo, SpmbWave } from "@/lib/data/spmb";
 
 const SPMB_CONTACTS = [
@@ -129,7 +128,13 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
   const [siblingsChoice, setSiblingsChoice] = React.useState<string>("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [fileError, setFileError] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadRegistration,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
 
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -194,30 +199,8 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFileError(null);
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!FILE_EXTENSIONS.includes(ext)) {
-      setFileError("Tipe berkas tidak didukung. Pilih foto JPG/PNG atau PDF.");
-      e.target.value = "";
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      setFileError("Ukuran berkas melebihi batas 5 MB.");
-      e.target.value = "";
-      return;
-    }
-    setSelectedFile(file);
-  };
-
-  const clearFile = () => {
-    setSelectedFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
   const onSubmit = async (data: PublicRegistrationInput) => {
+    if (isUploading) return;
     if (!selectedFile) {
       setFileError("Foto bukti transfer wajib diunggah.");
       return;
@@ -228,16 +211,24 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
     }
     formData.append("document", selectedFile);
 
-    try {
-      const res = await submitPublicRegistrationAction(formData);
-      if (res.success) {
-        toast.success(res.message || "Pendaftaran berhasil dikirim!");
-        router.push(`/spmb/sukses/${res.data.registrationNumber}`);
-      } else {
-        toast.error(res.error || "Gagal mengirim formulir pendaftaran.");
+    const res = await uploadRegistration<{ registrationNumber: string }>(
+      "/api/uploads/spmb-registration",
+      formData,
+      {
+        fileName: selectedFile.name,
+        uploadingLabel: "Mengunggah bukti transfer…",
+        processingLabel: "Memproses formulir pendaftaran…",
       }
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Terjadi kesalahan saat memproses formulir.");
+    );
+    if (res.cancelled) {
+      toast.info("Pengiriman formulir dibatalkan.");
+      return;
+    }
+    if (res.success) {
+      toast.success(res.message || "Pendaftaran berhasil dikirim!");
+      router.push(`/spmb/sukses/${res.data.registrationNumber}`);
+    } else {
+      toast.error(res.error || "Gagal mengirim formulir pendaftaran.");
     }
   };
 
@@ -627,51 +618,34 @@ export function RegistrationFormClient({ info }: { info: PublicSpmbInfo }) {
                     </span>
                     <span className="text-[11px] text-muted-foreground font-normal">JPG, PNG, atau PDF (maks 5 MB)</span>
                   </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
+                  <FileDropzone
                     id="proof-upload"
-                    accept="image/jpeg,image/png,.pdf"
-                    onChange={handleFileChange}
-                    className="sr-only"
+                    file={selectedFile}
+                    onChange={(next) => {
+                      resetUpload();
+                      setFileError(null);
+                      setSelectedFile(next);
+                    }}
+                    accept={FILE_EXTENSIONS}
+                    maxSizeBytes={MAX_FILE_BYTES}
+                    compressionPreset="spmb"
+                    invalid={Boolean(fileError)}
+                    disabled={isSubmitting || isUploading}
+                    uploadProgress={uploadProgress}
+                    onCancelUpload={cancelUpload}
+                    onReject={(msg) => setFileError(msg)}
+                    emptyTitle="Pilih foto bukti transfer"
                   />
-                  {selectedFile ? (
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileText className="h-4 w-4 text-primary shrink-0" />
-                        <span className="text-xs font-medium truncate">{selectedFile.name}</span>
-                        <span className="text-[10px] text-muted-foreground font-mono shrink-0">
-                          ({(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)
-                        </span>
-                      </div>
-                      <Button type="button" variant="ghost" size="sm" onClick={clearFile} className="text-xs h-7 text-destructive hover:text-destructive">
-                        Ganti
-                      </Button>
-                    </div>
-                  ) : (
-                    <label
-                      htmlFor="proof-upload"
-                      className={cn(
-                        "cursor-pointer rounded-xl border border-dashed p-5 flex flex-col items-center justify-center gap-1.5 text-center hover:bg-muted/30 transition-colors",
-                        fileError ? "border-destructive" : "border-border"
-                      )}
-                    >
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <Upload className="h-4 w-4" />
-                      </span>
-                      <span className="text-xs font-medium text-foreground">Klik untuk memilih foto bukti transfer</span>
-                    </label>
-                  )}
                   {fileError && <p className="text-xs text-destructive">{fileError}</p>}
                 </div>
 
                 <div className="flex justify-between pt-4 border-t border-border/60">
-                  <Button type="button" variant="outline" onClick={() => setStep(2)} disabled={isSubmitting} className="text-xs h-9 px-4 gap-1.5">
+                  <Button type="button" variant="outline" onClick={() => setStep(2)} disabled={isSubmitting || isUploading} className="text-xs h-9 px-4 gap-1.5">
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Kembali
                   </Button>
-                  <Button type="submit" disabled={isSubmitting} className="text-xs font-bold h-10 px-6 shadow-sm">
-                    {isSubmitting ? "Memproses Data..." : "Kirim Formulir Pendaftaran"}
+                  <Button type="submit" disabled={isSubmitting || isUploading} className="text-xs font-bold h-10 px-6 shadow-sm">
+                    {isUploading ? "Mengunggah…" : isSubmitting ? "Memproses Data..." : "Kirim Formulir Pendaftaran"}
                   </Button>
                 </div>
               </div>

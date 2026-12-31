@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { compressFileForStorage } from '@/lib/storage/compress-file-server';
 import {
   StorageBucket,
   STORAGE_BUCKET_RULES,
@@ -177,8 +178,12 @@ export async function uploadStorageFile(
   filename: string,
   mimeType: string,
   sizeBytes: number,
-  /** Timpa berkas di path yang sama. Hanya untuk path tetap (mis. logo sekolah); path unik tidak perlu. */
-  options: { upsert?: boolean } = {}
+  /**
+   * upsert: timpa berkas di path yang sama (path tetap seperti avatar/logo).
+   * skipCompression: lewati kompresi otomatis (dipakai khusus cover /berita yang sudah dikompres).
+   * cacheControl: durasi cache CDN (detik) untuk menghemat egress Supabase Storage.
+   */
+  options: { upsert?: boolean; skipCompression?: boolean; cacheControl?: string } = {}
 ): Promise<{ path: string; publicUrl?: string }> {
   // 1. Validasi server: nama/MIME/ukuran, lalu isi berkas (MIME dari klien bisa dipalsukan)
   const validation = validateFileServer(filename, mimeType, sizeBytes, bucket);
@@ -190,24 +195,43 @@ export async function uploadStorageFile(
     throw new Error('Isi berkas tidak sesuai dengan formatnya. Pastikan berkas tidak rusak atau diganti ekstensinya.');
   }
 
-  // 2. Eksekusi upload via admin client
+  // 2. Kompresi otomatis agar hemat ruang & egress Supabase Storage (kecuali /berita)
+  let finalPath = path;
+  let finalMimeType = mimeType;
+  let finalBody: ArrayBuffer | Buffer = fileBody;
+  if (!options.skipCompression) {
+    const optimized = await compressFileForStorage({
+      bucket,
+      path,
+      buffer: Buffer.from(bytes),
+      filename,
+      mimeType,
+    });
+    finalPath = optimized.path;
+    finalMimeType = optimized.mimeType;
+    finalBody = optimized.buffer;
+  }
+
+  // 3. Eksekusi upload via admin client dengan header cacheControl hemat egress
+  const cacheControl = options.cacheControl ?? (bucket === 'images' ? '31536000' : '86400');
   const adminSupabase = createAdminClient();
-  const { error } = await adminSupabase.storage.from(bucket).upload(path, fileBody, {
-    contentType: mimeType,
+  const { error } = await adminSupabase.storage.from(bucket).upload(finalPath, finalBody, {
+    contentType: finalMimeType,
     upsert: options.upsert ?? false,
+    cacheControl,
   });
 
   if (error) {
     throw new Error(`Gagal mengunggah berkas ke ${bucket}: ${error.message}`);
   }
 
-  // 3. Jika bucket publik (images), dapatkan public URL
+  // 4. Jika bucket publik (images), dapatkan public URL
   if (bucket === 'images') {
-    const { data } = adminSupabase.storage.from(bucket).getPublicUrl(path);
-    return { path, publicUrl: data.publicUrl };
+    const { data } = adminSupabase.storage.from(bucket).getPublicUrl(finalPath);
+    return { path: finalPath, publicUrl: data.publicUrl };
   }
 
-  return { path };
+  return { path: finalPath };
 }
 
 /**

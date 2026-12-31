@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { markdownToPlainText } from "@/lib/markdown";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isPathInFolder } from "@/lib/supabase/storage";
 
 export const NEWS_OG_SIZE = { width: 1200, height: 630 } as const;
 
@@ -88,7 +89,10 @@ export function isAllowedCoverUrl(
   if (supabaseUrl) {
     try {
       const sbUrl = new URL(supabaseUrl);
+      const isAllowedSbProtocol =
+        sbUrl.protocol === "https:" || process.env.NODE_ENV !== "production";
       if (
+        isAllowedSbProtocol &&
         url.origin === sbUrl.origin &&
         url.pathname.startsWith("/storage/v1/object/public/")
       ) {
@@ -156,7 +160,7 @@ export async function loadNewsCoverBuffer({
   coverUrl?: string;
 }): Promise<Buffer | null> {
   try {
-    if (coverPath && coverPath.startsWith("news/")) {
+    if (coverPath && isPathInFolder(coverPath, "news")) {
       const supabase = createAdminClient();
       const { data, error } = await supabase.storage
         .from("images")
@@ -177,6 +181,7 @@ export async function loadNewsCoverBuffer({
       const res = await fetch(coverUrl, {
         signal: AbortSignal.timeout(5000),
         cache: "no-store",
+        redirect: "error",
       });
       if (!res.ok) return null;
 

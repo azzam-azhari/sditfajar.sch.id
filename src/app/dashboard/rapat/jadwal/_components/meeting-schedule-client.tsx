@@ -64,7 +64,6 @@ import {
   type MeetingStatus,
   type MeetingVisibility,
 } from '@/validations/meeting.schema';
-import { MeetingSubnav } from '../../_components/meeting-subnav';
 import { MeetingSchedulePrint } from './meeting-schedule-print';
 
 export interface MeetingWithRelations extends SchoolMeetingRow {
@@ -424,8 +423,6 @@ export function MeetingScheduleClient({
             )}
           </div>
         </div>
-
-        <MeetingSubnav />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard

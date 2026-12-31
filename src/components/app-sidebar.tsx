@@ -73,6 +73,8 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   isHomeroom?: boolean;
   /** Guru yang menjadi pembina ekskul aktif: menu Kehadiran Ekstrakurikuler. */
   isExtracurricularCoach?: boolean;
+  /** Murid/wali murid yang memiliki keanggotaan ekstrakurikuler aktif pada tahun ajaran aktif. */
+  hasExtracurricular?: boolean;
   user?: {
     name: string
     email: string
@@ -103,6 +105,7 @@ export function AppSidebar({
   permissions = [],
   isHomeroom = false,
   isExtracurricularCoach = false,
+  hasExtracurricular = false,
   ...props
 }: AppSidebarProps) {
   const pathname = usePathname()
@@ -234,8 +237,16 @@ export function AppSidebar({
     group("Informasi", Megaphone, [
       link("Berita Sekolah", "/dashboard/berita", Newspaper),
       link("Pengumuman", "/dashboard/pengumuman", Megaphone),
-      link("Konten", "/dashboard/admin/konten", LayoutTemplate),
     ]),
+    group(
+      "Manajemen Konten",
+      LayoutTemplate,
+      [
+        link("Konten Beranda", "/dashboard/admin/konten", LayoutTemplate),
+        link("Profil Manajemen", "/dashboard/admin/profil-manajemen", UsersRound),
+      ],
+      true
+    ),
     link("SOP Sekolah", "/dashboard/sop-sekolah", FileCheck2),
     link("Dokumentasi", "/dashboard/admin/dokumentasi", BookText),
   ]
@@ -397,6 +408,9 @@ export function AppSidebar({
       link("Hafalan Qur'an", "/dashboard/murid/tahfidz", BookMarked),
     ]),
     group("Kesiswaan", GraduationCap, [
+      ...(hasExtracurricular
+        ? [link("Ekstrakurikuler", "/dashboard/murid/ekstrakurikuler", Sparkles)]
+        : []),
       link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
       link("Pelanggaran Saya", "/dashboard/pelanggaran", TriangleAlert),
     ]),
@@ -415,6 +429,9 @@ export function AppSidebar({
       link("Presensi Anak", "/dashboard/wali-murid/absensi", CalendarDays),
     ]),
     group("Kesiswaan", GraduationCap, [
+      ...(hasExtracurricular
+        ? [link("Ekstrakurikuler Anak", "/dashboard/wali-murid/ekstrakurikuler", Sparkles)]
+        : []),
       link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
       link("Pelanggaran Anak", "/dashboard/pelanggaran", TriangleAlert),
     ]),

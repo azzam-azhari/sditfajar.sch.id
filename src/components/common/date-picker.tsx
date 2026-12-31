@@ -34,6 +34,8 @@ export interface DatePickerProps {
   max?: string;
   /** Bulan yang ditampilkan saat belum ada nilai (YYYY-MM-DD). Default: hari ini. */
   defaultMonth?: string;
+  /** Tampilkan tombol hapus tanggal (X). Default: true. */
+  clearable?: boolean;
   name?: string;
 }
 
@@ -77,6 +79,7 @@ export function DatePicker({
   min,
   max,
   defaultMonth,
+  clearable = true,
   name,
 }: DatePickerProps) {
   const generatedId = React.useId();
@@ -137,7 +140,7 @@ export function DatePicker({
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              {value && !disabled && (
+              {clearable && value && !disabled && (
                 <span
                   role="button"
                   tabIndex={0}

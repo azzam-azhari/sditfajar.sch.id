@@ -3,6 +3,7 @@
 import { createStaffUser, generateTemporaryPassword } from '@/lib/actions/staff-user';
 import { deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
 import { dbError, writeAudit, invalidIdError } from '@/lib/actions/helpers';
+import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -95,7 +96,10 @@ async function setSchoolLogoUrl(logoUrl: string | null): Promise<ActionResult<vo
 }
 
 export async function updateSchoolLogoAction(file: File | null): Promise<ActionResult<{ logo_url: string }>> {
-  await requireRole(['super_admin']);
+  const { user } = await requireRole(['super_admin']);
+  if (!(await allowRequest('schoolLogoUpload', user.id))) {
+    return rateLimitedError('Terlalu banyak unggahan logo sekolah. Silakan coba lagi nanti.');
+  }
   if (!file || file.size === 0) {
     return { success: false, error: 'Pilih berkas logo terlebih dahulu.', code: 'VALIDATION_ERROR' };
   }
@@ -171,6 +175,19 @@ export async function toggleUserActiveStatusAction(
 
   if (error) {
     return dbError(error, 'Gagal memperbarui status aktif pengguna.');
+  }
+
+  // Ban / unban akun di Supabase Auth agar refresh token tidak dapat diperbarui & login baru ditolak.
+  const { error: banError } = await adminClient.auth.admin.updateUserById(targetUserId, {
+    ban_duration: isActive ? 'none' : '876000h',
+  });
+  if (banError) {
+    console.error('[SuperAdmin] Gagal menyinkronkan status ban auth:', banError.message);
+    return {
+      success: false,
+      error: 'Gagal menyinkronkan status keamanan autentikasi pengguna.',
+      code: 'SERVER_ERROR',
+    };
   }
 
   // Guru nonaktif tidak boleh muncul di pilihan wali kelas/penugasan maupun hitungan dashboard,

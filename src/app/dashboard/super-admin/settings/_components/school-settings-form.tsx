@@ -6,9 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { removeSchoolLogoAction, updateSchoolSettingsAction, updateSchoolLogoAction } from '@/actions/super-admin.actions';
+import { removeSchoolLogoAction, updateSchoolSettingsAction } from '@/actions/super-admin.actions';
+import { FileDropzone } from '@/components/common/file-dropzone';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import { useRouter } from 'next/navigation';
-import { School, Hash, Phone, Mail, MapPin, Globe, Save, ImageUp, Trash2 } from 'lucide-react';
+import { School, Hash, Phone, Mail, MapPin, Globe, Save, ImageUp } from 'lucide-react';
+
+const LOGO_RULE = STORAGE_BUCKET_RULES.images;
 
 interface SchoolSettingsItem {
   id?: string;
@@ -31,19 +36,34 @@ export function SchoolSettingsForm({
   const [logoPending, startLogoTransition] = React.useTransition();
   const router = useRouter();
   const [logoFile, setLogoFile] = React.useState<File | null>(null);
-  const [logoInputKey, setLogoInputKey] = React.useState(0);
   const logoUrl = initialSettings?.logo_url ?? null;
+  const {
+    progress: logoProgress,
+    isUploading: isLogoUploading,
+    upload: uploadLogoFile,
+    cancel: cancelLogoUpload,
+    reset: resetLogoUpload,
+  } = useUploadProgress();
 
-  const uploadLogo = () =>
-    startLogoTransition(async () => {
-      const res = await updateSchoolLogoAction(logoFile);
-      if (res.success) {
-        toast.success(res.message);
-        setLogoFile(null);
-        setLogoInputKey((k) => k + 1);
-        router.refresh();
-      } else toast.error(res.error);
+  const uploadLogo = async () => {
+    if (!logoFile) return;
+    const formData = new FormData();
+    formData.append('file', logoFile);
+    const res = await uploadLogoFile<{ logo_url: string }>('/api/uploads/school-logo', formData, {
+      fileName: logoFile.name,
+      uploadingLabel: 'Mengunggah logo sekolah…',
+      processingLabel: 'Menyimpan logo sekolah…',
     });
+    if (res.cancelled) {
+      toast.info('Unggahan logo sekolah dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      toast.success(res.message);
+      setLogoFile(null);
+      router.refresh();
+    } else toast.error(res.error);
+  };
 
   const removeLogo = () =>
     startLogoTransition(async () => {
@@ -107,35 +127,41 @@ export function SchoolSettingsForm({
             Tampil pada kuitansi pembayaran. JPG, PNG, atau WebP, maks. 5 MB; disarankan persegi dengan latar transparan.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex size-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/30">
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="Logo sekolah saat ini" className="size-16 object-contain" />
-            ) : (
-              <span className="text-[11px] text-muted-foreground">Belum ada</span>
-            )}
-          </div>
-          <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-            <Input
-              key={logoInputKey}
-              type="file"
-              aria-label="Berkas logo sekolah"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)}
-              className="text-xs h-9 sm:max-w-md"
-            />
-            <Button type="button" size="sm" className="text-xs h-9" disabled={!logoFile || logoPending} onClick={uploadLogo}>
-              <ImageUp className="size-3.5 mr-1.5" />
-              {logoPending ? 'Memproses...' : 'Unggah Logo'}
-            </Button>
-            {logoUrl && (
-              <Button type="button" size="sm" variant="outline" className="text-xs h-9 text-destructive" disabled={logoPending} onClick={removeLogo}>
-                <Trash2 className="size-3.5 mr-1.5" />
-                Hapus
+        <CardContent className="space-y-3">
+          <FileDropzone
+            id="school-logo"
+            file={logoFile}
+            onChange={(file) => {
+              resetLogoUpload();
+              setLogoFile(file);
+            }}
+            accept={LOGO_RULE.allowedExtensions}
+            maxSizeBytes={LOGO_RULE.maxSizeBytes}
+            previewVariant="logo"
+            compressionPreset="logo"
+            existingPreviewUrl={logoUrl}
+            existingFileLabel={logoUrl ? 'Logo sekolah saat ini' : null}
+            onRemoveExisting={logoUrl ? removeLogo : undefined}
+            disabled={logoPending || isLogoUploading}
+            uploadProgress={logoProgress}
+            onCancelUpload={cancelLogoUpload}
+            onReject={(msg) => toast.error(msg)}
+            emptyTitle="Pilih logo sekolah"
+          />
+          {logoFile && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                className="text-xs h-9"
+                disabled={logoPending || isLogoUploading}
+                onClick={uploadLogo}
+              >
+                <ImageUp className="size-3.5 mr-1.5" />
+                {isLogoUploading ? 'Mengunggah…' : 'Unggah Logo'}
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     <form onSubmit={handleSubmit}>

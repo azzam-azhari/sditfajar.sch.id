@@ -7,6 +7,9 @@ import { toast } from 'sonner';
 import { Receipt, Upload } from 'lucide-react';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
+import { FileDropzone } from '@/components/common/file-dropzone';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +18,6 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { submitPaymentProofAction } from '@/actions/payment.actions';
 import { INVOICE_LABEL, INVOICE_VARIANT, rupiah } from '@/components/lms/marketplace-labels';
 import { INVOICE_TYPE_LABELS, type BankAccount } from '@/validations/payment.schema';
 import { DatePicker } from "@/components/common/date-picker";
@@ -47,7 +49,13 @@ export function ParentBillingClient({
   paymentOpen: boolean;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadPaymentProof,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   const [paying, setPaying] = React.useState<ParentInvoice | null>(null);
   const [today] = React.useState(() => jakartaToday());
   const [form, setForm] = React.useState({ transfer_date: '', sender_name: '', sender_bank: '', notes: '' });
@@ -60,19 +68,38 @@ export function ParentBillingClient({
     setPaying(i);
     setForm({ transfer_date: today, sender_name: '', sender_bank: '', notes: '' });
     setFile(null);
+    resetUpload();
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!paying) return;
-    startTransition(async () => {
-      const res = await submitPaymentProofAction({ invoice_id: paying.id, amount: paying.amount, ...form }, file);
-      if (res.success) {
-        toast.success(res.message);
-        setPaying(null);
-        router.refresh();
-      } else toast.error(res.error);
+    if (!paying || isUploading) return;
+    if (!file) {
+      toast.error('Pilih foto atau PDF bukti transfer terlebih dahulu.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append(
+      'payload',
+      JSON.stringify({ invoice_id: paying.id, amount: paying.amount, ...form })
+    );
+    formData.append('file', file);
+
+    const res = await uploadPaymentProof<{ id: string }>('/api/uploads/payment-proof', formData, {
+      fileName: file.name,
+      uploadingLabel: 'Mengunggah bukti transfer…',
+      processingLabel: 'Mengirim bukti pembayaran…',
     });
+    if (res.cancelled) {
+      toast.info('Unggahan bukti transfer dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      toast.success(res.message);
+      setPaying(null);
+      router.refresh();
+    } else toast.error(res.error);
   };
 
   const statusCell = (i: ParentInvoice) => (
@@ -169,7 +196,7 @@ export function ParentBillingClient({
         </TabsContent>
       </Tabs>
 
-      <Dialog open={!!paying} onOpenChange={(v) => !v && setPaying(null)}>
+      <Dialog open={!!paying} onOpenChange={(v) => !v && !isUploading && setPaying(null)}>
         <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
           <form onSubmit={submit} className="space-y-4">
             <DialogHeader>
@@ -210,16 +237,31 @@ export function ParentBillingClient({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pf-file" className="text-xs">Bukti transfer (JPG/PNG/WebP/PDF, maks. 5 MB)</Label>
-              <Input id="pf-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+              <FileDropzone
+                id="pf-file"
+                file={file}
+                onChange={(next) => {
+                  resetUpload();
+                  setFile(next);
+                }}
+                accept={STORAGE_BUCKET_RULES['payment-files'].allowedExtensions}
+                maxSizeBytes={STORAGE_BUCKET_RULES['payment-files'].maxSizeBytes}
+                compressionPreset="document"
+                disabled={isUploading}
+                uploadProgress={uploadProgress}
+                onCancelUpload={cancelUpload}
+                onReject={(message) => toast.error(message)}
+                emptyTitle="Pilih foto / PDF bukti transfer"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pf-notes" className="text-xs">Catatan (opsional)</Label>
               <Textarea id="pf-notes" rows={2} value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} maxLength={500} />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setPaying(null)}>Batal</Button>
-              <Button type="submit" size="sm" disabled={isPending || bankAccounts.length === 0}>
-                <Upload className="size-3.5" /> {isPending ? 'Mengirim…' : 'Kirim Bukti'}
+              <Button type="button" variant="outline" size="sm" disabled={isUploading} onClick={() => setPaying(null)}>Batal</Button>
+              <Button type="submit" size="sm" disabled={isUploading || bankAccounts.length === 0}>
+                <Upload className="size-3.5" /> {isUploading ? 'Mengunggah…' : 'Kirim Bukti'}
               </Button>
             </DialogFooter>
           </form>

@@ -21,9 +21,11 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { TeacherDetailDialog } from './teacher-detail-dialog';
 import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
+import { UploadProgressBar } from '@/components/common/upload-progress-bar';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { useTablePagination } from '@/hooks/use-table-pagination';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -81,7 +83,6 @@ import {
   deleteTeacherAction,
   removeTeacherAvatarAction,
   updateTeacherAction,
-  updateTeacherAvatarAction,
   updateTeacherPasswordAction,
 } from '@/actions/teacher.actions';
 import type { ActionResult } from '@/types/action.types';
@@ -183,12 +184,11 @@ interface Props {
   teachers: TeacherItem[];
   positions: PositionOption[];
   classrooms: ClassroomOption[];
-  academicYears: { id: string; name: string; is_active: boolean }[];
+  activeYear: { id: string; name: string } | null;
   /** Admin & super admin: boleh tambah, edit akun, dan hapus guru. */
   canManageAccounts: boolean;
 }
 
-const NONE = 'none';
 const EMPTY_SELECT = '__none__';
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -305,10 +305,29 @@ function todayLocalYMD(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function GuruClient({ teachers, positions, classrooms, academicYears, canManageAccounts }: Props) {
+export function GuruClient({ teachers, positions, classrooms, activeYear, canManageAccounts }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
   const [avatarPending, startAvatarTransition] = React.useTransition();
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = React.useState<string | null>(null);
+  const avatarPreviewRef = React.useRef<string | null>(null);
+  const {
+    progress: avatarProgress,
+    isUploading: isAvatarUploading,
+    upload: uploadAvatar,
+    cancel: cancelAvatarUpload,
+    reset: resetAvatarUpload,
+  } = useUploadProgress();
+
+  const clearAvatarPreview = React.useCallback(() => {
+    if (avatarPreviewRef.current) {
+      URL.revokeObjectURL(avatarPreviewRef.current);
+      avatarPreviewRef.current = null;
+    }
+    setAvatarPreviewUrl(null);
+  }, []);
+
+  React.useEffect(() => () => clearAvatarPreview(), [clearAvatarPreview]);
 
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>('all');
@@ -453,6 +472,9 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
   };
 
   const closeEdit = () => {
+    if (isAvatarUploading) return;
+    clearAvatarPreview();
+    resetAvatarUpload();
     setShowPassword(false);
     setConfirmRemoveAvatar(false);
     setEditTab('pribadi');
@@ -461,7 +483,7 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
     setAvatarUrl(null);
   };
 
-  const handleAvatarFileSelect = (file: File) => {
+  const handleAvatarFileSelect = async (file: File) => {
     if (!editForm) return;
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
@@ -472,16 +494,32 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
       return;
     }
     const targetId = editForm.id;
-    startAvatarTransition(async () => {
-      const res = await updateTeacherAvatarAction(targetId, file);
-      if (res.success) {
-        setAvatarUrl(res.data.avatar_url);
-        toast.success(res.message ?? 'Foto profil berhasil diperbarui.');
-        router.refresh();
-      } else {
-        toast.error(res.error);
-      }
+    clearAvatarPreview();
+    const localUrl = URL.createObjectURL(file);
+    avatarPreviewRef.current = localUrl;
+    setAvatarPreviewUrl(localUrl);
+
+    const formData = new FormData();
+    formData.append('teacherId', targetId);
+    formData.append('file', file);
+    const res = await uploadAvatar<{ avatar_url: string }>('/api/uploads/teacher-avatar', formData, {
+      fileName: file.name,
+      uploadingLabel: 'Mengunggah foto guru…',
+      processingLabel: 'Menyimpan foto guru…',
     });
+
+    clearAvatarPreview();
+    if (res.cancelled) {
+      toast.info('Unggahan foto profil dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      setAvatarUrl(res.data.avatar_url);
+      toast.success(res.message ?? 'Foto profil berhasil diperbarui.');
+      router.refresh();
+    } else {
+      toast.error(res.error);
+    }
   };
 
   const handleRemoveAvatar = () => {
@@ -792,34 +830,46 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
                 Perbarui foto profil, data pribadi, kepegawaian, akun, dan jabatan guru.
               </DialogDescription>
               {editForm && editingTeacher && activeEditStatusMeta && (
-                <div className="flex items-start sm:items-center gap-3.5 pr-7 text-left">
-                  <AvatarPhotoPicker
-                    size="md"
-                    src={avatarUrl}
-                    name={previewFullName}
-                    fallback={initials(previewFullName)}
-                    pending={avatarPending}
-                    onSelectFile={handleAvatarFileSelect}
-                    onRequestRemove={() => setConfirmRemoveAvatar(true)}
-                    ariaLabel="Ubah foto profil guru"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm sm:text-base font-semibold text-foreground truncate">{previewFullName}</p>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
-                      @{editForm.username || '-'} · {editForm.email || '-'}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
-                        <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
-                        {activeEditStatusMeta.label}
-                      </Badge>
-                      {computedAge && (
-                        <Badge variant="secondary" className="text-[10px] font-normal">
-                          {computedAge.label}
+                <div className="space-y-2.5 pr-7 text-left">
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <AvatarPhotoPicker
+                      size="md"
+                      src={avatarUrl}
+                      previewOverrideSrc={avatarPreviewUrl}
+                      uploadProgress={avatarProgress}
+                      name={previewFullName}
+                      fallback={initials(previewFullName)}
+                      pending={avatarPending || isAvatarUploading}
+                      onSelectFile={handleAvatarFileSelect}
+                      onRequestRemove={() => setConfirmRemoveAvatar(true)}
+                      ariaLabel="Ubah foto profil guru"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm sm:text-base font-semibold text-foreground truncate">{previewFullName}</p>
+                      <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
+                        @{editForm.username || '-'} · {editForm.email || '-'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
+                          <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
+                          {activeEditStatusMeta.label}
                         </Badge>
-                      )}
+                        {computedAge && (
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            {computedAge.label}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  <UploadProgressBar
+                    compact
+                    progress={avatarProgress}
+                    onCancel={() => {
+                      cancelAvatarUpload();
+                      clearAvatarPreview();
+                    }}
+                  />
                 </div>
               )}
 
@@ -1524,7 +1574,7 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
                     teacher={editingTeacher}
                     positions={positions}
                     classrooms={classrooms}
-                    academicYears={academicYears}
+                    activeYear={activeYear}
                     isPending={isPending}
                     run={run}
                   />
@@ -1655,7 +1705,7 @@ export function GuruClient({ teachers, positions, classrooms, academicYears, can
                 teacher={activeManagingPositionsTeacher}
                 positions={positions}
                 classrooms={classrooms}
-                academicYears={academicYears}
+                activeYear={activeYear}
                 isPending={isPending}
                 run={run}
               />
@@ -1732,27 +1782,25 @@ function TeacherPositionsEditor({
   teacher,
   positions,
   classrooms,
-  academicYears,
+  activeYear,
   isPending,
   run,
 }: {
   teacher: TeacherItem;
   positions: PositionOption[];
   classrooms: ClassroomOption[];
-  academicYears: { id: string; name: string; is_active: boolean }[];
+  activeYear: { id: string; name: string } | null;
   isPending: boolean;
   run: RunFn;
 }) {
-  const defaultYearId = academicYears.find((y) => y.is_active)?.id ?? academicYears[0]?.id ?? NONE;
   const [positionId, setPositionId] = React.useState('');
-  const [yearId, setYearId] = React.useState(defaultYearId);
   const [classroomId, setClassroomId] = React.useState('');
   // Rombel yang sudah diwali guru lain menunggu konfirmasi penggantian.
   const [pendingClassroom, setPendingClassroom] = React.useState<ClassroomOption | null>(null);
 
   const selectedPosition = positions.find((p) => p.id === positionId);
   const isHomeroom = selectedPosition?.code === HOMEROOM_POSITION_CODE;
-  const canAssign = Boolean(positionId) && (!isHomeroom || Boolean(classroomId));
+  const canAssign = Boolean(activeYear) && Boolean(positionId) && (!isHomeroom || Boolean(classroomId));
   const myHomeroomByYear = new Map(
     classrooms.filter((c) => c.homeroom_teacher_id === teacher.id).map((c) => [c.academic_year_id, c.name])
   );
@@ -1784,7 +1832,7 @@ function TeacherPositionsEditor({
         assignTeacherPositionAction({
           teacher_id: teacher.id,
           position_id: positionId,
-          academic_year_id: isHomeroom || yearId === NONE ? null : yearId,
+          academic_year_id: isHomeroom ? null : activeYear?.id ?? null,
           classroom_id: isHomeroom ? classroomId : null,
         }),
       () => {
@@ -1900,19 +1948,9 @@ function TeacherPositionsEditor({
           ) : (
             <div className="space-y-1">
               <Label className="text-xs">Tahun Ajaran</Label>
-              <Select value={yearId} onValueChange={setYearId}>
-                <SelectTrigger className="text-xs h-9 w-full bg-background">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>-- Tanpa Tahun Ajaran --</SelectItem>
-                  {academicYears.map((y) => (
-                    <SelectItem key={y.id} value={y.id}>
-                      {y.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex h-9 items-center rounded-md border border-border bg-background px-3 text-xs text-muted-foreground">
+                {activeYear ? `Tahun Ajaran Aktif: ${activeYear.name}` : 'Belum ada Tahun Ajaran aktif'}
+              </div>
             </div>
           )}
         </div>

@@ -1,8 +1,8 @@
-import { pageMeta } from "@/lib/seo/site";
-﻿import * as React from "react";
+import * as React from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Award, BookOpen } from "lucide-react";
+import { Award, BookOpen, UserRound } from "lucide-react";
+import { pageMeta } from "@/lib/seo/site";
+import { getPublicManagementProfile } from "@/lib/data/management-profile";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/common/page-header";
 
@@ -13,57 +13,15 @@ export const metadata = pageMeta({
   path: "/profil/manajemen",
 });
 
-/** Foto sementara: semua kartu memakai foto kepala sekolah sampai foto masing-masing tersedia. */
-const DEFAULT_PHOTO = "/foto-guru/kepala%20sekolah.jpg";
+export default async function ManajemenPage() {
+  const { settings, leaders, teachers } = await getPublicManagementProfile();
 
-const LEADERS = [
-  {
-    name: "Ummi Nining Juningsih S.Pd.",
-    role: "Kepala Sekolah",
-    edu: "S1 Universitas Al-Azhar Kairo (Syariah) • S2 Manajemen Pendidikan Islam",
-    photo: DEFAULT_PHOTO,
-    desc: "Berpengalaman lebih dari 15 tahun dalam manajemen pendidikan Islam terpadu dan pembinaan generasi muda.",
-  },
-  {
-    name: "Ustadzah Fatimah Azzahra, S.Pd., M.Si.",
-    role: "Wakil Kepala Sekolah Bidang Kurikulum",
-    edu: "S1 Pendidikan Guru SD (UPI) • S2 Evaluasi Pendidikan (UNJ)",
-    photo: DEFAULT_PHOTO,
-    desc: "Mendesain integrasi Kurikulum Merdeka berwawasan tauhid dan modul ajar terpadu tingkat sekolah dasar.",
-  },
-  {
-    name: "Ustadz Ahmad Fauzan, S.Sos.I.",
-    role: "Wakil Kepala Sekolah Bidang Kesiswaan",
-    edu: "S1 Komunikasi Penyiaran Islam (UIN Syarif Hidayatullah Jakarta)",
-    photo: DEFAULT_PHOTO,
-    desc: "Memimpin pembinaan karakter murid, kepanduan Pramuka SIT, dan kegiatan ekstrakurikuler sekolah.",
-  },
-  {
-    name: "Ustadz Hafizh Al-Bantani, Al-Hafizh",
-    role: "Koordinator Tahfidz Al-Qur'an",
-    edu: "Kulliyatul Qur'an • Sanad Hafalan Qira'at 'Ashim riwayat Hafsh",
-    photo: DEFAULT_PHOTO,
-    desc: "Membimbing dan mengawal standarisasi bacaan tahsin serta target hafalan 3 Juz murid SDIT Fajar.",
-  },
-];
-
-const TEACHERS = [
-  { name: "Ustadzah Nurul Hidayah, S.Pd.", role: "Wali Kelas 1 & Guru Tematik" },
-  { name: "Ustadz Dedi Kurniawan, S.Si.", role: "Guru Sains & Pembina Robotic" },
-  { name: "Ustadzah Siti Aisyah, S.Hum.", role: "Guru Bahasa Arab & Tahsin" },
-  { name: "Ustadz Zulfikar, S.Pd.", role: "Guru Pendidikan Jasmani & Pembina Panahan" },
-  { name: "Ustadzah Rina Maryana, S.Pd.", role: "Wali Kelas 3 & Guru Matematika" },
-  { name: "Ustadz Salman Al-Farisi, S.Kom.", role: "Laboratorium Komputer & Operator Sistem" },
-];
-
-export default function ManajemenPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-12">
-
       <PageHeader
-        title="Manajemen Sekolah"
-        badge="Struktur Organisasi"
-        description="Mengenal figur-figur pendidik profesional, amanah, dan berdedikasi yang membimbing murid SDIT Fajar setiap hari."
+        title={settings.pageTitle}
+        badge={settings.pageBadge}
+        description={settings.pageDescription}
       >
         <Button asChild variant="outline" size="sm" className="text-xs">
           <Link href="/profil">Profil & Visi Misi</Link>
@@ -77,95 +35,144 @@ export default function ManajemenPage() {
       <section className="space-y-6">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Jajaran Pimpinan
+            {settings.leadersEyebrow}
           </span>
           <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground mt-1">
-            Pimpinan Sekolah & Koordinator
+            {settings.leadersTitle}
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {LEADERS.map((leader, idx) => (
-            <div
-              key={idx}
-              className="flex gap-4 sm:gap-5 rounded-xl border border-border/80 bg-card p-5 sm:p-6 transition-all hover:border-foreground/20 hover:shadow-xs"
-            >
-              <div className="relative w-20 sm:w-28 aspect-[3/4] shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted">
-                <Image
-                  src={leader.photo}
-                  alt={`Foto ${leader.name}`}
-                  fill
-                  sizes="(min-width: 640px) 112px, 80px"
-                  className="object-cover object-top"
-                />
-              </div>
-
-              <div className="min-w-0 flex-1 space-y-3">
-                <div>
-                  <span className="text-[11px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
-                    {leader.role}
-                  </span>
-                  <h3 className="text-base font-bold text-foreground mt-2">
-                    {leader.name}
-                  </h3>
+        {leaders.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border/80 bg-card p-8 text-center text-sm text-muted-foreground">
+            Data pimpinan sekolah sedang diperbarui.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {leaders.map((leader) => (
+              <div
+                key={leader.id}
+                className="flex gap-4 sm:gap-5 rounded-xl border border-border/80 bg-card p-5 sm:p-6 transition-all hover:border-foreground/20 hover:shadow-xs"
+              >
+                <div className="relative w-20 sm:w-28 aspect-[3/4] shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted">
+                  {leader.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={leader.photoUrl}
+                      alt={`Foto ${leader.name}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 via-primary/5 to-transparent">
+                      <UserRound
+                        className="h-9 w-9 text-primary/45"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                <div className="text-xs text-muted-foreground font-mono bg-muted/30 p-2 rounded border border-border/50">
-                  {leader.edu}
-                </div>
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div>
+                    <span className="inline-block text-[11px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
+                      {leader.roleTitle}
+                    </span>
+                    <h3 className="text-base font-bold text-foreground mt-2">
+                      {leader.name}
+                    </h3>
+                  </div>
 
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {leader.desc}
-                </p>
+                  {leader.education && (
+                    <div className="text-xs text-muted-foreground font-mono bg-muted/30 p-2 rounded border border-border/50">
+                      {leader.education}
+                    </div>
+                  )}
+
+                  {leader.description && (
+                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">
+                      {leader.description}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Dewan Pengajar */}
       <section className="space-y-6">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Pendidik & Tenaga Kependidikan
+            {settings.teachersEyebrow}
           </span>
           <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground mt-1">
-            Dewan Guru & Wali Kelas
+            {settings.teachersTitle}
           </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Didukung oleh 34 guru berkompeten dengan dedikasi tinggi pada pendidikan islami.
-          </p>
+          {settings.teachersSubtitle && (
+            <p className="text-xs text-muted-foreground mt-1">
+              {settings.teachersSubtitle}
+            </p>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {TEACHERS.map((teacher, idx) => (
-            <div
-              key={idx}
-              className="rounded-xl border border-border/80 bg-card p-4 space-y-1.5 transition-all hover:border-foreground/20"
-            >
-              <div className="font-semibold text-xs text-foreground">
-                {teacher.name}
+        {teachers.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border/80 bg-card p-8 text-center text-sm text-muted-foreground">
+            Data dewan guru sedang diperbarui.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {teachers.map((teacher) => (
+              <div
+                key={teacher.id}
+                className="flex items-center gap-3.5 rounded-xl border border-border/80 bg-card p-4 transition-all hover:border-foreground/20 hover:shadow-xs"
+              >
+                <div className="relative w-14 aspect-[3/4] shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted">
+                  {teacher.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={teacher.photoUrl}
+                      alt={`Foto ${teacher.name}`}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/15 via-primary/5 to-transparent">
+                      <UserRound
+                        className="h-6 w-6 text-primary/45"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="font-semibold text-xs sm:text-sm text-foreground leading-snug">
+                    {teacher.name}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground flex items-start gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+                    <span>{teacher.roleTitle}</span>
+                  </div>
+                </div>
               </div>
-              <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span>{teacher.role}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Komitmen Pendidik */}
       <section className="rounded-2xl border border-primary/20 bg-primary/5 p-6 md:p-8 space-y-3">
         <h3 className="text-base font-bold text-foreground flex items-center gap-2">
           <Award className="h-5 w-5 text-primary" />
-          Standar Kualifikasi Tenaga Pendidik
+          {settings.commitmentTitle}
         </h3>
-        <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
-          Seluruh guru di SDIT Fajar wajib melalui proses seleksi ketat meliputi: kelancaran membaca Al-Qur&apos;an bertajwid, komitmen aqidah shahihah, kompetensi pedagogik sarjana pendidikan linier, serta sertifikasi berkala pembinaan karakter Islam terpadu.
+        <p className="text-xs md:text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
+          {settings.commitmentDescription}
         </p>
       </section>
-
     </div>
   );
 }

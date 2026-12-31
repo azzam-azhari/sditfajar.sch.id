@@ -6,12 +6,14 @@ import { toast } from 'sonner';
 import { ExternalLink, MoreHorizontal, Pencil, Plus, Trash2, Archive, Send, FileEdit } from 'lucide-react';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
+import { FileDropzone } from '@/components/common/file-dropzone';
 import { LmsFileButton } from '@/components/lms/lms-file-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -78,6 +80,13 @@ export function MateriClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadMaterial,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState<FormState>(emptyForm(assignments[0]?.id ?? ''));
   const [file, setFile] = React.useState<File | null>(null);
@@ -98,6 +107,7 @@ export function MateriClient({
   const openCreate = () => {
     setForm(emptyForm(filter !== 'all' ? filter : assignments[0]?.id ?? ''));
     setFile(null);
+    resetUpload();
     setOpen(true);
   };
 
@@ -114,11 +124,13 @@ export function MateriClient({
       removeFile: false,
     });
     setFile(null);
+    resetUpload();
     setOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     const scope = assignments.find((a) => a.id === form.assignmentKey);
     if (!scope) {
       toast.error('Pilih kelas dan mapel yang Anda ampu.');
@@ -134,10 +146,41 @@ export function MateriClient({
       semester_id: scope.semester_id,
       status: form.status,
     };
+
+    if (file) {
+      const formData = new FormData();
+      formData.append(
+        'payload',
+        JSON.stringify(
+          form.id
+            ? { mode: 'update', values: { ...payload, id: form.id, remove_file: form.removeFile } }
+            : { mode: 'create', values: payload }
+        )
+      );
+      formData.append('file', file);
+      const res = await uploadMaterial<{ id: string } | void>('/api/uploads/lms-material', formData, {
+        fileName: file.name,
+        uploadingLabel: 'Mengunggah berkas modul…',
+        processingLabel: 'Menyimpan materi…',
+      });
+      if (res.cancelled) {
+        toast.info('Unggahan berkas modul dibatalkan.');
+        return;
+      }
+      if (res.success) {
+        toast.success(res.message);
+        setOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error);
+      }
+      return;
+    }
+
     startTransition(async () => {
       const res = form.id
-        ? await updateMaterialAction({ ...payload, id: form.id, remove_file: form.removeFile }, file)
-        : await createMaterialAction(payload, file);
+        ? await updateMaterialAction({ ...payload, id: form.id, remove_file: form.removeFile }, null)
+        : await createMaterialAction(payload, null);
       if (res.success) {
         toast.success(res.message);
         setOpen(false);
@@ -281,7 +324,7 @@ export function MateriClient({
         ]}
       />
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => !(isPending || isUploading) && setOpen(next)}>
         <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
@@ -344,18 +387,34 @@ export function MateriClient({
 
             <div className="space-y-1.5">
               <Label htmlFor="m-file" className="text-xs">Berkas modul (PDF, dokumen, gambar)</Label>
-              <Input id="m-file" type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              {form.id && form.hasFile && !file && (
-                <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
-                  <Checkbox checked={form.removeFile} onCheckedChange={(v) => update('removeFile', v === true)} />
-                  Hapus berkas yang sudah ada
-                </label>
-              )}
+              <FileDropzone
+                id="m-file"
+                file={file}
+                onChange={(next) => {
+                  resetUpload();
+                  setFile(next);
+                  if (next) update('removeFile', false);
+                }}
+                accept={STORAGE_BUCKET_RULES['lms-files'].allowedExtensions}
+                maxSizeBytes={STORAGE_BUCKET_RULES['lms-files'].maxSizeBytes}
+                compressionPreset="document"
+                existingFileLabel={form.id && form.hasFile ? 'Berkas modul tersimpan' : null}
+                markedForRemoval={form.removeFile}
+                onRemoveExisting={() => update('removeFile', true)}
+                onUndoRemoveExisting={() => update('removeFile', false)}
+                disabled={isPending || isUploading}
+                uploadProgress={uploadProgress}
+                onCancelUpload={cancelUpload}
+                onReject={(message) => toast.error(message)}
+                emptyTitle="Pilih berkas modul"
+              />
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Batal</Button>
-              <Button type="submit" size="sm" disabled={isPending}>{isPending ? 'Menyimpan…' : 'Simpan Materi'}</Button>
+              <Button type="button" variant="outline" size="sm" disabled={isPending || isUploading} onClick={() => setOpen(false)}>Batal</Button>
+              <Button type="submit" size="sm" disabled={isPending || isUploading}>
+                {isUploading ? 'Mengunggah…' : isPending ? 'Menyimpan…' : 'Simpan Materi'}
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>

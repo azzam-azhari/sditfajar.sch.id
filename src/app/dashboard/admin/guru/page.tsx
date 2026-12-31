@@ -1,5 +1,6 @@
 import { requireRole, requirePermission } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
+import { getActiveAcademicYear } from '@/lib/data/reference';
 import { GuruClient, type ClassroomOption, type PositionOption, type TeacherItem } from './_components/guru-client';
 
 export const instant = false;
@@ -10,8 +11,9 @@ export default async function AdminGuruPage() {
   await requirePermission('jabatan.kelola');
   const canManageAccounts = profile.role === 'admin' || profile.role === 'super_admin';
   const supabase = await createClient();
+  const activeYear = await getActiveAcademicYear();
 
-  const [{ data: teachers }, { data: positions }, { data: classrooms }, { data: academicYears }] = await Promise.all([
+  const [{ data: teachers }, { data: positions }, classroomsRes] = await Promise.all([
     supabase
       .from('teachers')
       .select(`
@@ -59,12 +61,14 @@ export default async function AdminGuruPage() {
       `)
       .order('created_at', { ascending: false }),
     supabase.from('positions').select('id, code, name').eq('is_active', true).order('name'),
-    supabase
-      .from('classrooms')
-      .select('id, name, academic_year_id, homeroom_teacher_id, academic_years ( name ), teachers ( profiles ( name ) )')
-      .eq('is_active', true)
-      .order('name'),
-    supabase.from('academic_years').select('id, name, is_active').order('start_date', { ascending: false }),
+    activeYear
+      ? supabase
+          .from('classrooms')
+          .select('id, name, academic_year_id, homeroom_teacher_id, academic_years ( name ), teachers ( profiles ( name ) )')
+          .eq('is_active', true)
+          .eq('academic_year_id', activeYear.id)
+          .order('name')
+      : Promise.resolve({ data: [] }),
   ]);
 
   return (
@@ -79,8 +83,8 @@ export default async function AdminGuruPage() {
       <GuruClient
         teachers={(teachers as unknown as TeacherItem[]) ?? []}
         positions={(positions as PositionOption[] | null) ?? []}
-        classrooms={(classrooms as unknown as ClassroomOption[]) ?? []}
-        academicYears={academicYears ?? []}
+        classrooms={(classroomsRes.data as unknown as ClassroomOption[]) ?? []}
+        activeYear={activeYear ? { id: activeYear.id, name: activeYear.name } : null}
         canManageAccounts={canManageAccounts}
       />
     </div>

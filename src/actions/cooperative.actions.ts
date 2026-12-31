@@ -71,11 +71,11 @@ export async function createCooperativeSaleAction(
     p_payment_method: parsed.data.payment_method,
     p_amount_paid: parsed.data.amount_paid,
     p_buyer_type: parsed.data.buyer_type,
-    p_buyer_name: parsed.data.buyer_name ?? null,
-    p_student_id: parsed.data.student_id ?? null,
-    p_teacher_id: parsed.data.teacher_id ?? null,
+    p_buyer_name: parsed.data.buyer_name ?? undefined,
+    p_student_id: parsed.data.student_id ?? undefined,
+    p_teacher_id: parsed.data.teacher_id ?? undefined,
     p_discount_amount: parsed.data.discount_amount,
-    p_notes: parsed.data.notes ?? null,
+    p_notes: parsed.data.notes ?? undefined,
   });
 
   if (error || !data) {
@@ -123,7 +123,7 @@ export async function voidCooperativeSaleAction(
   const supabase = await createClient();
   const { error } = await supabase.rpc('void_cooperative_sale', {
     p_sale_id: parsed.data.sale_id,
-    p_reason: parsed.data.reason ?? null,
+    p_reason: parsed.data.reason ?? undefined,
   });
 
   if (error) {

@@ -232,6 +232,20 @@ export async function assignTeacherPositionAction(
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   if (isOwnAssignment(guard, parsed.data.teacher_id)) return SELF_ESCALATION_ERROR;
   const supabase = await createClient();
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!activeYear) {
+    return {
+      success: false,
+      error: 'Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
   const { data: position, error: positionError } = await supabase
     .from('positions')
     .select('code, is_active')
@@ -253,11 +267,18 @@ export async function assignTeacherPositionAction(
     }
     const { data: classroom, error: classroomError } = await supabase
       .from('classrooms')
-      .select('name, homeroom_teacher_id')
+      .select('name, homeroom_teacher_id, academic_year_id')
       .eq('id', classroomId)
       .maybeSingle();
     if (classroomError) return dbError(classroomError, 'Gagal memuat rombel.');
     if (!classroom) return { success: false, error: 'Rombel tidak ditemukan.', code: 'NOT_FOUND' };
+    if (classroom.academic_year_id !== activeYear.id) {
+      return {
+        success: false,
+        error: 'Rombel wali kelas harus berasal dari tahun ajaran aktif.',
+        code: 'VALIDATION_ERROR',
+      };
+    }
     if (classroom.homeroom_teacher_id === parsed.data.teacher_id) {
       return { success: false, error: `Guru ini sudah menjadi wali kelas ${classroom.name}.`, code: 'DUPLICATE_ENTRY' };
     }
@@ -276,12 +297,12 @@ export async function assignTeacherPositionAction(
     };
   }
 
-  // Jabatan selain Wali Kelas tidak terikat rombel.
+  // Jabatan selain Wali Kelas tidak terikat rombel dan selalu masuk ke tahun ajaran aktif.
   const values = {
     teacher_id: parsed.data.teacher_id,
     position_id: parsed.data.position_id,
     classroom_id: null,
-    academic_year_id: parsed.data.academic_year_id ?? null,
+    academic_year_id: activeYear.id,
   };
 
   let existingQuery = supabase

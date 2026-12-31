@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   ClipboardCheck,
@@ -24,6 +25,7 @@ import {
 } from '@/actions/extracurricular.actions';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { FileDropzone } from '@/components/common/file-dropzone';
 import { RowActionsMenu } from '@/components/common/row-actions-menu';
 import { SearchInput } from '@/components/common/search-input';
 import { StatCard } from '@/components/common/stat-card';
@@ -50,7 +52,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTablePagination } from '@/hooks/use-table-pagination';
-import { compressNewsCoverClient } from '@/lib/images/compress-image-client';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import { cn } from '@/lib/utils';
 import {
   EXTRACURRICULAR_CATEGORIES,
@@ -147,10 +150,16 @@ export function EkstrakurikulerClient({
   const [coverAlt, setCoverAlt] = React.useState('');
   const [coverPosition, setCoverPosition] = React.useState('');
   const [coverFile, setCoverFile] = React.useState<File | null>(null);
-  const [coverPreview, setCoverPreview] = React.useState<string | null>(null);
   const [removeCover, setRemoveCover] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const router = useRouter();
+  const {
+    progress: coverProgress,
+    isUploading: isCoverUploading,
+    upload: uploadExtracurricular,
+    cancel: cancelCoverUpload,
+    reset: resetCoverUpload,
+  } = useUploadProgress();
 
   const memberCountByExId = React.useMemo(() => {
     const map = new Map<string, number>();
@@ -222,10 +231,9 @@ export function EkstrakurikulerClient({
     setCoverAlt('');
     setCoverPosition('');
     setCoverFile(null);
-    setCoverPreview(null);
     setRemoveCover(false);
+    resetCoverUpload();
     setFieldErrors({});
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsFormOpen(true);
   };
 
@@ -250,32 +258,21 @@ export function EkstrakurikulerClient({
     setCoverAlt(item.cover_alt ?? '');
     setCoverPosition(item.cover_position ?? '');
     setCoverFile(null);
-    setCoverPreview(item.cover_url);
     setRemoveCover(false);
+    resetCoverUpload();
     setFieldErrors({});
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsFormOpen(true);
   };
 
-  const handleCoverChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    if (!file) {
-      setCoverFile(null);
-      return;
-    }
-    try {
-      const { file: compressed } = await compressNewsCoverClient(file);
-      setCoverFile(compressed);
-      setCoverPreview(URL.createObjectURL(compressed));
-      setRemoveCover(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal memproses foto.');
-      e.target.value = '';
-    }
+  const handleCoverPick = (file: File | null) => {
+    resetCoverUpload();
+    setCoverFile(file);
+    if (file) setRemoveCover(false);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCoverUploading) return;
     setFieldErrors({});
 
     const quota = quotaStr.trim() === '' ? null : Number(quotaStr);
@@ -301,22 +298,56 @@ export function EkstrakurikulerClient({
       cover_position: coverPosition,
     };
 
-    startTransition(async () => {
-      const res = editing
-        ? await updateExtracurricularAction(editing.id, payload, coverFile, removeCover)
-        : await createExtracurricularAction(payload, coverFile);
+    const applySaved = (saved: ExtracurricularRow, message?: string) => {
+      toast.success(message);
+      setItems((prev) =>
+        editing
+          ? sortItems(prev.map((i) => (i.id === editing.id ? saved : i)))
+          : sortItems([...prev, saved])
+      );
+      setIsFormOpen(false);
+      router.refresh();
+    };
+
+    if (coverFile) {
+      const formData = new FormData();
+      formData.append(
+        'payload',
+        JSON.stringify({ id: editing?.id, values: payload, removeCover })
+      );
+      formData.append('file', coverFile);
+      const res = await uploadExtracurricular<ExtracurricularRow>(
+        '/api/uploads/extracurricular',
+        formData,
+        {
+          fileName: coverFile.name,
+          uploadingLabel: 'Mengunggah foto sampul…',
+          processingLabel: 'Menyimpan ekstrakurikuler…',
+        }
+      );
+      if (res.cancelled) {
+        toast.info('Unggahan foto sampul dibatalkan.');
+        return;
+      }
       if (!res.success) {
         if (res.fieldErrors) setFieldErrors(res.fieldErrors);
         toast.error(res.error);
         return;
       }
-      toast.success(res.message);
-      setItems((prev) =>
-        editing
-          ? sortItems(prev.map((i) => (i.id === editing.id ? res.data : i)))
-          : sortItems([...prev, res.data])
-      );
-      setIsFormOpen(false);
+      applySaved(res.data, res.message);
+      return;
+    }
+
+    startTransition(async () => {
+      const res = editing
+        ? await updateExtracurricularAction(editing.id, payload, null, removeCover)
+        : await createExtracurricularAction(payload, null);
+      if (!res.success) {
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        toast.error(res.error);
+        return;
+      }
+      applySaved(res.data, res.message);
     });
   };
 
@@ -658,7 +689,7 @@ export function EkstrakurikulerClient({
       </div>
 
       {/* Modal Tambah / Edit Ekstrakurikuler */}
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <Dialog open={isFormOpen} onOpenChange={(next) => !(isPending || isCoverUploading) && setIsFormOpen(next)}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">
@@ -886,39 +917,25 @@ export function EkstrakurikulerClient({
               <Label htmlFor="ex-cover" className="text-xs">
                 Foto Sampul Kartu Publik (opsional, otomatis dikompres WebP)
               </Label>
-              <Input
-                ref={fileInputRef}
+              <FileDropzone
                 id="ex-cover"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleCoverChange}
-                className="h-9 text-xs file:text-xs"
+                file={coverFile}
+                onChange={handleCoverPick}
+                accept={STORAGE_BUCKET_RULES.images.allowedExtensions}
+                maxSizeBytes={STORAGE_BUCKET_RULES.images.maxSizeBytes}
+                previewVariant="cover"
+                compressionPreset="cover"
+                existingPreviewUrl={editing?.cover_url ?? null}
+                existingFileLabel={editing?.cover_url ? 'Foto sampul tersimpan' : null}
+                markedForRemoval={removeCover}
+                onRemoveExisting={() => setRemoveCover(true)}
+                onUndoRemoveExisting={() => setRemoveCover(false)}
+                disabled={isPending || isCoverUploading}
+                uploadProgress={coverProgress}
+                onCancelUpload={cancelCoverUpload}
+                onReject={(msg) => toast.error(msg)}
+                emptyTitle="Pilih foto sampul"
               />
-              {coverPreview && !removeCover && (
-                <div className="flex items-center gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={coverPreview}
-                    alt="Pratinjau foto"
-                    className="h-16 w-24 rounded-md object-cover border border-border/60"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-[11px]"
-                    onClick={() => {
-                      setCoverFile(null);
-                      setCoverPreview(null);
-                      setRemoveCover(true);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
-                  >
-                    <Trash2 className="size-3 mr-1 text-destructive" />
-                    Hapus Foto
-                  </Button>
-                </div>
-              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <Input
                   maxLength={200}
@@ -960,12 +977,13 @@ export function EkstrakurikulerClient({
                 variant="outline"
                 size="sm"
                 className="h-9 text-xs"
+                disabled={isPending || isCoverUploading}
                 onClick={() => setIsFormOpen(false)}
               >
                 Batal
               </Button>
-              <Button type="submit" size="sm" className="h-9 text-xs" disabled={isPending}>
-                {isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Tambah Ekskul'}
+              <Button type="submit" size="sm" className="h-9 text-xs" disabled={isPending || isCoverUploading}>
+                {isCoverUploading ? 'Mengunggah…' : isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Tambah Ekskul'}
               </Button>
             </DialogFooter>
           </form>

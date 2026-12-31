@@ -57,7 +57,6 @@ import {
   MEETING_ATTENDANCE_STATUSES,
   type MeetingAttendanceStatus,
 } from '@/validations/meeting.schema';
-import { MeetingSubnav } from '../../_components/meeting-subnav';
 import { MeetingAttendancePrint } from './meeting-attendance-print';
 
 const STATUS_BADGE: Record<MeetingAttendanceStatus, string> = {
@@ -445,8 +444,6 @@ export function MeetingAttendanceClient({
             )}
           </div>
         </div>
-
-        <MeetingSubnav meetingId={meetingFilter !== 'all' ? meetingFilter : null} />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard

@@ -21,9 +21,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { compressImageClient } from '@/lib/images/compress-image-client';
+import type { UploadProgressState } from '@/lib/upload-with-progress';
 
 export interface AvatarPhotoPickerProps {
   src: string | null;
+  /** URL pratinjau instan lokal saat foto baru sedang diunggah. */
+  previewOverrideSrc?: string | null;
+  uploadProgress?: UploadProgressState | null;
+  /** Kompres foto avatar di browser (WebP maks. 512px <= 60 KB) sebelum dikirim. */
+  compressAvatar?: boolean;
   name: string;
   fallback: string;
   pending?: boolean;
@@ -39,6 +46,9 @@ export interface AvatarPhotoPickerProps {
 
 export function AvatarPhotoPicker({
   src,
+  previewOverrideSrc = null,
+  uploadProgress = null,
+  compressAvatar = true,
   name,
   fallback,
   pending = false,
@@ -50,6 +60,14 @@ export function AvatarPhotoPicker({
   onPreview,
   ariaLabel,
 }: AvatarPhotoPickerProps) {
+  const [compressing, setCompressing] = React.useState(false);
+  const displaySrc = previewOverrideSrc ?? src;
+  const isUploading =
+    uploadProgress?.phase === 'uploading' || uploadProgress?.phase === 'processing';
+  const isBusy = pending || isUploading || compressing;
+  const progressPercent = uploadProgress
+    ? Math.min(100, Math.max(0, Math.round(uploadProgress.percent)))
+    : 0;
   const galleryInputRef = React.useRef<HTMLInputElement | null>(null);
   const cameraInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -128,11 +146,25 @@ export function AvatarPhotoPicker({
     };
   }, [cameraOpen, stopStream]);
 
+  const emitOptimizedFile = async (file: File) => {
+    if (!compressAvatar) {
+      onSelectFile(file);
+      return;
+    }
+    setCompressing(true);
+    try {
+      const { file: optimized } = await compressImageClient(file, 'avatar');
+      onSelectFile(optimized);
+    } finally {
+      setCompressing(false);
+    }
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    onSelectFile(file);
+    void emitOptimizedFile(file);
   };
 
   const handleCameraClick = () => {
@@ -178,7 +210,7 @@ export function AvatarPhotoPicker({
         if (!blob) return;
         const file = new File([blob], 'kamera-foto.jpg', { type: 'image/jpeg' });
         closeCameraDialog();
-        onSelectFile(file);
+        void emitOptimizedFile(file);
       },
       'image/jpeg',
       0.9
@@ -194,7 +226,7 @@ export function AvatarPhotoPicker({
         avatarClassName
       )}
     >
-      {src && <AvatarImage src={src} alt={`Foto ${name}`} className="object-cover" />}
+      {displaySrc && <AvatarImage src={displaySrc} alt={`Foto ${name}`} className="object-cover" />}
       <AvatarFallback
         className={cn(
           size === 'lg'
@@ -211,7 +243,7 @@ export function AvatarPhotoPicker({
   return (
     <>
       <div className="relative shrink-0">
-        {src && onPreview ? (
+        {src && onPreview && !isUploading ? (
           <button
             type="button"
             onClick={onPreview}
@@ -224,14 +256,30 @@ export function AvatarPhotoPicker({
             </span>
           </button>
         ) : (
-          avatarEl
+          <div className="relative">
+            {avatarEl}
+            {isUploading && (
+              <div
+                aria-label={`Mengunggah foto ${progressPercent}%`}
+                className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-full bg-black/55 text-white backdrop-blur-[1px]"
+              >
+                {uploadProgress?.phase === 'processing' ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <span className="font-mono text-xs font-bold tabular-nums">
+                    {progressPercent}%
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              disabled={pending}
+              disabled={isBusy}
               aria-label={ariaLabel ?? (src ? `Ubah foto profil ${name}` : `Unggah foto profil ${name}`)}
               title={src ? 'Ubah foto profil' : 'Unggah foto profil'}
               className={cn(
@@ -239,7 +287,7 @@ export function AvatarPhotoPicker({
                 size === 'lg' ? 'size-8' : 'size-7'
               )}
             >
-              {pending ? (
+              {isBusy ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <Camera className="size-3.5" />
@@ -263,7 +311,7 @@ export function AvatarPhotoPicker({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={!src || pending}
+              disabled={!src || isBusy}
               className="cursor-pointer text-destructive focus:text-destructive"
               onClick={onRequestRemove}
             >

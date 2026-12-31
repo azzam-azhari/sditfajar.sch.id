@@ -48,7 +48,6 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate } from '@/lib/date';
 import type { MeetingSummaryOption, MeetingTeacherOption } from '@/lib/data/meeting';
-import { MeetingSubnav } from '../../_components/meeting-subnav';
 import { MeetingMinutePrint } from './meeting-minute-print';
 
 const MANUAL_OPTION = '__manual__';
@@ -272,8 +271,6 @@ export function MeetingMinutesClient({
             )}
           </div>
         </div>
-
-        <MeetingSubnav meetingId={meetingFilter !== 'all' ? meetingFilter : null} />
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="w-full sm:w-64">

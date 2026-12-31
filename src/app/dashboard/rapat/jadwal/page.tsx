@@ -19,32 +19,35 @@ export default async function JadwalRapatPage() {
   const { user, profile } = await requireRole(['super_admin', 'admin', 'guru']);
   const access = await getMeetingAccessContext(user.id, profile.role);
   const supabase = await createClient();
+  const activeYear = await getActiveAcademicYear();
 
   const [
-    activeYear,
     school,
     teachers,
     facilities,
-    { data: meetingRows },
+    meetingRes,
     { data: minuteRows },
     { data: attRows },
     { data: fuRows },
   ] = await Promise.all([
-    getActiveAcademicYear(),
     getSchoolPrintIdentity(),
     access.canManage ? getActiveTeachersWithPositions() : Promise.resolve([]),
     access.canManage ? getMeetingFacilityOptions() : Promise.resolve([]),
-    supabase
-      .from('school_meetings')
-      .select(
-        'id, academic_year_id, title, category, visibility, meeting_date, start_time, end_time, facility_id, location, leader_teacher_id, leader_name, agenda, status, notes, created_at, updated_at'
-      )
-      .order('meeting_date', { ascending: false })
-      .order('start_time', { ascending: false }),
+    activeYear
+      ? supabase
+          .from('school_meetings')
+          .select(
+            'id, academic_year_id, title, category, visibility, meeting_date, start_time, end_time, facility_id, location, leader_teacher_id, leader_name, agenda, status, notes, created_at, updated_at'
+          )
+          .eq('academic_year_id', activeYear.id)
+          .order('meeting_date', { ascending: false })
+          .order('start_time', { ascending: false })
+      : Promise.resolve({ data: [] }),
     supabase.from('meeting_minutes').select('meeting_id'),
     supabase.from('meeting_attendances').select('meeting_id, status'),
     supabase.from('meeting_follow_ups').select('meeting_id, status'),
   ]);
+  const meetingRows = meetingRes.data;
 
   const minuteSet = new Set((minuteRows ?? []).map((r) => r.meeting_id));
   const attCounts = new Map<string, { total: number; present: number }>();

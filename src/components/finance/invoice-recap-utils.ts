@@ -91,8 +91,9 @@ export function summarize(rows: RecapInvoice[], today: string): RecapSummary {
 }
 
 const csvCell = (v: string | number) => {
-  const s = String(v);
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  if (typeof v === 'number') return String(v);
+  const safe = /^[\s]*[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[";\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 /** YYYY-MM-DD -> DD/MM/YYYY (dikenali Excel lokal Indonesia sebagai tanggal). */

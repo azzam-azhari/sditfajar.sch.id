@@ -105,7 +105,7 @@ export default async function PrestasiPage(props: {
   const paths = data.flatMap((r) => (r.photo_path && isPathInFolder(r.photo_path, r.id) ? [r.photo_path] : []));
   const urls = new Map<string, string>();
   if (paths.length) {
-    const { data: signed } = await createAdminClient().storage.from('achievement-photos').createSignedUrls(paths, 3600);
+    const { data: signed } = await createAdminClient().storage.from('achievement-photos').createSignedUrls(paths, 300);
     for (const item of signed ?? []) if (item.path && item.signedUrl) urls.set(item.path, item.signedUrl);
   }
 

@@ -1,16 +1,16 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import { dbError, writeAudit, invalidIdError } from '@/lib/actions/helpers';
+import { dbError, expireTag, writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { type UserRole } from '@/constants/auth';
 import { roleHasAllPermissions } from '@/constants/permissions';
 import { ActionResult } from '@/types/action.types';
-import { revalidatePath, updateTag } from 'next/cache';
+import { revalidatePath } from 'next/cache';
 import { randomUUID } from 'crypto';
 import { newsPostSchema, NewsPostInput } from '@/validations/news.schema';
-import { contentMatchesMime, deleteStorageFile, uploadStorageFile, validateFileServer } from '@/lib/supabase/storage';
+import { contentMatchesMime, deleteStorageFile, isPathInFolder, uploadStorageFile, validateFileServer } from '@/lib/supabase/storage';
 import { compressNewsCoverBuffer, toWebpFilename } from '@/lib/images/compress-news-cover';
 
 const NEWS_STAFF_ROLES: UserRole[] = ['super_admin', 'admin', 'guru'];
@@ -37,14 +37,15 @@ async function uploadNewsCover(file: File, newsId: string): Promise<{ cover_url:
     buffer,
     webpName,
     mimeType,
-    buffer.byteLength
+    buffer.byteLength,
+    { skipCompression: true }
   );
   return { cover_url: res.publicUrl ?? '', cover_path: res.path };
 }
 
-/** Hanya berkas milik berita (prefix `news/`) yang boleh dihapus dari storage. */
-async function removeNewsCover(path: string | null | undefined) {
-  if (!path || !path.startsWith('news/')) return;
+/** Hanya berkas milik artikel berita terkait (`news/<id>/`) yang boleh dihapus dari storage. */
+async function removeNewsCover(newsId: string, path: string | null | undefined) {
+  if (!path || !isPathInFolder(path, `news/${newsId}`)) return;
   await deleteStorageFile('images', path).catch((err) =>
     console.warn('[Berita] Gagal menghapus cover lama:', err instanceof Error ? err.message : err)
   );
@@ -102,13 +103,13 @@ export async function createNewsAction(
     .single();
 
   if (error || !data) {
-    await removeNewsCover(coverValues.cover_path);
+    await removeNewsCover(id, coverValues.cover_path);
     return dbError(error, 'Gagal menyimpan artikel berita.');
   }
 
   await writeAudit('create_news_post', 'news_posts', data.id, { title: parsed.data.title, status: parsed.data.status });
 
-  updateTag('news');
+  expireTag('news');
   revalidatePath(NEWS_DASHBOARD_PATH);
   revalidatePath('/berita');
   return { success: true, data: { id: data.id }, message: 'Artikel berita berhasil disimpan.' };
@@ -181,7 +182,7 @@ export async function updateNewsAction(
     .select('id');
 
   if (error || !updated?.length) {
-    await removeNewsCover(coverValues.cover_path);
+    await removeNewsCover(id, coverValues.cover_path);
     return error
       ? dbError(error, 'Gagal memperbarui artikel berita.')
       : {
@@ -190,19 +191,19 @@ export async function updateNewsAction(
           code: 'FORBIDDEN',
         };
   }
-  if ('cover_path' in coverValues) await removeNewsCover(current.cover_path);
+  if ('cover_path' in coverValues) await removeNewsCover(id, current.cover_path);
 
   await writeAudit('update_news_post', 'news_posts', id, { title: parsed.data.title, status: parsed.data.status });
 
-  updateTag('news');
-  updateTag(`news:${parsed.data.slug}`);
+  expireTag('news');
+  expireTag(`news:${parsed.data.slug}`);
   revalidatePath(NEWS_DASHBOARD_PATH);
   revalidatePath(`${NEWS_DASHBOARD_PATH}/${id}/edit`);
   revalidatePath('/berita');
   revalidatePath(`/berita/${parsed.data.slug}`);
   revalidatePath(`/berita/${parsed.data.slug}/og.jpg`);
   if (current.slug && current.slug !== parsed.data.slug) {
-    updateTag(`news:${current.slug}`);
+    expireTag(`news:${current.slug}`);
     revalidatePath(`/berita/${current.slug}`);
     revalidatePath(`/berita/${current.slug}/og.jpg`);
   }
@@ -247,13 +248,13 @@ export async function deleteNewsAction(id: string): Promise<ActionResult<void>> 
       code: 'FORBIDDEN',
     };
   }
-  await removeNewsCover(current.cover_path);
+  await removeNewsCover(id, current.cover_path);
 
   await writeAudit('delete_news_post', 'news_posts', id);
 
-  updateTag('news');
+  expireTag('news');
   if (current.slug) {
-    updateTag(`news:${current.slug}`);
+    expireTag(`news:${current.slug}`);
     revalidatePath(`/berita/${current.slug}`);
     revalidatePath(`/berita/${current.slug}/og.jpg`);
   }

@@ -11,9 +11,11 @@ import {
   Save,
   X,
 } from 'lucide-react';
-import { uploadMyAvatarAction, removeMyAvatarAction } from '@/actions/profile.actions';
+import { removeMyAvatarAction } from '@/actions/profile.actions';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { UploadProgressBar } from '@/components/common/upload-progress-bar';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -333,8 +335,26 @@ export function ProfileSidebarCard({
   const [avatarPending, startAvatarTransition] = React.useTransition();
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = React.useState(false);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = React.useState<string | null>(null);
+  const avatarPreviewRef = React.useRef<string | null>(null);
+  const {
+    progress: avatarProgress,
+    isUploading: isAvatarUploading,
+    upload: uploadAvatar,
+    cancel: cancelAvatarUpload,
+  } = useUploadProgress();
 
-  const handleAvatarFileSelect = (file: File) => {
+  const clearAvatarPreview = React.useCallback(() => {
+    if (avatarPreviewRef.current) {
+      URL.revokeObjectURL(avatarPreviewRef.current);
+      avatarPreviewRef.current = null;
+    }
+    setAvatarPreviewUrl(null);
+  }, []);
+
+  React.useEffect(() => () => clearAvatarPreview(), [clearAvatarPreview]);
+
+  const handleAvatarFileSelect = async (file: File) => {
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
       return;
@@ -343,18 +363,31 @@ export function ProfileSidebarCard({
       toast.error('Ukuran foto maksimal 5 MB.');
       return;
     }
+    clearAvatarPreview();
+    const localUrl = URL.createObjectURL(file);
+    avatarPreviewRef.current = localUrl;
+    setAvatarPreviewUrl(localUrl);
+
     const formData = new FormData();
     formData.append('file', file);
-    startAvatarTransition(async () => {
-      const res = await uploadMyAvatarAction(formData);
-      if (res.success) {
-        onAvatarChange(res.data.avatar_url);
-        toast.success(res.message ?? 'Foto profil berhasil diperbarui.');
-        router.refresh();
-      } else {
-        toast.error(res.error);
-      }
+    const res = await uploadAvatar<{ avatar_url: string }>('/api/uploads/my-avatar', formData, {
+      fileName: file.name,
+      uploadingLabel: 'Mengunggah foto profil…',
+      processingLabel: 'Menyimpan foto profil…',
     });
+
+    clearAvatarPreview();
+    if (res.cancelled) {
+      toast.info('Unggahan foto profil dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      onAvatarChange(res.data.avatar_url);
+      toast.success(res.message ?? 'Foto profil berhasil diperbarui.');
+      router.refresh();
+    } else {
+      toast.error(res.error);
+    }
   };
 
   const handleRemoveAvatar = () => {
@@ -384,15 +417,30 @@ export function ProfileSidebarCard({
               <AvatarPhotoPicker
                 size="lg"
                 src={avatarUrl}
+                previewOverrideSrc={avatarPreviewUrl}
+                uploadProgress={avatarProgress}
                 name={name}
                 fallback={getInitials(name)}
-                pending={avatarPending}
+                pending={avatarPending || isAvatarUploading}
                 onSelectFile={handleAvatarFileSelect}
                 onRequestRemove={() => setConfirmRemoveOpen(true)}
                 onPreview={avatarUrl ? () => setPreviewOpen(true) : undefined}
                 ariaLabel={avatarUrl ? 'Kelola foto profil' : 'Unggah foto profil'}
               />
             </div>
+
+            {avatarProgress && (
+              <div className="mt-3 w-full text-left">
+                <UploadProgressBar
+                  compact
+                  progress={avatarProgress}
+                  onCancel={() => {
+                    cancelAvatarUpload();
+                    clearAvatarPreview();
+                  }}
+                />
+              </div>
+            )}
 
             <div className="mt-3 w-full space-y-1">
               <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground leading-snug break-words">

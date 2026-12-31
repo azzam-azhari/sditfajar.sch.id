@@ -347,6 +347,16 @@
   }
 }
 
+/* Animasi kilau halus untuk progress bar unggahan berkas */
+@keyframes upload-progress-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
 @layer utilities {
   .animate-math-float {
     animation: math-float 3s ease-in-out infinite;
@@ -381,6 +391,9 @@
   }
   .animate-wheel-winner-pop {
     animation: wheel-winner-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-upload-shimmer {
+    animation: upload-progress-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
   /* Tombol 3D halus berbasis box-shadow ledge (bebas sudut patah/miter border) */
@@ -504,7 +517,8 @@
   .animate-group-card-in,
   .animate-group-member-in,
   .animate-wheel-pointer-kick,
-  .animate-wheel-winner-pop {
+  .animate-wheel-winner-pop,
+  .animate-upload-shimmer {
     animation: none !important;
   }
   .game-btn-3d {

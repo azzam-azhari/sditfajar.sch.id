@@ -57,7 +57,7 @@ const optionalTime = (label: string) =>
 
 export const teacherDutySchema = z
   .object({
-    academic_year_id: uuid,
+    academic_year_id: uuid.optional(),
     day_of_week: z
       .number()
       .int('Hari harus berupa bilangan bulat.')

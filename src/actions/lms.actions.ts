@@ -43,8 +43,8 @@ async function uploadLmsFile(file: File | null, folder: string): Promise<string 
   return uploaded.path;
 }
 
-async function removeLmsFile(path: string | null | undefined): Promise<void> {
-  if (!path) return;
+async function removeLmsFile(path: string | null | undefined, expectedFolder: string): Promise<void> {
+  if (!path || !isPathInFolder(path, expectedFolder)) return;
   await deleteStorageFile('lms-files', path).catch((err) =>
     console.warn('[LMS] Gagal menghapus berkas lama:', err instanceof Error ? err.message : err)
   );
@@ -52,6 +52,26 @@ async function removeLmsFile(path: string | null | undefined): Promise<void> {
 
 function hasFile(file: File | null): file is File {
   return Boolean(file && file.size > 0);
+}
+
+async function resolveActiveSemesterId(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<string | ActionError> {
+  const { data } = await supabase
+    .from('semesters')
+    .select('id, academic_years!inner(is_active)')
+    .eq('is_active', true)
+    .eq('academic_years.is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!data?.id) {
+    return {
+      success: false,
+      error: 'Belum ada semester aktif. Hubungi admin untuk mengaktifkan periode.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+  return data.id;
 }
 
 // ============================================================================
@@ -67,18 +87,31 @@ export async function createMaterialAction(input: MaterialInput, file: File | nu
     return { success: false, error: 'Isi teks, tautan/video, atau berkas materi wajib diisi.', code: 'VALIDATION_ERROR' };
   }
 
+  const materialFolder = `materials/${parsed.data.classroom_id}`;
   let filePath: string | null = null;
-  try {
-    filePath = await uploadLmsFile(file, `materials/${parsed.data.classroom_id}`);
-  } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+  if (hasFile(file)) {
+    if (!(await allowRequest('lmsUpload', teacher.userId))) {
+      return rateLimitedError('Terlalu banyak unggahan berkas LMS. Silakan coba lagi beberapa saat lagi.');
+    }
+    try {
+      filePath = await uploadLmsFile(file, materialFolder);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+    }
   }
 
   const supabase = await createClient();
+  const activeSemesterId = await resolveActiveSemesterId(supabase);
+  if (typeof activeSemesterId !== 'string') {
+    await removeLmsFile(filePath, materialFolder);
+    return activeSemesterId;
+  }
+
   const { data, error } = await supabase
     .from('materials')
     .insert({
       ...parsed.data,
+      semester_id: activeSemesterId,
       teacher_id: teacher.teacherId,
       file_path: filePath,
       published_at: parsed.data.status === 'published' ? new Date().toISOString() : null,
@@ -86,7 +119,7 @@ export async function createMaterialAction(input: MaterialInput, file: File | nu
     .select('id')
     .single();
   if (error || !data) {
-    await removeLmsFile(filePath);
+    await removeLmsFile(filePath, materialFolder);
     return dbError(error, 'Gagal menyimpan materi. Pastikan Anda mengampu kelas dan mapel tersebut.');
   }
   await writeAudit('create_material', 'materials', data.id, { status: parsed.data.status });
@@ -99,12 +132,13 @@ export async function updateMaterialAction(input: MaterialUpdateInput, file: Fil
   if ('success' in teacher) return teacher;
   const parsed = materialUpdateSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
-  const { id, remove_file, ...fields } = parsed.data;
+  const { id, remove_file, semester_id: _ignoredSemesterId, ...fields } = parsed.data;
+  void _ignoredSemesterId;
 
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from('materials')
-    .select('file_path, status, published_at')
+    .select('classroom_id, file_path, status, published_at')
     .eq('id', id)
     .eq('teacher_id', teacher.teacherId)
     .maybeSingle();
@@ -115,11 +149,18 @@ export async function updateMaterialAction(input: MaterialUpdateInput, file: Fil
     return { success: false, error: 'Isi teks, tautan/video, atau berkas materi wajib diisi.', code: 'VALIDATION_ERROR' };
   }
 
+  const nextFolder = `materials/${fields.classroom_id}`;
+  const prevFolder = `materials/${existing.classroom_id}`;
   let newPath: string | null = null;
-  try {
-    newPath = await uploadLmsFile(file, `materials/${fields.classroom_id}`);
-  } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+  if (hasFile(file)) {
+    if (!(await allowRequest('lmsUpload', teacher.userId))) {
+      return rateLimitedError('Terlalu banyak unggahan berkas LMS. Silakan coba lagi beberapa saat lagi.');
+    }
+    try {
+      newPath = await uploadLmsFile(file, nextFolder);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+    }
   }
   const filePath = newPath ?? (remove_file ? null : existing.file_path);
 
@@ -134,10 +175,10 @@ export async function updateMaterialAction(input: MaterialUpdateInput, file: Fil
     .eq('id', id)
     .select('id');
   if (error || !data?.length) {
-    await removeLmsFile(newPath);
+    await removeLmsFile(newPath, nextFolder);
     return error ? dbError(error, 'Gagal memperbarui materi.') : { success: false, error: 'Materi tidak dapat diubah.', code: 'FORBIDDEN' };
   }
-  if (existing.file_path && existing.file_path !== filePath) await removeLmsFile(existing.file_path);
+  if (existing.file_path && existing.file_path !== filePath) await removeLmsFile(existing.file_path, prevFolder);
   await writeAudit('update_material', 'materials', id, { status: fields.status });
   revalidateDashboards();
   return { success: true, data: undefined, message: 'Materi berhasil diperbarui.' };
@@ -182,10 +223,10 @@ export async function deleteMaterialAction(id: string): Promise<VoidResult> {
     .delete()
     .eq('id', parsed.data)
     .eq('teacher_id', teacher.teacherId)
-    .select('file_path');
+    .select('file_path, classroom_id');
   if (error) return dbError(error, 'Gagal menghapus materi.');
   if (!data?.length) return { success: false, error: 'Materi tidak ditemukan.', code: 'NOT_FOUND' };
-  await removeLmsFile(data[0].file_path);
+  await removeLmsFile(data[0].file_path, `materials/${data[0].classroom_id}`);
   await writeAudit('delete_material', 'materials', parsed.data, {});
   revalidateDashboards();
   return { success: true, data: undefined, message: 'Materi berhasil dihapus.' };
@@ -210,17 +251,30 @@ export async function createAssignmentAction(input: AssignmentInput, file: File 
   const deadlineError = publishDeadlineError(parsed.data.status, parsed.data.due_at);
   if (deadlineError) return deadlineError;
 
+  const assignmentFolder = `assignments/${parsed.data.classroom_id}`;
   let filePath: string | null = null;
-  try {
-    filePath = await uploadLmsFile(file, `assignments/${parsed.data.classroom_id}`);
-  } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+  if (hasFile(file)) {
+    if (!(await allowRequest('lmsUpload', teacher.userId))) {
+      return rateLimitedError('Terlalu banyak unggahan berkas LMS. Silakan coba lagi beberapa saat lagi.');
+    }
+    try {
+      filePath = await uploadLmsFile(file, assignmentFolder);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+    }
   }
   const supabase = await createClient();
+  const activeSemesterId = await resolveActiveSemesterId(supabase);
+  if (typeof activeSemesterId !== 'string') {
+    await removeLmsFile(filePath, assignmentFolder);
+    return activeSemesterId;
+  }
+
   const { data, error } = await supabase
     .from('assignments')
     .insert({
       ...parsed.data,
+      semester_id: activeSemesterId,
       late_tolerance_minutes: parsed.data.allow_late_submission ? parsed.data.late_tolerance_minutes : null,
       teacher_id: teacher.teacherId,
       file_path: filePath,
@@ -228,7 +282,7 @@ export async function createAssignmentAction(input: AssignmentInput, file: File 
     .select('id')
     .single();
   if (error || !data) {
-    await removeLmsFile(filePath);
+    await removeLmsFile(filePath, assignmentFolder);
     return dbError(error, 'Gagal membuat tugas. Pastikan Anda mengampu kelas dan mapel tersebut.');
   }
   await writeAudit('create_assignment', 'assignments', data.id, { status: parsed.data.status, max_score: parsed.data.max_score });
@@ -241,12 +295,13 @@ export async function updateAssignmentAction(input: AssignmentUpdateInput, file:
   if ('success' in teacher) return teacher;
   const parsed = assignmentUpdateSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
-  const { id, remove_file, ...fields } = parsed.data;
+  const { id, remove_file, semester_id: _ignoredSemesterId, ...fields } = parsed.data;
+  void _ignoredSemesterId;
 
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from('assignments')
-    .select('file_path, status')
+    .select('classroom_id, file_path, status')
     .eq('id', id)
     .eq('teacher_id', teacher.teacherId)
     .maybeSingle();
@@ -257,11 +312,18 @@ export async function updateAssignmentAction(input: AssignmentUpdateInput, file:
     if (deadlineError) return deadlineError;
   }
 
+  const nextFolder = `assignments/${fields.classroom_id}`;
+  const prevFolder = `assignments/${existing.classroom_id}`;
   let newPath: string | null = null;
-  try {
-    newPath = await uploadLmsFile(file, `assignments/${fields.classroom_id}`);
-  } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+  if (hasFile(file)) {
+    if (!(await allowRequest('lmsUpload', teacher.userId))) {
+      return rateLimitedError('Terlalu banyak unggahan berkas LMS. Silakan coba lagi beberapa saat lagi.');
+    }
+    try {
+      newPath = await uploadLmsFile(file, nextFolder);
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
+    }
   }
   const filePath = newPath ?? (remove_file ? null : existing.file_path);
 
@@ -275,10 +337,10 @@ export async function updateAssignmentAction(input: AssignmentUpdateInput, file:
     .eq('id', id)
     .select('id');
   if (error || !data?.length) {
-    await removeLmsFile(newPath);
+    await removeLmsFile(newPath, nextFolder);
     return error ? dbError(error, 'Gagal memperbarui tugas.') : { success: false, error: 'Tugas tidak dapat diubah.', code: 'FORBIDDEN' };
   }
-  if (existing.file_path && existing.file_path !== filePath) await removeLmsFile(existing.file_path);
+  if (existing.file_path && existing.file_path !== filePath) await removeLmsFile(existing.file_path, prevFolder);
   await writeAudit('update_assignment', 'assignments', id, { status: fields.status, max_score: fields.max_score });
   revalidateDashboards();
   return { success: true, data: undefined, message: 'Tugas berhasil diperbarui.' };
@@ -321,10 +383,10 @@ export async function deleteAssignmentAction(id: string): Promise<VoidResult> {
     .delete()
     .eq('id', parsed.data)
     .eq('teacher_id', teacher.teacherId)
-    .select('file_path');
+    .select('file_path, classroom_id');
   if (error) return dbError(error, 'Gagal menghapus tugas.');
   if (!data?.length) return { success: false, error: 'Tugas tidak ditemukan.', code: 'NOT_FOUND' };
-  await removeLmsFile(data[0].file_path);
+  await removeLmsFile(data[0].file_path, `assignments/${data[0].classroom_id}`);
   await writeAudit('delete_assignment', 'assignments', parsed.data, {});
   revalidateDashboards();
   return { success: true, data: undefined, message: 'Tugas berhasil dihapus.' };
@@ -358,9 +420,10 @@ export async function submitAssignmentAction(input: SubmissionInput, file: File 
     return { success: false, error: 'Jawaban teks atau berkas wajib diisi.', code: 'VALIDATION_ERROR' };
   }
 
+  const submissionFolder = `submissions/${parsed.data.assignment_id}/${student.id}`;
   let newPath: string | null = null;
   try {
-    newPath = await uploadLmsFile(file, `submissions/${parsed.data.assignment_id}/${student.id}`);
+    newPath = await uploadLmsFile(file, submissionFolder);
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
   }
@@ -380,10 +443,10 @@ export async function submitAssignmentAction(input: SubmissionInput, file: File 
     .select('id, status')
     .single();
   if (error || !data) {
-    await removeLmsFile(newPath);
+    await removeLmsFile(newPath, submissionFolder);
     return dbError(error, 'Gagal mengumpulkan tugas.');
   }
-  if (newPath && existing?.file_path) await removeLmsFile(existing.file_path);
+  if (newPath && existing?.file_path) await removeLmsFile(existing.file_path, submissionFolder);
   revalidateDashboards();
   return {
     success: true,
@@ -421,11 +484,14 @@ export async function saveFinalGradeAction(input: FinalGradeInput): Promise<IdRe
   const parsed = finalGradeSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const supabase = await createClient();
+  const activeSemesterId = await resolveActiveSemesterId(supabase);
+  if (typeof activeSemesterId !== 'string') return activeSemesterId;
+
   const scope = {
     student_id: parsed.data.student_id,
     subject_id: parsed.data.subject_id,
     classroom_id: parsed.data.classroom_id,
-    semester_id: parsed.data.semester_id,
+    semester_id: activeSemesterId,
   };
   const { data: existing } = await supabase
     .from('grades')
@@ -471,15 +537,18 @@ export async function createScheduleAction(input: ScheduleInput): Promise<IdResu
   await requireRole(['admin', 'super_admin']);
   const parsed = scheduleSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
-  const { semester_id, ...fields } = parsed.data;
+  const { semester_id: _ignoredSemesterId, ...fields } = parsed.data;
+  void _ignoredSemesterId;
+  const supabase = await createClient();
+  const activeSemesterId = await resolveActiveSemesterId(supabase);
+  if (typeof activeSemesterId !== 'string') return activeSemesterId;
   const missing = await ensureTeachingAssignment({
     teacher_id: fields.teacher_id,
     subject_id: fields.subject_id,
     classroom_id: fields.classroom_id,
-    semester_id,
+    semester_id: activeSemesterId,
   });
   if (missing) return missing;
-  const supabase = await createClient();
   const { data, error } = await supabase.from('schedules').insert(fields).select('id').single();
   if (error || !data) return dbError(error, 'Gagal menyimpan jadwal.');
   await writeAudit('create_schedule', 'schedules', data.id, { day_of_week: fields.day_of_week, facility_id: fields.facility_id });
@@ -492,15 +561,18 @@ export async function updateScheduleAction(input: ScheduleUpdateInput): Promise<
   await requireRole(['admin', 'super_admin']);
   const parsed = scheduleUpdateSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
-  const { id, semester_id, ...fields } = parsed.data;
+  const { id, semester_id: _ignoredSemesterId, ...fields } = parsed.data;
+  void _ignoredSemesterId;
+  const supabase = await createClient();
+  const activeSemesterId = await resolveActiveSemesterId(supabase);
+  if (typeof activeSemesterId !== 'string') return activeSemesterId;
   const missing = await ensureTeachingAssignment({
     teacher_id: fields.teacher_id,
     subject_id: fields.subject_id,
     classroom_id: fields.classroom_id,
-    semester_id,
+    semester_id: activeSemesterId,
   });
   if (missing) return missing;
-  const supabase = await createClient();
   const { data, error } = await supabase.from('schedules').update(fields).eq('id', id).select('id');
   if (error) return dbError(error, 'Gagal memperbarui jadwal.');
   if (!data?.length) return { success: false, error: 'Jadwal tidak ditemukan.', code: 'NOT_FOUND' };
@@ -618,21 +690,22 @@ export async function getLmsFileUrlAction(input: LmsFileRequest): Promise<Action
   )[parsed.data.kind];
 
   const supabase = await createClient();
-  const columns = parsed.data.kind === 'submission' ? 'file_path, assignment_id, student_id' : 'file_path';
+  const columns =
+    parsed.data.kind === 'submission' ? 'file_path, assignment_id, student_id' : 'file_path, classroom_id';
   const { data } = await supabase.from(table).select(columns).eq('id', parsed.data.id).maybeSingle<{
     file_path: string | null;
     assignment_id?: string;
     student_id?: string;
+    classroom_id?: string;
   }>();
   if (!data?.file_path) return { success: false, error: 'Berkas tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
-  // Murid dapat mengubah file_path pengumpulannya sendiri, jadi path harus berada di folder
-  // pengumpulan miliknya. Materi/tugas (ditulis guru) cukup dibatasi ke foldernya masing-masing.
+  // Batasi path ke folder pemilik/kelas yang sesuai sebelum membuat signed URL dengan admin client.
   const folder =
     parsed.data.kind === 'submission'
       ? `submissions/${data.assignment_id}/${data.student_id}`
       : parsed.data.kind === 'material'
-        ? 'materials'
-        : 'assignments';
+        ? `materials/${data.classroom_id}`
+        : `assignments/${data.classroom_id}`;
   if (!isPathInFolder(data.file_path, folder)) {
     return { success: false, error: 'Berkas tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
   }

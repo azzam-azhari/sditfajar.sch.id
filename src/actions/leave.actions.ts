@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
+import { createAdminSignedUrl, deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { dbError, validationError, writeAudit, invalidIdError } from '@/lib/actions/helpers';
 import type { ActionError, ActionResult } from '@/types/action.types';
@@ -175,8 +175,10 @@ export async function getLeaveAttachmentUrlAction(id: string): Promise<ActionRes
   const invalidId = invalidIdError(id);
   if (invalidId) return invalidId;
   const supabase = await createClient();
-  const { data } = await supabase.from('teacher_leave_requests').select('attachment_path').eq('id', id).maybeSingle();
-  if (!data?.attachment_path) return { success: false, error: 'Lampiran tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
+  const { data } = await supabase.from('teacher_leave_requests').select('attachment_path, teacher_id').eq('id', id).maybeSingle();
+  if (!data?.attachment_path || !data.teacher_id || !isPathInFolder(data.attachment_path, data.teacher_id)) {
+    return { success: false, error: 'Lampiran tidak ditemukan atau Anda tidak memiliki akses.', code: 'NOT_FOUND' };
+  }
   try {
     const url = await createAdminSignedUrl(BUCKET, data.attachment_path, 300);
     return { success: true, data: { url } };

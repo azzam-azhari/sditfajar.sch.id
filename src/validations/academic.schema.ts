@@ -30,7 +30,7 @@ export const classLevelSchema = z.object({
 
 export const classroomSchema = z.object({
   class_id: z.guid('Tingkat kelas wajib dipilih'),
-  academic_year_id: z.guid('Tahun ajaran wajib dipilih'),
+  academic_year_id: z.guid('Tahun ajaran wajib dipilih').optional(),
   name: z.string().min(2, 'Nama rombel minimal 2 karakter (misal: 1-A Abu Bakar)'),
   is_active: z.boolean().default(true),
   homeroom_teacher_id: z.guid('Wali kelas tidak valid').nullable().optional(),
@@ -49,7 +49,7 @@ export const teachingAssignmentSchema = z.object({
   teacher_id: z.guid('Guru pengampu wajib dipilih'),
   subject_id: z.guid('Mata pelajaran wajib dipilih'),
   classroom_id: z.guid('Rombel wajib dipilih'),
-  semester_id: z.guid('Semester wajib dipilih'),
+  semester_id: z.guid('Semester wajib dipilih').optional(),
 });
 
 export const cloneClassroomsSchema = z

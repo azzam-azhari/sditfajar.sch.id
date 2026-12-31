@@ -19,10 +19,14 @@ import {
 } from 'lucide-react';
 import { StatCard } from '@/components/common/stat-card';
 import { SearchInput } from '@/components/common/search-input';
+import { FileDropzone } from '@/components/common/file-dropzone';
+import { UploadProgressBar } from '@/components/common/upload-progress-bar';
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { useTablePagination } from '@/hooks/use-table-pagination';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -128,6 +132,7 @@ interface ProductFormState {
   is_active: boolean;
   is_published: boolean;
   hasFile: boolean;
+  existingCoverUrl: string | null;
 }
 
 const BLANK_FORM: ProductFormState = {
@@ -145,6 +150,7 @@ const BLANK_FORM: ProductFormState = {
   is_active: true,
   is_published: false,
   hasFile: false,
+  existingCoverUrl: null,
 };
 
 export function CooperativeStockClient({
@@ -174,6 +180,13 @@ export function CooperativeStockClient({
   const [cover, setCover] = React.useState<File | null>(null);
   const [digital, setDigital] = React.useState<File | null>(null);
   const [toDelete, setToDelete] = React.useState<CooperativeProductRow | null>(null);
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadProduct,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
 
   const update = <K extends keyof ProductFormState>(k: K, v: ProductFormState[K]) =>
     setForm((prev) => ({ ...prev, [k]: v }));
@@ -253,6 +266,7 @@ export function CooperativeStockClient({
     setForm(BLANK_FORM);
     setCover(null);
     setDigital(null);
+    resetUpload();
     setDialogOpen(true);
   };
 
@@ -272,14 +286,17 @@ export function CooperativeStockClient({
       is_active: p.is_active,
       is_published: p.is_published,
       hasFile: Boolean(p.file_path),
+      existingCoverUrl: p.cover_url,
     });
     setCover(null);
     setDigital(null);
+    resetUpload();
     setDialogOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     const payload = {
       product_code: form.product_code.trim() || null,
       title: form.title,
@@ -298,11 +315,51 @@ export function CooperativeStockClient({
       is_published: form.is_published,
     };
 
+    const hasDigitalUpload = form.product_type === 'digital' && Boolean(digital);
+    if (cover || hasDigitalUpload) {
+      const formData = new FormData();
+      formData.append(
+        'payload',
+        JSON.stringify(
+          form.id
+            ? { mode: 'update', values: { ...payload, id: form.id } }
+            : { mode: 'create', values: payload }
+        )
+      );
+      if (cover) formData.append('cover', cover);
+      if (hasDigitalUpload && digital) formData.append('digital', digital);
+
+      const labelName = [cover?.name, hasDigitalUpload ? digital?.name : null]
+        .filter(Boolean)
+        .join(', ');
+      const res = await uploadProduct<{ id: string } | void>(
+        '/api/uploads/marketplace-product',
+        formData,
+        {
+          fileName: labelName,
+          uploadingLabel: 'Mengunggah berkas produk…',
+          processingLabel: 'Menyimpan produk…',
+        }
+      );
+      if (res.cancelled) {
+        toast.info('Unggahan berkas produk dibatalkan.');
+        return;
+      }
+      if (res.success) {
+        toast.success(res.message ?? 'Berhasil disimpan.');
+        setDialogOpen(false);
+        router.refresh();
+      } else {
+        toast.error(res.error ?? 'Terjadi kesalahan.');
+      }
+      return;
+    }
+
     runAction(
       () =>
         form.id
-          ? updateProductAction({ ...payload, id: form.id }, cover, digital)
-          : createProductAction(payload, cover, digital),
+          ? updateProductAction({ ...payload, id: form.id }, null, null)
+          : createProductAction(payload, null, null),
       () => setDialogOpen(false)
     );
   };
@@ -381,53 +438,54 @@ export function CooperativeStockClient({
 
           {/* Tab 1: Produk & Stok */}
           <TabsContent value="produk" className="space-y-4">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_170px_130px_130px_175px]">
+            <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_172px_136px_148px_180px]">
               <SearchInput
                 value={search}
                 onValueChange={setSearch}
                 placeholder="Cari kode atau nama produk..."
+                containerClassName="sm:col-span-2 lg:col-span-1"
               />
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder="Kategori" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua Kategori</SelectItem>
+                  <SelectItem value="all" className="text-xs">Semua Kategori</SelectItem>
                   {COOPERATIVE_CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
+                    <SelectItem key={cat} value={cat} className="text-xs">
                       {COOPERATIVE_CATEGORY_LABELS[cat]}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Select value={typeFilter} onValueChange={setTypeFilter}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder="Jenis" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua Jenis</SelectItem>
-                  <SelectItem value="physical">Fisik</SelectItem>
-                  <SelectItem value="digital">Digital</SelectItem>
+                  <SelectItem value="all" className="text-xs">Semua Jenis</SelectItem>
+                  <SelectItem value="physical" className="text-xs">Fisik</SelectItem>
+                  <SelectItem value="digital" className="text-xs">Digital</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua Status</SelectItem>
-                  <SelectItem value="active">Aktif</SelectItem>
-                  <SelectItem value="inactive">Nonaktif</SelectItem>
+                  <SelectItem value="all" className="text-xs">Semua Status</SelectItem>
+                  <SelectItem value="active" className="text-xs">Aktif</SelectItem>
+                  <SelectItem value="inactive" className="text-xs">Nonaktif</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={publishFilter} onValueChange={setPublishFilter}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-9 w-full text-xs">
                   <SelectValue placeholder="Marketplace" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Semua Visibilitas</SelectItem>
-                  <SelectItem value="published">Tampil di Publik</SelectItem>
-                  <SelectItem value="internal">Khusus Koperasi</SelectItem>
+                  <SelectItem value="all" className="text-xs">Semua Visibilitas</SelectItem>
+                  <SelectItem value="published" className="text-xs">Tampil di Publik</SelectItem>
+                  <SelectItem value="internal" className="text-xs">Khusus Koperasi</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -746,7 +804,7 @@ export function CooperativeStockClient({
         </Tabs>
 
         {/* Dialog Tambah / Edit Produk */}
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <Dialog open={dialogOpen} onOpenChange={(next) => !(isPending || isUploading) && setDialogOpen(next)}>
           <DialogContent className="p-0 gap-0 overflow-hidden sm:max-w-2xl">
             <form onSubmit={handleSubmit} className="flex flex-col">
               <DialogHeader className="border-b px-5 py-4">
@@ -892,45 +950,65 @@ export function CooperativeStockClient({
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-1.5 rounded-lg border bg-muted/20 p-3">
-                    <Label htmlFor="kop-file">
-                      Berkas Digital {form.hasFile ? '(kosongkan untuk mempertahankan)' : '(wajib PDF/EPUB maks. 10 MB)'}
+                  <div className="space-y-1.5 rounded-xl border bg-muted/20 p-3">
+                    <Label htmlFor="kop-file" className="text-xs">
+                      Berkas Digital {form.hasFile ? '(opsional untuk mengganti)' : '(wajib PDF/EPUB maks. 10 MB)'}
                     </Label>
-                    <Input
+                    <FileDropzone
                       id="kop-file"
-                      type="file"
-                      accept=".pdf,.epub"
-                      onChange={(e) => setDigital(e.target.files?.[0] ?? null)}
+                      file={digital}
+                      onChange={(next) => {
+                        resetUpload();
+                        setDigital(next);
+                      }}
+                      accept={STORAGE_BUCKET_RULES['marketplace-files'].allowedExtensions}
+                      maxSizeBytes={STORAGE_BUCKET_RULES['marketplace-files'].maxSizeBytes}
+                      existingFileLabel={form.hasFile ? 'Berkas digital tersimpan' : null}
+                      disabled={isPending || isUploading}
+                      onReject={(msg) => toast.error(msg)}
+                      emptyTitle="Pilih berkas digital (PDF/EPUB)"
                     />
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>Status di Koperasi *</Label>
-                    <Select
-                      value={form.is_active ? 'active' : 'inactive'}
-                      onValueChange={(v) => update('is_active', v === 'active')}
-                    >
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="active">Aktif</SelectItem>
-                        <SelectItem value="inactive">Nonaktif</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="kop-cover">Foto / Cover Produk (opsional)</Label>
-                    <Input
-                      id="kop-cover"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(e) => setCover(e.target.files?.[0] ?? null)}
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Status di Koperasi *</Label>
+                  <Select
+                    value={form.is_active ? 'active' : 'inactive'}
+                    onValueChange={(v) => update('is_active', v === 'active')}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">Aktif</SelectItem>
+                      <SelectItem value="inactive">Nonaktif</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="kop-cover" className="text-xs">Foto / Cover Produk (opsional)</Label>
+                  <FileDropzone
+                    id="kop-cover"
+                    file={cover}
+                    onChange={(next) => {
+                      resetUpload();
+                      setCover(next);
+                    }}
+                    accept={STORAGE_BUCKET_RULES.images.allowedExtensions}
+                    maxSizeBytes={STORAGE_BUCKET_RULES.images.maxSizeBytes}
+                    previewVariant="cover"
+                    compressionPreset="cover"
+                    existingPreviewUrl={form.existingCoverUrl}
+                    existingFileLabel={form.existingCoverUrl ? 'Foto produk tersimpan' : null}
+                    disabled={isPending || isUploading}
+                    onReject={(msg) => toast.error(msg)}
+                    emptyTitle="Pilih foto cover produk"
+                  />
+                </div>
+
+                <UploadProgressBar progress={uploadProgress} onCancel={cancelUpload} />
 
                 <div className="space-y-1.5">
                   <Label htmlFor="kop-desc">Deskripsi</Label>
@@ -966,12 +1044,13 @@ export function CooperativeStockClient({
                 <Button
                   type="button"
                   variant="outline"
+                  disabled={isPending || isUploading}
                   onClick={() => setDialogOpen(false)}
                 >
                   Batal
                 </Button>
-                <Button type="submit" disabled={isPending}>
-                  {isPending ? 'Menyimpan...' : 'Simpan'}
+                <Button type="submit" disabled={isPending || isUploading}>
+                  {isUploading ? 'Mengunggah…' : isPending ? 'Menyimpan...' : 'Simpan'}
                 </Button>
               </DialogFooter>
             </form>

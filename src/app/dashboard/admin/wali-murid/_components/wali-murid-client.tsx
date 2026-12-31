@@ -21,6 +21,8 @@ import {
 import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
 import { SearchInput } from '@/components/common/search-input';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
+import { UploadProgressBar } from '@/components/common/upload-progress-bar';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
@@ -75,7 +77,6 @@ import {
   removeParentAvatarAction,
   unlinkParentStudentAction,
   updateParentAction,
-  updateParentAvatarAction,
   updateParentPasswordAction,
   updateParentStudentLinkAction,
 } from '@/actions/parent.actions';
@@ -336,7 +337,30 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     });
   };
 
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = React.useState<string | null>(null);
+  const avatarPreviewRef = React.useRef<string | null>(null);
+  const {
+    progress: avatarProgress,
+    isUploading: isAvatarUploading,
+    upload: uploadAvatar,
+    cancel: cancelAvatarUpload,
+    reset: resetAvatarUpload,
+  } = useUploadProgress();
+
+  const clearAvatarPreview = React.useCallback(() => {
+    if (avatarPreviewRef.current) {
+      URL.revokeObjectURL(avatarPreviewRef.current);
+      avatarPreviewRef.current = null;
+    }
+    setAvatarPreviewUrl(null);
+  }, []);
+
+  React.useEffect(() => () => clearAvatarPreview(), [clearAvatarPreview]);
+
   const closeEdit = () => {
+    if (isAvatarUploading) return;
+    clearAvatarPreview();
+    resetAvatarUpload();
     setShowPassword(false);
     setConfirmRemoveAvatar(false);
     setEditErrors({});
@@ -344,7 +368,7 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
     setAvatarUrl(null);
   };
 
-  const handleAvatarFileSelect = (file: File) => {
+  const handleAvatarFileSelect = async (file: File) => {
     if (!editForm) return;
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
@@ -355,16 +379,32 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
       return;
     }
     const targetId = editForm.id;
-    startAvatarTransition(async () => {
-      const res = await updateParentAvatarAction(targetId, file);
-      if (res.success) {
-        setAvatarUrl(res.data.avatar_url);
-        toast.success(res.message ?? 'Foto profil wali berhasil diperbarui.');
-        router.refresh();
-      } else {
-        toast.error(res.error);
-      }
+    clearAvatarPreview();
+    const localUrl = URL.createObjectURL(file);
+    avatarPreviewRef.current = localUrl;
+    setAvatarPreviewUrl(localUrl);
+
+    const formData = new FormData();
+    formData.append('parentId', targetId);
+    formData.append('file', file);
+    const res = await uploadAvatar<{ avatar_url: string }>('/api/uploads/parent-avatar', formData, {
+      fileName: file.name,
+      uploadingLabel: 'Mengunggah foto wali…',
+      processingLabel: 'Menyimpan foto wali…',
     });
+
+    clearAvatarPreview();
+    if (res.cancelled) {
+      toast.info('Unggahan foto profil dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      setAvatarUrl(res.data.avatar_url);
+      toast.success(res.message ?? 'Foto profil wali berhasil diperbarui.');
+      router.refresh();
+    } else {
+      toast.error(res.error);
+    }
   };
 
   const handleRemoveAvatar = () => {
@@ -751,52 +791,64 @@ export function WaliMuridClient({ parents, students, total, page, pageSize, filt
               </DialogDescription>
               {editForm && editingParent && (
                 <>
-                  <div className="flex items-start sm:items-center gap-3.5 pr-7 text-left">
-                    <AvatarPhotoPicker
-                      size="md"
-                      src={avatarUrl}
-                      name={editForm.name || 'Wali Murid'}
-                      fallback={parentInitials(editForm.name)}
-                      pending={avatarPending}
-                      onSelectFile={handleAvatarFileSelect}
-                      onRequestRemove={() => setConfirmRemoveAvatar(true)}
-                      ariaLabel="Ubah foto profil wali murid"
-                    />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-sm sm:text-base font-semibold text-foreground truncate">
-                        {editForm.name || 'Tanpa Nama'}
-                      </p>
-                      <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
-                        @{editForm.username || '-'} · {editForm.phone || '-'}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] gap-1.5',
-                            editForm.is_active
-                              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                              : 'border-border bg-muted/40 text-muted-foreground'
-                          )}
-                        >
-                          <span
+                  <div className="space-y-2.5 pr-7 text-left">
+                    <div className="flex items-start sm:items-center gap-3.5">
+                      <AvatarPhotoPicker
+                        size="md"
+                        src={avatarUrl}
+                        previewOverrideSrc={avatarPreviewUrl}
+                        uploadProgress={avatarProgress}
+                        name={editForm.name || 'Wali Murid'}
+                        fallback={parentInitials(editForm.name)}
+                        pending={avatarPending || isAvatarUploading}
+                        onSelectFile={handleAvatarFileSelect}
+                        onRequestRemove={() => setConfirmRemoveAvatar(true)}
+                        ariaLabel="Ubah foto profil wali murid"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-sm sm:text-base font-semibold text-foreground truncate">
+                          {editForm.name || 'Tanpa Nama'}
+                        </p>
+                        <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
+                          @{editForm.username || '-'} · {editForm.phone || '-'}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <Badge
+                            variant="outline"
                             className={cn(
-                              'size-1.5 rounded-full',
-                              editForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
+                              'text-[10px] gap-1.5',
+                              editForm.is_active
+                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                : 'border-border bg-muted/40 text-muted-foreground'
                             )}
-                          />
-                          {editForm.is_active ? 'Aktif' : 'Nonaktif'}
-                        </Badge>
-                        <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-normal">
-                          {editingChildrenCount} Anak Terhubung
-                        </Badge>
-                        {computedAge && (
-                          <Badge variant="secondary" className="text-[10px] font-normal">
-                            {computedAge.label}
+                          >
+                            <span
+                              className={cn(
+                                'size-1.5 rounded-full',
+                                editForm.is_active ? 'bg-emerald-500' : 'bg-muted-foreground'
+                              )}
+                            />
+                            {editForm.is_active ? 'Aktif' : 'Nonaktif'}
                           </Badge>
-                        )}
+                          <Badge variant="outline" className="border-primary/40 text-primary text-[10px] font-normal">
+                            {editingChildrenCount} Anak Terhubung
+                          </Badge>
+                          {computedAge && (
+                            <Badge variant="secondary" className="text-[10px] font-normal">
+                              {computedAge.label}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
+                    <UploadProgressBar
+                      compact
+                      progress={avatarProgress}
+                      onCancel={() => {
+                        cancelAvatarUpload();
+                        clearAvatarPreview();
+                      }}
+                    />
                   </div>
 
                   <div className="w-full shrink-0 overflow-x-auto overflow-y-hidden sm:overflow-visible">

@@ -1,5 +1,5 @@
 import 'server-only';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag, updateTag } from 'next/cache';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { requireUser } from '@/lib/supabase/auth-helpers';
@@ -54,6 +54,15 @@ export function dbError(error: PostgrestError | null, fallback: string): ActionE
 
 export function revalidateDashboards(): void {
   revalidatePath('/dashboard', 'layout');
+}
+
+/** Kedaluwarsakan cache tag secara aman baik dari Server Action maupun Route Handler. */
+export function expireTag(tag: string): void {
+  try {
+    updateTag(tag);
+  } catch {
+    revalidateTag(tag, 'max');
+  }
 }
 
 export async function writeAudit(

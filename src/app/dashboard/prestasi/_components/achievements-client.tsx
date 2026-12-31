@@ -27,6 +27,7 @@ import {
 } from '@/actions/student-records.actions';
 import { formatDate, jakartaToday } from '@/lib/date';
 import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { ACHIEVEMENT_LEVELS, type AchievementLevel } from '@/validations/student-records.schema';
 
 export interface AchievementRow {
@@ -62,6 +63,13 @@ const emptyForm = { studentId: '', title: '', level: 'sekolah' as AchievementLev
 export function AchievementsClient(props: Props) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadAchievement,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   const [, setQuery] = useQueryStates({ tingkat: parseAsString, page: parseAsString }, { shallow: false });
 
   const [open, setOpen] = React.useState(false);
@@ -77,6 +85,7 @@ export function AchievementsClient(props: Props) {
     setEditing(row);
     setFile(null);
     setRemovePhoto(false);
+    resetUpload();
     setForm(
       row
         ? { studentId: '', title: row.title, level: row.level, placement: row.placement, date: row.date, description: row.description }
@@ -85,14 +94,44 @@ export function AchievementsClient(props: Props) {
     setOpen(true);
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     const fields = { title: form.title, level: form.level, placement: form.placement, achieved_on: form.date, description: form.description };
+
+    if (file) {
+      const formData = new FormData();
+      formData.append(
+        'payload',
+        JSON.stringify(
+          editing
+            ? { mode: 'update', values: { id: editing.id, ...fields }, removePhoto }
+            : { mode: 'create', values: { student_id: form.studentId, ...fields } }
+        )
+      );
+      formData.append('file', file);
+      const res = await uploadAchievement<void>('/api/uploads/achievement', formData, {
+        fileName: file.name,
+        uploadingLabel: 'Mengunggah foto prestasi…',
+        processingLabel: 'Menyimpan data prestasi…',
+      });
+      if (res.cancelled) {
+        toast.info('Unggahan foto prestasi dibatalkan.');
+        return;
+      }
+      if (res.success) {
+        toast.success(res.message);
+        setOpen(false);
+        router.refresh();
+      } else toast.error(res.error);
+      return;
+    }
+
     startTransition(async () => {
       try {
         const res = editing
-          ? await updateAchievementAction({ id: editing.id, ...fields }, file, removePhoto)
-          : await createAchievementAction({ student_id: form.studentId, ...fields }, file);
+          ? await updateAchievementAction({ id: editing.id, ...fields }, null, removePhoto)
+          : await createAchievementAction({ student_id: form.studentId, ...fields }, null);
         if (res.success) {
           toast.success(res.message);
           setOpen(false);
@@ -216,7 +255,7 @@ export function AchievementsClient(props: Props) {
       />
       <DataTablePagination page={props.page} pageSize={props.pageSize} total={props.total} />
 
-      <Dialog open={open} onOpenChange={(o) => !isPending && setOpen(o)}>
+      <Dialog open={open} onOpenChange={(o) => !(isPending || isUploading) && setOpen(o)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{editing ? `Ubah prestasi · ${editing.studentName}` : 'Catat Prestasi'}</DialogTitle>
@@ -284,41 +323,35 @@ export function AchievementsClient(props: Props) {
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label className="text-xs" htmlFor="achievement-photo">Foto piala / sertifikat (opsional)</Label>
-                {editing?.photoUrl && !file && !removePhoto ? (
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- signed URL berumur pendek */}
-                    <img src={editing.photoUrl} alt="Foto saat ini" className="size-14 rounded-md border border-border object-cover" />
-                    <p className="min-w-0 flex-1 text-xs text-muted-foreground">Foto saat ini</p>
-                    <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setRemovePhoto(true)}>
-                      Ganti / hapus
-                    </Button>
-                  </div>
-                ) : (
-                  <FileDropzone
-                    id="achievement-photo"
-                    file={file}
-                    onChange={setFile}
-                    accept={PHOTO_RULE.allowedExtensions}
-                    maxSizeBytes={PHOTO_RULE.maxSizeBytes}
-                    onReject={(message) => toast.error(message)}
-                  />
-                )}
-                {removePhoto && !file && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Foto lama akan dihapus saat disimpan.{' '}
-                    <button type="button" className="font-medium text-primary underline" onClick={() => setRemovePhoto(false)}>
-                      Batalkan
-                    </button>
-                  </p>
-                )}
+                <FileDropzone
+                  id="achievement-photo"
+                  file={file}
+                  onChange={(next) => {
+                    resetUpload();
+                    setFile(next);
+                  }}
+                  accept={PHOTO_RULE.allowedExtensions}
+                  maxSizeBytes={PHOTO_RULE.maxSizeBytes}
+                  compressionPreset="document"
+                  existingPreviewUrl={editing?.photoUrl ?? null}
+                  existingFileLabel={editing?.photoUrl ? 'Foto prestasi saat ini' : null}
+                  markedForRemoval={removePhoto}
+                  onRemoveExisting={() => setRemovePhoto(true)}
+                  onUndoRemoveExisting={() => setRemovePhoto(false)}
+                  disabled={isPending || isUploading}
+                  uploadProgress={uploadProgress}
+                  onCancelUpload={cancelUpload}
+                  onReject={(message) => toast.error(message)}
+                  emptyTitle="Pilih foto prestasi"
+                />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-xs" disabled={isPending} onClick={() => setOpen(false)}>
+              <Button type="button" variant="outline" size="sm" className="h-9 gap-1 text-xs" disabled={isPending || isUploading} onClick={() => setOpen(false)}>
                 <X className="size-3.5" /> Batal
               </Button>
-              <Button type="submit" size="sm" className="h-9 gap-1 text-xs" disabled={isPending || (!editing && !form.studentId) || !form.title.trim() || !form.date}>
-                <Save className="size-3.5" /> {isPending ? 'Menyimpan…' : editing ? 'Perbarui' : 'Simpan'}
+              <Button type="submit" size="sm" className="h-9 gap-1 text-xs" disabled={isPending || isUploading || (!editing && !form.studentId) || !form.title.trim() || !form.date}>
+                <Save className="size-3.5" /> {isUploading ? 'Mengunggah…' : isPending ? 'Menyimpan…' : editing ? 'Perbarui' : 'Simpan'}
               </Button>
             </DialogFooter>
           </form>

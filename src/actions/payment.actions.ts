@@ -226,15 +226,12 @@ export async function exportInvoiceRecapCsvAction(input: RecapFilters): Promise<
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const today = jakartaToday();
   try {
-    let resolvedAcademicYearId = parsed.data.academicYearId;
-    if (resolvedAcademicYearId === 'active') {
-      const activeYear = await getActiveAcademicYear();
-      resolvedAcademicYearId = activeYear?.id ?? undefined;
-    } else if (resolvedAcademicYearId === 'all') {
-      resolvedAcademicYearId = undefined;
+    const activeYear = await getActiveAcademicYear();
+    if (!activeYear) {
+      return { success: false, error: 'Belum ada tahun ajaran aktif.', code: 'NOT_FOUND' };
     }
     const recap = await getInvoiceRecap(
-      { ...parsed.data, academicYearId: resolvedAcademicYearId },
+      { ...parsed.data, academicYearId: activeYear.id },
       today,
       null
     );

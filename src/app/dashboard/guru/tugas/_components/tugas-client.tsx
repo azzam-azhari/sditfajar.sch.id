@@ -31,6 +31,9 @@ import {
 } from '@/actions/lms.actions';
 import type { TeachingAssignmentRef } from '@/lib/data/lms';
 import { DatePicker } from '@/components/common/date-picker';
+import { FileDropzone } from '@/components/common/file-dropzone';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import { AssignmentDataTable } from './assignment-data-table';
 import { SubmissionDrawer } from './submission-drawer';
 import type {
@@ -102,6 +105,13 @@ export function TugasClient({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadAssignment,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   const [form, setForm] = React.useState<FormState>(emptyForm(teachingAssignments[0]?.id ?? ''));
   const [formOpen, setFormOpen] = React.useState(false);
   const [file, setFile] = React.useState<File | null>(null);
@@ -155,8 +165,9 @@ export function TugasClient({
   const openCreate = React.useCallback(() => {
     setForm(emptyForm(teachingAssignments[0]?.id ?? ''));
     setFile(null);
+    resetUpload();
     setFormOpen(true);
-  }, [teachingAssignments]);
+  }, [teachingAssignments, resetUpload]);
 
   const openEdit = React.useCallback(
     (a: AssignmentItem) => {
@@ -182,13 +193,15 @@ export function TugasClient({
         removeFile: false,
       });
       setFile(null);
+      resetUpload();
       setFormOpen(true);
     },
-    [teachingAssignments]
+    [teachingAssignments, resetUpload]
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     const scope = teachingAssignments.find((t) => t.id === form.assignmentKey);
     if (!scope) return toast.error('Pilih kelas dan mapel yang Anda ampu.');
     if (!form.dueLocal) return toast.error('Batas waktu wajib diisi.');
@@ -206,10 +219,39 @@ export function TugasClient({
         form.allowLate && form.toleranceMinutes !== '' ? Number(form.toleranceMinutes) : null,
       max_score: Number(form.maxScore),
     };
+
+    if (file) {
+      const formData = new FormData();
+      formData.append(
+        'payload',
+        JSON.stringify(
+          form.id
+            ? { mode: 'update', values: { ...payload, id: form.id, remove_file: form.removeFile } }
+            : { mode: 'create', values: payload }
+        )
+      );
+      formData.append('file', file);
+      const res = await uploadAssignment<{ id: string } | void>('/api/uploads/lms-assignment', formData, {
+        fileName: file.name,
+        uploadingLabel: 'Mengunggah lampiran tugas…',
+        processingLabel: 'Menyimpan tugas…',
+      });
+      if (res.cancelled) {
+        toast.info('Unggahan lampiran tugas dibatalkan.');
+        return;
+      }
+      if (res.success) {
+        toast.success(res.message);
+        setFormOpen(false);
+        router.refresh();
+      } else toast.error(res.error);
+      return;
+    }
+
     startTransition(async () => {
       const res = form.id
-        ? await updateAssignmentAction({ ...payload, id: form.id, remove_file: form.removeFile }, file)
-        : await createAssignmentAction(payload, file);
+        ? await updateAssignmentAction({ ...payload, id: form.id, remove_file: form.removeFile }, null)
+        : await createAssignmentAction(payload, null);
       if (res.success) {
         toast.success(res.message);
         setFormOpen(false);
@@ -268,7 +310,7 @@ export function TugasClient({
       />
 
       {/* Form tugas */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+      <Dialog open={formOpen} onOpenChange={(next) => !(isPending || isUploading) && setFormOpen(next)}>
         <DialogContent className="max-h-[90vh] w-[95vw] overflow-y-auto rounded-2xl sm:max-w-xl">
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
@@ -402,20 +444,34 @@ export function TugasClient({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="t-file" className="text-xs">Lampiran (opsional)</Label>
-              <Input id="t-file" type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              {form.id && form.hasFile && !file && (
-                <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
-                  <Checkbox checked={form.removeFile} onCheckedChange={(v) => update('removeFile', v === true)} />
-                  Hapus lampiran yang sudah ada
-                </label>
-              )}
+              <FileDropzone
+                id="t-file"
+                file={file}
+                onChange={(next) => {
+                  resetUpload();
+                  setFile(next);
+                  if (next) update('removeFile', false);
+                }}
+                accept={STORAGE_BUCKET_RULES['lms-files'].allowedExtensions}
+                maxSizeBytes={STORAGE_BUCKET_RULES['lms-files'].maxSizeBytes}
+                compressionPreset="document"
+                existingFileLabel={form.id && form.hasFile ? 'Lampiran tugas tersimpan' : null}
+                markedForRemoval={form.removeFile}
+                onRemoveExisting={() => update('removeFile', true)}
+                onUndoRemoveExisting={() => update('removeFile', false)}
+                disabled={isPending || isUploading}
+                uploadProgress={uploadProgress}
+                onCancelUpload={cancelUpload}
+                onReject={(message) => toast.error(message)}
+                emptyTitle="Pilih lampiran tugas"
+              />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setFormOpen(false)}>
+              <Button type="button" variant="outline" size="sm" disabled={isPending || isUploading} onClick={() => setFormOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" size="sm" disabled={isPending}>
-                {isPending ? 'Menyimpan…' : 'Simpan Tugas'}
+              <Button type="submit" size="sm" disabled={isPending || isUploading}>
+                {isUploading ? 'Mengunggah…' : isPending ? 'Menyimpan…' : 'Simpan Tugas'}
               </Button>
             </DialogFooter>
           </form>

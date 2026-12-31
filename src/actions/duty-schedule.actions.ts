@@ -85,10 +85,25 @@ export async function createTeacherDutyAction(
   }
 
   const supabase = await createClient();
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!activeYear) {
+    return {
+      success: false,
+      title: 'Periode Belum Aktif',
+      error: 'Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
   const { data, error } = await supabase
     .from('teacher_duty_schedules')
     .insert({
-      academic_year_id: parsed.data.academic_year_id,
+      academic_year_id: activeYear.id,
       day_of_week: parsed.data.day_of_week,
       teacher_id: parsed.data.teacher_id,
       shift: parsed.data.shift,
@@ -144,7 +159,6 @@ export async function updateTeacherDutyAction(
   const { data, error } = await supabase
     .from('teacher_duty_schedules')
     .update({
-      academic_year_id: parsed.data.academic_year_id,
       day_of_week: parsed.data.day_of_week,
       teacher_id: parsed.data.teacher_id,
       shift: parsed.data.shift,
@@ -233,10 +247,6 @@ async function assertCanManageClassroomDuty(
     };
   }
 
-  if (role === 'admin' || role === 'super_admin') {
-    return { academicYearId: classroom.academic_year_id };
-  }
-
   const yearRel = Array.isArray(classroom.academic_years)
     ? classroom.academic_years[0]
     : classroom.academic_years;
@@ -245,9 +255,13 @@ async function assertCanManageClassroomDuty(
     return {
       success: false,
       title: 'Akses Ditolak',
-      error: 'Wali kelas hanya dapat mengelola jadwal piket pada tahun ajaran aktif.',
+      error: 'Jadwal piket hanya dapat dikelola pada tahun ajaran aktif.',
       code: 'FORBIDDEN',
     };
+  }
+
+  if (role === 'admin' || role === 'super_admin') {
+    return { academicYearId: classroom.academic_year_id };
   }
 
   const { data: teacher } = await supabase

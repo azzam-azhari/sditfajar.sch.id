@@ -76,7 +76,7 @@ export function FinanceConsole({
   recap,
   pendingInvoices,
   canManageInvoices,
-  academicYears,
+  activeYear,
   classrooms,
   students,
   defaultMonth,
@@ -86,7 +86,7 @@ export function FinanceConsole({
   /** Tagihan dengan bukti transfer yang menunggu verifikasi. */
   pendingInvoices: FinanceInvoice[];
   canManageInvoices: boolean;
-  academicYears: { id: string; name: string; is_active: boolean }[];
+  activeYear: { id: string; name: string } | null;
   classrooms: { id: string; name: string }[];
   students: { id: string; label: string }[];
   defaultMonth: number;
@@ -95,7 +95,7 @@ export function FinanceConsole({
   const router = useRouter();
   const searchParams = useSearchParams();
   // Link rekap berfilter (?status=, ?bulan=, …) langsung membuka tab Tagihan.
-  const hasRecapParams = ['q', 'status', 'jenis', 'kelas', 'ta', 'bulan', 'dari', 'sampai', 'hal', 'limit'].some((k) => searchParams.has(k));
+  const hasRecapParams = ['q', 'status', 'jenis', 'kelas', 'bulan', 'dari', 'sampai', 'hal', 'limit'].some((k) => searchParams.has(k));
   const pendingPagination = useTablePagination(pendingInvoices);
   const [isPending, startTransition] = React.useTransition();
   const run: Run = (fn, after) =>
@@ -146,7 +146,7 @@ export function FinanceConsole({
           <TabsTrigger value="tagihan" className="text-xs">Tagihan ({recap.all})</TabsTrigger>
         </TabsList>
         {canManageInvoices && (
-          <Button size="sm" className="h-9 text-xs" onClick={() => setCreateOpen(true)}>
+          <Button size="sm" className="h-9 text-xs" onClick={() => setCreateOpen(true)} disabled={!activeYear}>
             <Plus className="size-3.5" /> Buat Tagihan
           </Button>
         )}
@@ -210,7 +210,7 @@ export function FinanceConsole({
       <TabsContent value="tagihan" className="space-y-3">
         <InvoiceRecap
           recap={recap}
-          academicYears={academicYears}
+          activeYear={activeYear}
           classrooms={classrooms}
           canManage={canManageInvoices}
           actions={{

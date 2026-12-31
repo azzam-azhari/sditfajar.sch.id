@@ -57,7 +57,6 @@ import {
   type MeetingFollowUpStatus,
   type MeetingProgressStatus,
 } from '@/validations/meeting.schema';
-import { MeetingSubnav } from '../../_components/meeting-subnav';
 import { MeetingFollowUpPrint } from './meeting-followup-print';
 
 const STATUS_BADGE: Record<MeetingFollowUpStatus, string> = {
@@ -436,8 +435,6 @@ export function MeetingFollowUpClient({
             )}
           </div>
         </div>
-
-        <MeetingSubnav meetingId={meetingFilter !== 'all' ? meetingFilter : null} />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard

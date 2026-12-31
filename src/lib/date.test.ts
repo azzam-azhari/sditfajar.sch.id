@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jakartaIsoDow, jakartaMonth, jakartaToday, monthRange, resolveMonthYearFilter } from './date';
+import { jakartaIsoDow, jakartaMonth, jakartaToday, jakartaYear, monthRange, msUntilNextJakartaYear, resolveMonthYearFilter } from './date';
 
 describe('tanggal Asia/Jakarta (UTC+7)', () => {
   it('pukul 23.30 UTC sudah hari berikutnya di Jakarta', () => {
@@ -19,6 +19,20 @@ describe('tanggal Asia/Jakarta (UTC+7)', () => {
 
   it('bulan berganti mengikuti WIB', () => {
     expect(jakartaMonth(new Date('2026-11-30T18:00:00Z'))).toBe('2026-12');
+  });
+
+  it('tahun dan sisa waktu berganti tepat pada 00:00:00 WIB 1 Januari', () => {
+    const beforeNewYear = new Date('2026-12-31T16:59:59.000Z'); // 31 Des 2026 23:59:59 WIB
+    expect(jakartaYear(beforeNewYear)).toBe(2026);
+    expect(msUntilNextJakartaYear(beforeNewYear)).toBe(1000);
+
+    const newYear = new Date('2026-12-31T17:00:00.000Z'); // 1 Jan 2027 00:00:00 WIB
+    expect(jakartaYear(newYear)).toBe(2027);
+    expect(msUntilNextJakartaYear(newYear)).toBe(365 * 86_400_000);
+
+    const leapYearStart = new Date('2028-01-01T00:00:00+07:00'); // Tahun kabisat 2028
+    expect(jakartaYear(leapYearStart)).toBe(2028);
+    expect(msUntilNextJakartaYear(leapYearStart)).toBe(366 * 86_400_000);
   });
 });
 

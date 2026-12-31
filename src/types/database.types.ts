@@ -562,6 +562,169 @@ export type Database = {
           },
         ]
       }
+      cooperative_sale_items: {
+        Row: {
+          created_at: string
+          id: string
+          line_cost: number
+          line_total: number
+          product_category: string
+          product_id: string
+          product_title: string
+          quantity: number
+          sale_id: string
+          unit_cost: number
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          line_cost?: number
+          line_total: number
+          product_category?: string
+          product_id: string
+          product_title: string
+          quantity: number
+          sale_id: string
+          unit_cost?: number
+          unit_price: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          line_cost?: number
+          line_total?: number
+          product_category?: string
+          product_id?: string
+          product_title?: string
+          quantity?: number
+          sale_id?: string
+          unit_cost?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cooperative_sale_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "cooperative_sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cooperative_sales: {
+        Row: {
+          amount_paid: number
+          buyer_name: string | null
+          buyer_type: string
+          cashier_id: string | null
+          change_amount: number
+          created_at: string
+          discount_amount: number
+          id: string
+          notes: string | null
+          payment_method: string
+          sale_date: string
+          sale_number: string
+          status: string
+          student_id: string | null
+          subtotal: number
+          teacher_id: string | null
+          total_amount: number
+          total_cost: number
+          updated_at: string
+          void_reason: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paid?: number
+          buyer_name?: string | null
+          buyer_type?: string
+          cashier_id?: string | null
+          change_amount?: number
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          sale_date?: string
+          sale_number: string
+          status?: string
+          student_id?: string | null
+          subtotal?: number
+          teacher_id?: string | null
+          total_amount?: number
+          total_cost?: number
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount_paid?: number
+          buyer_name?: string | null
+          buyer_type?: string
+          cashier_id?: string | null
+          change_amount?: number
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          sale_date?: string
+          sale_number?: string
+          status?: string
+          student_id?: string | null
+          subtotal?: number
+          teacher_id?: string | null
+          total_amount?: number
+          total_cost?: number
+          updated_at?: string
+          void_reason?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cooperative_sales_cashier_id_fkey"
+            columns: ["cashier_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sales_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sales_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooperative_sales_voided_by_fkey"
+            columns: ["voided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       extracurricular_attendances: {
         Row: {
           academic_year_id: string
@@ -1005,6 +1168,136 @@ export type Database = {
         }
         Relationships: []
       }
+      management_members: {
+        Row: {
+          category: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          education: string | null
+          id: string
+          is_active: boolean
+          name: string
+          photo_path: string | null
+          photo_url: string | null
+          role_title: string
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          education?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          photo_path?: string | null
+          photo_url?: string | null
+          role_title: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          education?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          photo_path?: string | null
+          photo_url?: string | null
+          role_title?: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "management_members_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "management_members_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      management_page_settings: {
+        Row: {
+          commitment_description: string
+          commitment_title: string
+          created_at: string
+          id: string
+          leaders_eyebrow: string
+          leaders_title: string
+          page_badge: string
+          page_description: string
+          page_title: string
+          singleton_key: string
+          teachers_eyebrow: string
+          teachers_subtitle: string
+          teachers_title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          commitment_description: string
+          commitment_title: string
+          created_at?: string
+          id?: string
+          leaders_eyebrow: string
+          leaders_title: string
+          page_badge: string
+          page_description: string
+          page_title: string
+          singleton_key?: string
+          teachers_eyebrow: string
+          teachers_subtitle?: string
+          teachers_title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          commitment_description?: string
+          commitment_title?: string
+          created_at?: string
+          id?: string
+          leaders_eyebrow?: string
+          leaders_title?: string
+          page_badge?: string
+          page_description?: string
+          page_title?: string
+          singleton_key?: string
+          teachers_eyebrow?: string
+          teachers_subtitle?: string
+          teachers_title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "management_page_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketplace_order_items: {
         Row: {
           created_at: string
@@ -1177,169 +1470,6 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      cooperative_sales: {
-        Row: {
-          amount_paid: number
-          buyer_name: string | null
-          buyer_type: string
-          cashier_id: string | null
-          change_amount: number
-          created_at: string
-          discount_amount: number
-          id: string
-          notes: string | null
-          payment_method: string
-          sale_date: string
-          sale_number: string
-          status: string
-          student_id: string | null
-          subtotal: number
-          teacher_id: string | null
-          total_amount: number
-          total_cost: number
-          updated_at: string
-          void_reason: string | null
-          voided_at: string | null
-          voided_by: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          amount_paid?: number
-          buyer_name?: string | null
-          buyer_type?: string
-          cashier_id?: string | null
-          change_amount?: number
-          created_at?: string
-          discount_amount?: number
-          id?: string
-          notes?: string | null
-          payment_method?: string
-          sale_date?: string
-          sale_number: string
-          status?: string
-          student_id?: string | null
-          subtotal?: number
-          teacher_id?: string | null
-          total_amount?: number
-          total_cost?: number
-          updated_at?: string
-          void_reason?: string | null
-          voided_at?: string | null
-          voided_by?: string | null
-        }
-        Update: {
-          amount_paid?: number
-          buyer_name?: string | null
-          buyer_type?: string
-          cashier_id?: string | null
-          change_amount?: number
-          created_at?: string
-          discount_amount?: number
-          id?: string
-          notes?: string | null
-          payment_method?: string
-          sale_date?: string
-          sale_number?: string
-          status?: string
-          student_id?: string | null
-          subtotal?: number
-          teacher_id?: string | null
-          total_amount?: number
-          total_cost?: number
-          updated_at?: string
-          void_reason?: string | null
-          voided_at?: string | null
-          voided_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "cooperative_sales_cashier_id_fkey"
-            columns: ["cashier_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cooperative_sales_student_id_fkey"
-            columns: ["student_id"]
-            isOneToOne: false
-            referencedRelation: "students"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cooperative_sales_teacher_id_fkey"
-            columns: ["teacher_id"]
-            isOneToOne: false
-            referencedRelation: "teachers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cooperative_sales_voided_by_fkey"
-            columns: ["voided_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      cooperative_sale_items: {
-        Row: {
-          created_at: string
-          id: string
-          line_cost: number
-          line_total: number
-          product_category: string
-          product_id: string
-          product_title: string
-          quantity: number
-          sale_id: string
-          unit_cost: number
-          unit_price: number
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          line_cost?: number
-          line_total: number
-          product_category?: string
-          product_id: string
-          product_title: string
-          quantity: number
-          sale_id: string
-          unit_cost?: number
-          unit_price: number
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          line_cost?: number
-          line_total?: number
-          product_category?: string
-          product_id?: string
-          product_title?: string
-          quantity?: number
-          sale_id?: string
-          unit_cost?: number
-          unit_price?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "cooperative_sale_items_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "cooperative_sale_items_sale_id_fkey"
-            columns: ["sale_id"]
-            isOneToOne: false
-            referencedRelation: "cooperative_sales"
             referencedColumns: ["id"]
           },
         ]
@@ -4510,27 +4640,23 @@ export type Database = {
         Args: { p_order_id: string }
         Returns: undefined
       }
-      create_marketplace_order: {
-        Args: { p_items: Json; p_student_id: string }
-        Returns: string
-      }
       create_cooperative_sale: {
         Args: {
           p_amount_paid: number
-          p_buyer_name?: string | null
+          p_buyer_name?: string
           p_buyer_type?: string
           p_discount_amount?: number
           p_items: Json
-          p_notes?: string | null
+          p_notes?: string
           p_payment_method: string
-          p_student_id?: string | null
-          p_teacher_id?: string | null
+          p_student_id?: string
+          p_teacher_id?: string
         }
         Returns: Json
       }
-      void_cooperative_sale: {
-        Args: { p_reason?: string | null; p_sale_id: string }
-        Returns: undefined
+      create_marketplace_order: {
+        Args: { p_items: Json; p_student_id: string }
+        Returns: string
       }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
       current_teacher_id: { Args: Record<PropertyKey, never>; Returns: string }
@@ -4684,6 +4810,10 @@ export type Database = {
           records: number
           student_id: string
         }[]
+      }
+      void_cooperative_sale: {
+        Args: { p_reason?: string; p_sale_id: string }
+        Returns: undefined
       }
     }
     Enums: {

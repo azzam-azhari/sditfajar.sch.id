@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createNewsAction, updateNewsAction } from '@/actions/news.actions';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { compressNewsCoverClient } from '@/lib/images/compress-image-client';
 import { applyMarkdown, type MarkdownAction } from '@/lib/markdown';
 import { CoverUploadField } from './cover-upload-field';
@@ -43,6 +44,13 @@ export function NewsEditor({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: coverProgress,
+    isUploading: isCoverUploading,
+    upload: uploadNews,
+    cancel: cancelCoverUpload,
+    reset: resetCoverUpload,
+  } = useUploadProgress();
   const formRef = React.useRef<HTMLFormElement>(null);
   const contentRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -70,6 +78,7 @@ export function NewsEditor({
   const clearCover = () => {
     coverPickSeqRef.current += 1;
     setIsCompressingCover(false);
+    resetCoverUpload();
     selectCover(null, null);
   };
   React.useEffect(
@@ -127,38 +136,58 @@ export function NewsEditor({
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isCompressingCover) return;
+    if (isCompressingCover || isCoverUploading) return;
     const invalidCover = coverError(coverFile);
     if (invalidCover) {
       toast.error(invalidCover);
       return;
     }
-    startTransition(async () => {
-      const values = { title, slug, excerpt, content, status };
-      const res = post
-        ? await updateNewsAction(post.id, values, { file: coverFile, remove: removeCover })
-        : await createNewsAction(values, coverFile);
+    const values = { title, slug, excerpt, content, status };
 
-      if (res.success) {
-        toast.success(res.message);
-        // Halaman /baru tetap tersimpan beserta state-nya (cacheComponents); kosongkan agar siap untuk artikel berikutnya.
-        if (!post) {
-          setTitle('');
-          setSlug('');
-          setExcerpt('');
-          setContent('');
-          setStatus('draft');
-          setRemoveCover(false);
-          clearCover();
-          formRef.current?.reset(); // input file cover tidak terkontrol
-        }
-        router.push(LIST_PATH);
-        router.refresh();
-      } else {
-        toast.error(res.error);
+    const handleSuccess = (message?: string) => {
+      toast.success(message);
+      // Halaman /baru tetap tersimpan beserta state-nya (cacheComponents); kosongkan agar siap untuk artikel berikutnya.
+      if (!post) {
+        setTitle('');
+        setSlug('');
+        setExcerpt('');
+        setContent('');
+        setStatus('draft');
+        setRemoveCover(false);
+        clearCover();
+        formRef.current?.reset();
       }
+      router.push(LIST_PATH);
+      router.refresh();
+    };
+
+    if (coverFile) {
+      const formData = new FormData();
+      formData.append('payload', JSON.stringify({ id: post?.id, values, removeCover }));
+      formData.append('file', coverFile);
+      const res = await uploadNews<{ id: string } | void>('/api/uploads/news', formData, {
+        fileName: coverFile.name,
+        uploadingLabel: 'Mengunggah foto cover…',
+        processingLabel: 'Memproses & menyimpan artikel…',
+      });
+      if (res.cancelled) {
+        toast.info('Unggahan artikel dibatalkan.');
+        return;
+      }
+      if (res.success) handleSuccess(res.message);
+      else toast.error(res.error);
+      return;
+    }
+
+    startTransition(async () => {
+      const res = post
+        ? await updateNewsAction(post.id, values, { file: null, remove: removeCover })
+        : await createNewsAction(values, null);
+
+      if (res.success) handleSuccess(res.message);
+      else toast.error(res.error);
     });
   };
 
@@ -230,11 +259,14 @@ export function NewsEditor({
             markedForRemoval={removeCover}
             compressing={isCompressingCover}
             originalFileSize={coverOriginalSize}
-            disabled={isPending}
+            disabled={isPending || isCoverUploading}
+            uploadProgress={coverProgress}
+            onCancelUpload={cancelCoverUpload}
             onSelectFile={handleCoverSelect}
             onClearFile={clearCover}
             onRemoveExisting={() => setRemoveCover(true)}
             onUndoRemoveExisting={() => setRemoveCover(false)}
+            onReject={(msg) => toast.error(msg)}
           />
         </div>
 
@@ -266,8 +298,8 @@ export function NewsEditor({
           <Button asChild type="button" variant="outline" className="h-9">
             <Link href={LIST_PATH}>Batal</Link>
           </Button>
-          <Button type="submit" className="h-9" disabled={isPending || isCompressingCover}>
-            {isPending ? 'Menyimpan...' : 'Simpan Artikel'}
+          <Button type="submit" className="h-9" disabled={isPending || isCompressingCover || isCoverUploading}>
+            {isCoverUploading ? 'Mengunggah…' : isPending ? 'Menyimpan...' : 'Simpan Artikel'}
           </Button>
         </div>
       </form>

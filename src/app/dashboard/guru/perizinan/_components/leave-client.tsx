@@ -30,9 +30,9 @@ import {
 import { cn } from '@/lib/utils';
 import { formatDate, formatDateTime } from '@/lib/date';
 import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import {
   cancelLeaveRequestAction,
-  createLeaveRequestAction,
   getLeaveAttachmentUrlAction,
   reviewLeaveRequestAction,
 } from '@/actions/leave.actions';
@@ -156,6 +156,13 @@ export function LeaveClient({
   const [form, setForm] = React.useState<FormState>(EMPTY_FORM);
   const [file, setFile] = React.useState<File | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadLeaveRequest,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: '' }));
@@ -165,11 +172,13 @@ export function LeaveClient({
     setForm(EMPTY_FORM);
     setFile(null);
     setErrors({});
+    resetUpload();
     setFormOpen(true);
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     const missing: Record<string, string> = {};
     if (!form.category) missing.category = 'Pilih kategori.';
     if (form.reason.trim().length < 5) missing.reason = 'Keterangan minimal 5 karakter.';
@@ -182,19 +191,36 @@ export function LeaveClient({
       return;
     }
 
-    startTransition(async () => {
-      const res = await createLeaveRequestAction({ ...form, category: form.category as LeaveCategory }, file);
-      if (res.success) {
-        toast.success(res.message);
-        setFormOpen(false);
-        router.refresh();
-      } else {
-        if (res.fieldErrors) {
-          setErrors(Object.fromEntries(Object.entries(res.fieldErrors).map(([k, v]) => [k, v[0] ?? ''])));
-        }
-        toast.error(res.error);
+    const formData = new FormData();
+    formData.append(
+      'payload',
+      JSON.stringify({ ...form, category: form.category as LeaveCategory })
+    );
+    formData.append('file', file!);
+
+    const res = await uploadLeaveRequest<{ id: string; autoApproved: boolean }>(
+      '/api/uploads/leave-request',
+      formData,
+      {
+        fileName: file!.name,
+        uploadingLabel: 'Mengunggah bukti izin…',
+        processingLabel: 'Mengirim pengajuan izin…',
       }
-    });
+    );
+    if (res.cancelled) {
+      toast.info('Unggahan bukti izin dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      toast.success(res.message);
+      setFormOpen(false);
+      router.refresh();
+    } else {
+      if (res.fieldErrors) {
+        setErrors(Object.fromEntries(Object.entries(res.fieldErrors).map(([k, v]) => [k, v[0] ?? ''])));
+      }
+      toast.error(res.error);
+    }
   };
 
   // Detail, review, batal
@@ -465,7 +491,7 @@ export function LeaveClient({
       </section>
 
       {/* Dialog Pengajuan Izin */}
-      <Dialog open={formOpen} onOpenChange={(open) => !isPending && setFormOpen(open)}>
+      <Dialog open={formOpen} onOpenChange={(open) => !(isPending || isUploading) && setFormOpen(open)}>
         <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] gap-2 overflow-x-hidden overflow-y-auto p-4 pb-0 sm:max-w-2xl sm:p-6 sm:pb-0">
           <DialogHeader>
             <DialogTitle className="text-xl">Pengajuan Izin</DialogTitle>
@@ -558,24 +584,30 @@ export function LeaveClient({
                   id="leave-file"
                   file={file}
                   onChange={(f) => {
+                    resetUpload();
                     setFile(f);
                     setErrors((e) => ({ ...e, attachment: '' }));
                   }}
                   accept={LEAVE_FILE_RULE.allowedExtensions}
                   maxSizeBytes={LEAVE_FILE_RULE.maxSizeBytes}
+                  compressionPreset="document"
                   invalid={Boolean(errors.attachment)}
+                  disabled={isPending || isUploading}
+                  uploadProgress={uploadProgress}
+                  onCancelUpload={cancelUpload}
                   onReject={(message) => setErrors((e) => ({ ...e, attachment: message }))}
+                  emptyTitle="Pilih lampiran / bukti izin"
                 />
               </FormRow>
             </div>
 
             {/* Sticky agar Batal/Simpan selalu terlihat saat form di-scroll di HP */}
             <DialogFooter className="sticky bottom-0 -mx-4 bg-background px-4 py-4 sm:-mx-6 sm:px-6">
-              <Button type="button" variant="outline" disabled={isPending} onClick={() => setFormOpen(false)}>
+              <Button type="button" variant="outline" disabled={isPending || isUploading} onClick={() => setFormOpen(false)}>
                 Batal
               </Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? 'Menyimpan...' : 'Simpan'}
+              <Button type="submit" disabled={isPending || isUploading}>
+                {isUploading ? 'Mengunggah…' : isPending ? 'Menyimpan...' : 'Simpan'}
               </Button>
             </DialogFooter>
           </form>

@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { FileDropzone } from '@/components/common/file-dropzone';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -35,20 +37,51 @@ export function SubmitAssignmentDialog({ assignment }: { assignment: AssignmentV
   const [answer, setAnswer] = React.useState(assignment.submission?.answer_text ?? '');
   const [file, setFile] = React.useState<File | null>(null);
   const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadSubmission,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   // Waktu acuan dibekukan saat komponen dibuat; server tetap memvalidasi ulang.
   const [now] = React.useState(() => Date.now());
   const status = canSubmit(assignment, now);
   const submitted = assignment.submission && assignment.submission.status !== 'not_submitted';
   const isLateNow = assignment.due_at ? new Date(assignment.due_at).getTime() < now : false;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     if (!answer.trim() && !file && !assignment.submission?.file_path) {
       toast.error('Isi jawaban teks atau pilih berkas.');
       return;
     }
+
+    if (file) {
+      const formData = new FormData();
+      formData.append('payload', JSON.stringify({ assignment_id: assignment.id, answer_text: answer }));
+      formData.append('file', file);
+      const res = await uploadSubmission<{ id: string }>('/api/uploads/lms-submission', formData, {
+        fileName: file.name,
+        uploadingLabel: 'Mengunggah berkas jawaban…',
+        processingLabel: 'Mengumpulkan tugas…',
+      });
+      if (res.cancelled) {
+        toast.info('Pengumpulan tugas dibatalkan.');
+        return;
+      }
+      if (res.success) {
+        toast.success(res.message);
+        setOpen(false);
+        setFile(null);
+        router.refresh();
+      } else toast.error(res.error);
+      return;
+    }
+
     startTransition(async () => {
-      const res = await submitAssignmentAction({ assignment_id: assignment.id, answer_text: answer }, file);
+      const res = await submitAssignmentAction({ assignment_id: assignment.id, answer_text: answer }, null);
       if (res.success) {
         toast.success(res.message);
         setOpen(false);
@@ -63,7 +96,14 @@ export function SubmitAssignmentDialog({ assignment }: { assignment: AssignmentV
       <Button size="sm" variant={submitted ? 'outline' : 'default'} className="h-7 text-xs" onClick={() => setOpen(true)}>
         {status.ok ? (submitted ? 'Perbarui' : 'Kumpulkan') : 'Detail'}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (isPending || isUploading) return;
+          if (!next) resetUpload();
+          setOpen(next);
+        }}
+      >
         <DialogContent className="w-[95vw] sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl">
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
@@ -110,7 +150,23 @@ export function SubmitAssignmentDialog({ assignment }: { assignment: AssignmentV
                   <Label htmlFor={`file-${assignment.id}`} className="text-xs">
                     Berkas jawaban {assignment.submission?.file_path ? '(kosongkan untuk mempertahankan berkas lama)' : '(opsional)'}
                   </Label>
-                  <Input id={`file-${assignment.id}`} type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                  <FileDropzone
+                    id={`file-${assignment.id}`}
+                    file={file}
+                    onChange={(next) => {
+                      resetUpload();
+                      setFile(next);
+                    }}
+                    accept={STORAGE_BUCKET_RULES['lms-files'].allowedExtensions}
+                    maxSizeBytes={STORAGE_BUCKET_RULES['lms-files'].maxSizeBytes}
+                    compressionPreset="document"
+                    existingFileLabel={assignment.submission?.file_path ? 'Berkas jawaban sebelumnya tersimpan' : null}
+                    disabled={isPending || isUploading}
+                    uploadProgress={uploadProgress}
+                    onCancelUpload={cancelUpload}
+                    onReject={(message) => toast.error(message)}
+                    emptyTitle="Pilih berkas jawaban"
+                  />
                 </div>
               </>
             ) : (
@@ -118,10 +174,10 @@ export function SubmitAssignmentDialog({ assignment }: { assignment: AssignmentV
             )}
 
             <DialogFooter>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>Tutup</Button>
+              <Button type="button" variant="outline" size="sm" disabled={isPending || isUploading} onClick={() => setOpen(false)}>Tutup</Button>
               {status.ok && (
-                <Button type="submit" size="sm" disabled={isPending}>
-                  <Upload className="size-3.5" /> {isPending ? 'Mengirim…' : submitted ? 'Perbarui Jawaban' : 'Kumpulkan'}
+                <Button type="submit" size="sm" disabled={isPending || isUploading}>
+                  <Upload className="size-3.5" /> {isUploading ? 'Mengunggah…' : isPending ? 'Mengirim…' : submitted ? 'Perbarui Jawaban' : 'Kumpulkan'}
                 </Button>
               )}
             </DialogFooter>

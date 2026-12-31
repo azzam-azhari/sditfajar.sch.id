@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { AdminTableToolbar } from '@/components/common/admin-table-toolbar';
 import { AvatarPhotoPicker } from '@/components/common/avatar-photo-picker';
+import { UploadProgressBar } from '@/components/common/upload-progress-bar';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { ZebraDataTable, ZebraColumn } from '@/components/common/zebra-data-table';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
@@ -80,7 +82,6 @@ import {
   deleteStudentAction,
   removeStudentAvatarAction,
   updateStudentAction,
-  updateStudentAvatarAction,
   updateStudentPasswordAction,
 } from '@/actions/student.actions';
 import { StudentDetailDialog } from './student-detail-dialog';
@@ -409,7 +410,38 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     });
   };
 
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = React.useState<string | null>(null);
+  const avatarPreviewRef = React.useRef<string | null>(null);
+  const {
+    progress: avatarProgress,
+    isUploading: isAvatarUploading,
+    upload: uploadAvatar,
+    cancel: cancelAvatarUpload,
+    reset: resetAvatarUpload,
+  } = useUploadProgress();
+
+  const clearAvatarPreview = () => {
+    if (avatarPreviewRef.current) {
+      URL.revokeObjectURL(avatarPreviewRef.current);
+      avatarPreviewRef.current = null;
+    }
+    setAvatarPreviewUrl(null);
+  };
+
+  React.useEffect(
+    () => () => {
+      if (avatarPreviewRef.current) {
+        URL.revokeObjectURL(avatarPreviewRef.current);
+        avatarPreviewRef.current = null;
+      }
+    },
+    []
+  );
+
   const closeEdit = () => {
+    if (isAvatarUploading) return;
+    clearAvatarPreview();
+    resetAvatarUpload();
     setShowPassword(false);
     setConfirmRemoveAvatar(false);
     setEditTab('pribadi');
@@ -418,7 +450,7 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
     setAvatarUrl(null);
   };
 
-  const handleAvatarFileSelect = (file: File) => {
+  const handleAvatarFileSelect = async (file: File) => {
     if (!editForm) return;
     if (!ALLOWED_AVATAR_TYPES.has(file.type)) {
       toast.error('Format foto harus JPG, PNG, atau WebP.');
@@ -429,16 +461,32 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
       return;
     }
     const targetId = editForm.id;
-    startAvatarTransition(async () => {
-      const res = await updateStudentAvatarAction(targetId, file);
-      if (res.success) {
-        setAvatarUrl(res.data.avatar_url);
-        toast.success(res.message ?? 'Foto profil murid berhasil diperbarui.');
-        router.refresh();
-      } else {
-        toast.error(res.error);
-      }
+    clearAvatarPreview();
+    const localUrl = URL.createObjectURL(file);
+    avatarPreviewRef.current = localUrl;
+    setAvatarPreviewUrl(localUrl);
+
+    const formData = new FormData();
+    formData.append('studentId', targetId);
+    formData.append('file', file);
+    const res = await uploadAvatar<{ avatar_url: string }>('/api/uploads/student-avatar', formData, {
+      fileName: file.name,
+      uploadingLabel: 'Mengunggah foto murid…',
+      processingLabel: 'Menyimpan foto murid…',
     });
+
+    clearAvatarPreview();
+    if (res.cancelled) {
+      toast.info('Unggahan foto profil dibatalkan.');
+      return;
+    }
+    if (res.success) {
+      setAvatarUrl(res.data.avatar_url);
+      toast.success(res.message ?? 'Foto profil murid berhasil diperbarui.');
+      router.refresh();
+    } else {
+      toast.error(res.error);
+    }
   };
 
   const handleRemoveAvatar = () => {
@@ -811,41 +859,53 @@ export function SiswaClient({ students, classrooms, total, page, pageSize, filte
                 Perbarui foto profil, biodata pribadi, akademik, kesehatan, dan akun murid.
               </DialogDescription>
               {editForm && editingStudent && activeEditStatusMeta && (
-                <div className="flex items-start sm:items-center gap-3.5 pr-7 text-left">
-                  <AvatarPhotoPicker
-                    size="md"
-                    src={avatarUrl}
-                    name={editForm.name || 'Murid'}
-                    fallback={studentInitials(editForm.name)}
-                    pending={avatarPending}
-                    onSelectFile={handleAvatarFileSelect}
-                    onRequestRemove={() => setConfirmRemoveAvatar(true)}
-                    ariaLabel="Ubah foto profil murid"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm sm:text-base font-semibold text-foreground truncate">
-                      {editForm.name || 'Tanpa Nama'}
-                    </p>
-                    <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
-                      @{editForm.username || '-'} · NIS {editForm.nis || '-'}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
-                        <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
-                        {activeEditStatusMeta.label}
-                      </Badge>
-                      {editActiveRoomName && (
-                        <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
-                          {editActiveRoomName}
+                <div className="space-y-2.5 pr-7 text-left">
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <AvatarPhotoPicker
+                      size="md"
+                      src={avatarUrl}
+                      previewOverrideSrc={avatarPreviewUrl}
+                      uploadProgress={avatarProgress}
+                      name={editForm.name || 'Murid'}
+                      fallback={studentInitials(editForm.name)}
+                      pending={avatarPending || isAvatarUploading}
+                      onSelectFile={handleAvatarFileSelect}
+                      onRequestRemove={() => setConfirmRemoveAvatar(true)}
+                      ariaLabel="Ubah foto profil murid"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-sm sm:text-base font-semibold text-foreground truncate">
+                        {editForm.name || 'Tanpa Nama'}
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-muted-foreground font-mono truncate">
+                        @{editForm.username || '-'} · NIS {editForm.nis || '-'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <Badge variant="outline" className={cn('text-[10px] gap-1.5', activeEditStatusMeta.badgeClass)}>
+                          <span className={cn('size-1.5 rounded-full', activeEditStatusMeta.dotClass)} />
+                          {activeEditStatusMeta.label}
                         </Badge>
-                      )}
-                      {computedAge && (
-                        <Badge variant="secondary" className="text-[10px] font-normal">
-                          {computedAge.label}
-                        </Badge>
-                      )}
+                        {editActiveRoomName && (
+                          <Badge variant="outline" className="border-primary/40 text-primary font-mono text-[10px]">
+                            {editActiveRoomName}
+                          </Badge>
+                        )}
+                        {computedAge && (
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            {computedAge.label}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  <UploadProgressBar
+                    compact
+                    progress={avatarProgress}
+                    onCancel={() => {
+                      cancelAvatarUpload();
+                      clearAvatarPreview();
+                    }}
+                  />
                 </div>
               )}
 

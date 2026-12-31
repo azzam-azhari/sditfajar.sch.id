@@ -13,6 +13,7 @@ import { requirePermission } from '@/lib/supabase/auth-helpers';
 import { ActionResult } from '@/types/action.types';
 import { revalidatePath } from 'next/cache';
 import { createAdminSignedUrl, detectFileKind, isPathInFolder, type FileKind } from '@/lib/supabase/storage';
+import { compressFileForStorage } from '@/lib/storage/compress-file-server';
 import { allowRequest, getClientIp, rateLimitedError } from '@/lib/rate-limit';
 import {
   publicRegistrationSchema,
@@ -96,7 +97,7 @@ export async function submitPublicRegistrationAction(
   }
 
   // 3b. Rate limit per IP (setelah honeypot agar bot tetap menerima sukses palsu)
-  if (!(await allowRequest('spmbSubmit', await getClientIp()))) {
+  if (!(await allowRequest('spmbSubmit', await getClientIp(), { failClosed: true }))) {
     return rateLimitedError('Terlalu banyak pendaftaran dari jaringan ini. Silakan coba lagi dalam 1 jam atau hubungi panitia SPMB.');
   }
 
@@ -216,15 +217,23 @@ export async function submitPublicRegistrationAction(
     };
   }
 
-  // 10. Unggah bukti transfer biaya formulir
+  // 10. Kompres dan unggah bukti transfer biaya formulir
   const fileUuid = crypto.randomUUID();
-  const storagePath = `applications/${application.id}/${fileUuid}.${validatedFile.ext}`;
+  const initialStoragePath = `applications/${application.id}/${fileUuid}.${validatedFile.ext}`;
+  const optimizedFile = await compressFileForStorage({
+    bucket: 'registration-files',
+    path: initialStoragePath,
+    buffer: Buffer.from(fileBuffer),
+    filename: file.name,
+    mimeType: validatedFile.mime,
+  });
 
   const { error: uploadError } = await adminClient.storage
     .from('registration-files')
-    .upload(storagePath, fileBuffer, {
-      contentType: validatedFile.mime,
+    .upload(optimizedFile.path, optimizedFile.buffer, {
+      contentType: optimizedFile.mimeType,
       upsert: false,
+      cacheControl: '86400',
     });
 
   if (uploadError) {
@@ -245,10 +254,10 @@ export async function submitPublicRegistrationAction(
   await adminClient.from('student_registration_documents').insert({
     application_id: application.id,
     document_type: 'bukti_transfer',
-    file_path: storagePath,
-    original_filename: file.name,
-    mime_type: validatedFile.mime,
-    file_size: file.size,
+    file_path: optimizedFile.path,
+    original_filename: optimizedFile.filename,
+    mime_type: optimizedFile.mimeType,
+    file_size: optimizedFile.finalBytes,
     verification_status: 'pending',
   });
 
@@ -280,7 +289,7 @@ export interface RegistrationStatusItem {
 export async function checkRegistrationStatusAction(
   parentPhone: string
 ): Promise<ActionResult<RegistrationStatusItem[]>> {
-  if (!(await allowRequest('spmbStatus', await getClientIp()))) {
+  if (!(await allowRequest('spmbStatus', await getClientIp(), { failClosed: true }))) {
     return rateLimitedError('Terlalu banyak pengecekan status. Silakan coba lagi dalam 15 menit.');
   }
 

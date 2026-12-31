@@ -1,10 +1,12 @@
 import { Suspense } from 'react';
+import { connection } from 'next/server';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { LoginForm } from './_components/login-form';
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  await connection();
   return (
     <div className="grid min-h-svh bg-background lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">

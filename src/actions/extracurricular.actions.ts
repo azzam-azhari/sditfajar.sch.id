@@ -1,16 +1,16 @@
 'use server';
 
 import { randomUUID } from 'crypto';
-import { revalidatePath, updateTag } from 'next/cache';
-import { dbError, invalidIdError, validationError, writeAudit } from '@/lib/actions/helpers';
+import { revalidatePath } from 'next/cache';
+import { dbError, expireTag, invalidIdError, validationError, writeAudit } from '@/lib/actions/helpers';
 import { PUBLIC_EXTRACURRICULARS_TAG } from '@/lib/data/extracurricular';
-import { compressNewsCoverBuffer, toWebpFilename } from '@/lib/images/compress-news-cover';
 import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import {
   contentMatchesMime,
   deleteStorageFile,
+  isPathInFolder,
   uploadStorageFile,
   validateFileServer,
 } from '@/lib/supabase/storage';
@@ -119,15 +119,14 @@ async function uploadExtracurricularCover(
     };
   }
   try {
-    const { buffer, mimeType } = await compressNewsCoverBuffer(rawBuffer);
-    const webpName = toWebpFilename(file.name);
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const res = await uploadStorageFile(
       'images',
-      `extracurriculars/${extracurricularId}/${randomUUID()}-${webpName}`,
-      buffer,
-      webpName,
-      mimeType,
-      buffer.byteLength
+      `extracurriculars/${extracurricularId}/${randomUUID()}-${safeName}`,
+      rawBuffer,
+      file.name,
+      file.type,
+      rawBuffer.byteLength
     );
     return { cover_url: res.publicUrl ?? '', cover_path: res.path };
   } catch (err) {
@@ -139,18 +138,22 @@ async function uploadExtracurricularCover(
   }
 }
 
-async function removeCover(path: string | null | undefined): Promise<void> {
-  if (!path || !path.startsWith('extracurriculars/')) return;
+async function removeCover(extracurricularId: string, path: string | null | undefined): Promise<void> {
+  if (!path || !isPathInFolder(path, `extracurriculars/${extracurricularId}`)) return;
   await deleteStorageFile('images', path).catch((err) =>
     console.warn('[Extracurricular] Gagal menghapus foto lama:', err)
   );
 }
 
 function revalidateExtracurricularPaths(): void {
-  updateTag(PUBLIC_EXTRACURRICULARS_TAG);
+  expireTag(PUBLIC_EXTRACURRICULARS_TAG);
   revalidatePath('/ekstrakurikuler');
+  revalidatePath('/dashboard', 'layout');
   revalidatePath('/dashboard/admin/ekstrakurikuler');
   revalidatePath('/dashboard/ekstrakurikuler/kehadiran');
+  revalidatePath('/dashboard/murid/ekstrakurikuler');
+  revalidatePath('/dashboard/wali-murid/ekstrakurikuler');
+  revalidatePath('/dashboard/guru');
 }
 
 export async function createExtracurricularAction(
@@ -197,7 +200,7 @@ export async function createExtracurricularAction(
     .single();
 
   if (error || !data) {
-    await removeCover(coverValues.cover_path);
+    await removeCover(id, coverValues.cover_path);
     return dbError(error, 'Gagal menambahkan ekstrakurikuler.');
   }
 
@@ -272,14 +275,14 @@ export async function updateExtracurricularAction(
     .maybeSingle();
 
   if (error || !data) {
-    await removeCover(newCover?.cover_path);
+    await removeCover(id, newCover?.cover_path);
     return error
       ? dbError(error, 'Gagal memperbarui ekstrakurikuler.')
       : { success: false, error: 'Ekstrakurikuler tidak ditemukan.', code: 'NOT_FOUND' };
   }
 
   if (current.cover_path && (newCover || removeExistingCover)) {
-    await removeCover(current.cover_path);
+    await removeCover(id, current.cover_path);
   }
 
   await writeAudit('update_extracurricular', 'extracurriculars', data.id, {
@@ -320,7 +323,7 @@ export async function deleteExtracurricularAction(
     return { success: false, error: 'Ekstrakurikuler tidak ditemukan.', code: 'NOT_FOUND' };
   }
 
-  await removeCover(data.cover_path);
+  await removeCover(data.id, data.cover_path);
 
   await writeAudit('delete_extracurricular', 'extracurriculars', data.id, {
     name: data.name,
@@ -344,14 +347,28 @@ export async function addExtracurricularMembersAction(
     return validationError(parsed.error.flatten().fieldErrors);
   }
 
+  const supabase = await createClient();
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!activeYear) {
+    return {
+      success: false,
+      error: 'Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
   const rows = Array.from(new Set(parsed.data.student_ids)).map((student_id) => ({
     extracurricular_id: parsed.data.extracurricular_id,
     student_id,
-    academic_year_id: parsed.data.academic_year_id,
+    academic_year_id: activeYear.id,
     is_active: true,
   }));
 
-  const supabase = await createClient();
   const { error } = await supabase
     .from('extracurricular_members')
     .upsert(rows, { onConflict: 'extracurricular_id,student_id,academic_year_id' });
@@ -364,11 +381,10 @@ export async function addExtracurricularMembersAction(
     'add_extracurricular_members',
     'extracurricular_members',
     parsed.data.extracurricular_id,
-    { count: rows.length, academic_year_id: parsed.data.academic_year_id }
+    { count: rows.length, academic_year_id: activeYear.id }
   );
 
-  revalidatePath('/dashboard/admin/ekstrakurikuler');
-  revalidatePath('/dashboard/ekstrakurikuler/kehadiran');
+  revalidateExtracurricularPaths();
 
   return {
     success: true,
@@ -404,8 +420,7 @@ export async function removeExtracurricularMemberAction(
     student_id: data.student_id,
   });
 
-  revalidatePath('/dashboard/admin/ekstrakurikuler');
-  revalidatePath('/dashboard/ekstrakurikuler/kehadiran');
+  revalidateExtracurricularPaths();
 
   return {
     success: true,
@@ -423,16 +438,30 @@ export async function saveExtracurricularAttendanceAction(
     return validationError(parsed.error.flatten().fieldErrors);
   }
 
+  const supabase = await createClient();
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!activeYear) {
+    return {
+      success: false,
+      error: 'Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
   const rows = parsed.data.records.map((r) => ({
     extracurricular_id: parsed.data.extracurricular_id,
-    academic_year_id: parsed.data.academic_year_id,
+    academic_year_id: activeYear.id,
     attendance_date: parsed.data.attendance_date,
     student_id: r.student_id,
     status: r.status,
     notes: r.notes,
   }));
 
-  const supabase = await createClient();
   const { error } = await supabase
     .from('extracurricular_attendances')
     .upsert(rows, { onConflict: 'extracurricular_id,student_id,attendance_date' });
@@ -449,6 +478,9 @@ export async function saveExtracurricularAttendanceAction(
   );
 
   revalidatePath('/dashboard/ekstrakurikuler/kehadiran');
+  revalidatePath('/dashboard/murid/ekstrakurikuler');
+  revalidatePath('/dashboard/wali-murid/ekstrakurikuler');
+  revalidatePath('/dashboard/guru');
 
   return {
     success: true,

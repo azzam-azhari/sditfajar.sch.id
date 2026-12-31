@@ -53,6 +53,23 @@ export function jakartaMonth(date: Date = new Date()): string {
   return `${p.year}-${pad(p.month)}`;
 }
 
+/** Tahun kalender (YYYY) saat ini di Asia/Jakarta. */
+export function jakartaYear(date: Date = new Date()): number {
+  return jakartaParts(date).year;
+}
+
+const JAKARTA_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/**
+ * Jumlah milidetik dari `date` hingga tepat 00:00:00.000 WIB tanggal 1 Januari tahun berikutnya.
+ * Asia/Jakarta (WIB) selalu UTC+7 tanpa DST.
+ */
+export function msUntilNextJakartaYear(date: Date = new Date()): number {
+  const nextYear = jakartaYear(date) + 1;
+  const nextNewYearUtcMs = Date.UTC(nextYear, 0, 1) - JAKARTA_UTC_OFFSET_MS;
+  return Math.max(0, nextNewYearUtcMs - date.getTime());
+}
+
 /** Rentang tanggal [awal, akhir] untuk bulan YYYY-MM. */
 export function monthRange(month: string): { start: string; end: string } {
   const [year, mon] = month.split('-').map(Number);

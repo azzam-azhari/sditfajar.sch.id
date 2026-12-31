@@ -164,3 +164,29 @@ export const hasActiveExtracurricularCoach = cache(
     return (count ?? 0) > 0;
   }
 );
+
+/**
+ * Murid yang terdaftar pada minimal satu ekstrakurikuler aktif pada Tahun Ajaran aktif,
+ * atau wali murid yang memiliki minimal satu anak tertaut dengan keanggotaan aktif.
+ * RLS pada `extracurricular_members` otomatis membatasi baris ke murid sendiri / anak tertaut.
+ */
+export const hasActiveStudentExtracurricular = cache(
+  async (_profileId: string, role: UserRole): Promise<boolean> => {
+    if (role !== 'murid' && role !== 'wali_murid') return false;
+    const supabase = await createClient();
+    const { data: activeYear } = await supabase
+      .from('academic_years')
+      .select('id')
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle();
+    if (!activeYear) return false;
+    const { count } = await supabase
+      .from('extracurricular_members')
+      .select('id, extracurriculars!inner(id)', { count: 'exact', head: true })
+      .eq('academic_year_id', activeYear.id)
+      .eq('is_active', true)
+      .eq('extracurriculars.is_active', true);
+    return (count ?? 0) > 0;
+  }
+);

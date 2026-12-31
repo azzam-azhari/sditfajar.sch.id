@@ -418,13 +418,12 @@ async function validateRows(
       existingStudentNisAsUsername,
     ] = await Promise.all([
       queryExistingSet(adminClient, phones, async (chunk) => {
-        const { data } = await adminClient
-          .from('profiles')
-          .select('login_identifier, phone')
-          .eq('role', 'wali_murid')
-          .or(`login_identifier.in.(${chunk.join(',')}),phone.in.(${chunk.join(',')})`);
+        const [{ data: byLogin }, { data: byPhone }] = await Promise.all([
+          adminClient.from('profiles').select('login_identifier, phone').eq('role', 'wali_murid').in('login_identifier', chunk),
+          adminClient.from('profiles').select('login_identifier, phone').eq('role', 'wali_murid').in('phone', chunk),
+        ]);
         const out: string[] = [];
-        for (const p of data ?? []) {
+        for (const p of [...(byLogin ?? []), ...(byPhone ?? [])]) {
           if (p.login_identifier) out.push(p.login_identifier);
           if (p.phone) out.push(p.phone);
         }
@@ -655,13 +654,13 @@ export async function commitCsvBatchAction(
       const existingByPhone = new Map<string, string>();
       for (let i = 0; i < phones.length; i += 200) {
         const chunk = phones.slice(i, i + 200);
-        const { data, error } = await adminClient
-          .from('profiles')
-          .select('id, login_identifier, phone')
-          .eq('role', 'wali_murid')
-          .or(`login_identifier.in.(${chunk.join(',')}),phone.in.(${chunk.join(',')})`);
+        const [byLoginRes, byPhoneRes] = await Promise.all([
+          adminClient.from('profiles').select('id, login_identifier, phone').eq('role', 'wali_murid').in('login_identifier', chunk),
+          adminClient.from('profiles').select('id, login_identifier, phone').eq('role', 'wali_murid').in('phone', chunk),
+        ]);
+        const error = byLoginRes.error || byPhoneRes.error;
         if (error) throw new Error(`Gagal memeriksa akun wali: ${error.message}`);
-        for (const p of data ?? []) {
+        for (const p of [...(byLoginRes.data ?? []), ...(byPhoneRes.data ?? [])]) {
           if (p.phone) existingByPhone.set(p.phone, p.id);
           if (p.login_identifier) existingByPhone.set(p.login_identifier, p.id);
         }

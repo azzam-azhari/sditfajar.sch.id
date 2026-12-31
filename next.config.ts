@@ -10,6 +10,8 @@ const SECURITY_HEADERS = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
 ];
 
 const nextConfig: NextConfig = {
@@ -21,10 +23,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
-      // Dashboard mendapat CSP lengkap dari proxy; jangan ditimpa header ini.
+      // Dashboard, login, dan ganti password mendapat CSP lengkap berbasis nonce dari proxy; jangan ditimpa header ini.
       {
-        source: "/((?!dashboard).*)",
-        headers: [{ key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" }],
+        source: "/((?!dashboard|login|ganti-password).*)",
+        headers: [{ key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" }],
       },
       // Service worker PWA: jangan di-cache agar pembaruan langsung terpakai.
       {

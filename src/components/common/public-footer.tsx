@@ -9,10 +9,14 @@ import {
   ArrowUpRight,
   ShieldCheck,
 } from "lucide-react";
-import { getSchoolNpsn } from "@/lib/data/reference";
+import { getJakartaYear, getSchoolNpsn } from "@/lib/data/reference";
+import { JakartaYear } from "@/components/common/jakarta-year";
 
 export async function PublicFooter() {
-  const npsn = await getSchoolNpsn();
+  const [npsn, currentYear] = await Promise.all([
+    getSchoolNpsn(),
+    getJakartaYear(),
+  ]);
   return (
     <footer className="border-t border-border/80 bg-muted/20 dark:bg-zinc-950/40 text-foreground transition-colors">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
@@ -189,7 +193,7 @@ export async function PublicFooter() {
 
         {/* Bottom Bar */}
         <div className="mt-12 pt-6 border-t border-border/80 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
-          <p>© 2026 SDIT Fajar. Seluruh hak cipta dilindungi undang-undang.</p>
+          <p>© <JakartaYear initialYear={currentYear} /> SDIT Fajar. Seluruh hak cipta dilindungi undang-undang.</p>
           <div className="flex items-center gap-4 text-xs">
             <Link href="/profil" className="hover:text-foreground transition-colors">
               Tentang Kami

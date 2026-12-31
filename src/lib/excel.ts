@@ -1,9 +1,52 @@
 import 'server-only';
 import ExcelJS from 'exceljs';
+import { unzipSync } from 'fflate';
 import { detectFileKind } from '@/lib/supabase/storage';
 
 const MAX_EXCEL_ROWS = 1005;
 const MAX_EXCEL_COLS = 50;
+const MAX_ZIP_ENTRIES = 100;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 25 * 1024 * 1024; // 25 MB batas anti ZIP-bomb
+
+/** Validasi header ZIP sebelum diproses ExcelJS untuk mencegah ZIP bomb & path traversal. */
+function assertSafeXlsxZip(bytes: Uint8Array): void {
+  let entryCount = 0;
+  let totalUncompressed = 0;
+  let violation: string | null = null;
+
+  try {
+    unzipSync(bytes, {
+      filter(file) {
+        entryCount += 1;
+        if (entryCount > MAX_ZIP_ENTRIES) {
+          violation = 'Struktur berkas Excel terlalu kompleks atau mencurigakan.';
+          throw new Error(violation);
+        }
+        if (
+          file.name.includes('..') ||
+          file.name.startsWith('/') ||
+          file.name.startsWith('\\')
+        ) {
+          violation = 'Struktur berkas Excel tidak valid.';
+          throw new Error(violation);
+        }
+        if (Number.isFinite(file.originalSize) && file.originalSize > 0) {
+          totalUncompressed += file.originalSize;
+          if (totalUncompressed > MAX_ZIP_UNCOMPRESSED_BYTES) {
+            violation = 'Ukuran isi berkas Excel melebihi batas keamanan server.';
+            throw new Error(violation);
+          }
+        }
+        return false; // hanya periksa header ZIP tanpa dekompresi isi
+      },
+    });
+  } catch (err) {
+    if (violation) throw new Error(violation);
+    throw err instanceof Error
+      ? new Error('Berkas Excel tidak dapat dibaca. Pastikan formatnya .xlsx yang valid.')
+      : new Error('Berkas Excel tidak dapat dibaca.');
+  }
+}
 
 /** Ubah nilai sel Excel menjadi teks: tanggal → YYYY-MM-DD, formula → hasilnya, rich text → teksnya. */
 function cellText(value: ExcelJS.CellValue): string {
@@ -30,6 +73,7 @@ export async function parseExcelRows(
   if (detectFileKind(bytes.subarray(0, 16)) !== 'zip') {
     throw new Error('Berkas Excel tidak dapat dibaca. Pastikan formatnya .xlsx yang valid.');
   }
+  assertSafeXlsxZip(bytes);
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(buffer);

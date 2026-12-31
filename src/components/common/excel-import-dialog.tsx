@@ -16,9 +16,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { downloadCredentialsCsv } from '@/lib/credentials-csv';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
 import {
   commitCsvBatchAction,
-  validateExcelAction,
   type ImportedCredential,
   type CsvValidationError,
   type CsvValidationResult,
@@ -56,6 +56,13 @@ export function ExcelImportDialog({
   const templateUrl = `/api/import/template?type=${type}&format=xlsx`;
   const router = useRouter();
   const [isPending, startTransition] = React.useTransition();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadExcel,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
   const [file, setFile] = React.useState<File | null>(null);
   const [result, setResult] = React.useState<CsvValidationResult<ImportCsvRow> | null>(null);
   const [credentials, setCredentials] = React.useState<ImportedCredential[] | null>(null);
@@ -64,26 +71,38 @@ export function ExcelImportDialog({
     setFile(null);
     setResult(null);
     setCredentials(null);
+    resetUpload();
   };
 
   const close = (next: boolean) => {
-    if (isPending) return;
+    if (isPending || isUploading) return;
     onOpenChange(next);
     if (!next) reset();
   };
 
-  const check = () => {
-    if (!file) return;
+  const check = async () => {
+    if (!file || isUploading) return;
     const form = new FormData();
+    form.set('type', type);
     form.set('file', file);
-    startTransition(async () => {
-      const res = await validateExcelAction(type, form);
-      if (res.success) setResult(res.data);
-      else {
-        setResult(null);
-        toast.error(res.error);
+    const res = await uploadExcel<CsvValidationResult<ImportCsvRow>>(
+      '/api/uploads/excel-import',
+      form,
+      {
+        fileName: file.name,
+        uploadingLabel: 'Mengunggah berkas Excel…',
+        processingLabel: 'Memeriksa & memvalidasi baris Excel…',
       }
-    });
+    );
+    if (res.cancelled) {
+      toast.info('Pemeriksaan berkas Excel dibatalkan.');
+      return;
+    }
+    if (res.success) setResult(res.data);
+    else {
+      setResult(null);
+      toast.error(res.error);
+    }
   };
 
   const commit = () => {
@@ -143,12 +162,17 @@ export function ExcelImportDialog({
             <FileDropzone
               file={file}
               onChange={(f) => {
+                resetUpload();
                 setFile(f);
                 setResult(null);
               }}
               accept={['.xlsx']}
               maxSizeBytes={MAX_BYTES}
+              disabled={isPending || isUploading}
+              uploadProgress={uploadProgress}
+              onCancelUpload={cancelUpload}
               onReject={(message) => toast.error(message)}
+              emptyTitle="Pilih berkas Excel (.xlsx)"
             />
 
             {result && (
@@ -177,16 +201,16 @@ export function ExcelImportDialog({
         )}
 
         <DialogFooter>
-          <Button variant="outline" size="sm" className="text-xs" disabled={isPending} onClick={() => close(false)}>
+          <Button variant="outline" size="sm" className="text-xs" disabled={isPending || isUploading} onClick={() => close(false)}>
             {credentials ? 'Tutup' : 'Batal'}
           </Button>
           {credentials ? null : result?.isValid ? (
-            <Button size="sm" className="text-xs" disabled={isPending} onClick={commit}>
+            <Button size="sm" className="text-xs" disabled={isPending || isUploading} onClick={commit}>
               {isPending ? 'Mengimpor…' : `Import ${result.validRows.length} ${entity.label}`}
             </Button>
           ) : (
-            <Button size="sm" className="text-xs" disabled={!file || isPending} onClick={check}>
-              {isPending ? 'Memeriksa…' : 'Periksa Berkas'}
+            <Button size="sm" className="text-xs" disabled={!file || isPending || isUploading} onClick={check}>
+              {isUploading ? 'Memeriksa…' : isPending ? 'Memeriksa…' : 'Periksa Berkas'}
             </Button>
           )}
         </DialogFooter>

@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { getPermissionsForProfile, requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createAdminSignedUrl, deleteStorageFile, uploadStorageFile } from '@/lib/supabase/storage';
+import { createAdminSignedUrl, deleteStorageFile, isPathInFolder, uploadStorageFile } from '@/lib/supabase/storage';
+import { allowRequest, rateLimitedError } from '@/lib/rate-limit';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { MARKETPLACE_CACHE_TAG } from '@/lib/data/marketplace';
@@ -47,8 +48,12 @@ async function uploadDigital(file: File, productId: string): Promise<string> {
   return res.path;
 }
 
-async function removeFile(bucket: 'images' | 'marketplace-files', path: string | null | undefined) {
-  if (!path) return;
+async function removeFile(
+  bucket: 'images' | 'marketplace-files',
+  path: string | null | undefined,
+  expectedFolder: string
+) {
+  if (!path || !isPathInFolder(path, expectedFolder)) return;
   await deleteStorageFile(bucket, path).catch((err) =>
     console.warn('[Marketplace] Gagal menghapus berkas lama:', err instanceof Error ? err.message : err)
   );
@@ -97,13 +102,19 @@ export async function createProductAction(
   }
 
   const id = randomUUID();
+  const coverFolder = `marketplace/${id}`;
   let coverValues: { cover_url: string; cover_path: string } | null = null;
   let filePath: string | null = null;
+  if (hasFile(cover) || (parsed.data.product_type === 'digital' && hasFile(digitalFile))) {
+    if (!(await allowRequest('marketplaceUpload', actorId))) {
+      return rateLimitedError('Terlalu banyak unggahan berkas produk. Silakan coba lagi nanti.');
+    }
+  }
   try {
     if (hasFile(cover)) coverValues = await uploadCover(cover, id);
     if (parsed.data.product_type === 'digital' && hasFile(digitalFile)) filePath = await uploadDigital(digitalFile, id);
   } catch (err) {
-    await removeFile('images', coverValues?.cover_path);
+    await removeFile('images', coverValues?.cover_path, coverFolder);
     return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
   }
 
@@ -119,8 +130,8 @@ export async function createProductAction(
     created_by: actorId,
   });
   if (error) {
-    await removeFile('images', coverValues?.cover_path);
-    await removeFile('marketplace-files', filePath);
+    await removeFile('images', coverValues?.cover_path, coverFolder);
+    await removeFile('marketplace-files', filePath, id);
     if (error.code === '23505') {
       return { success: false, error: 'Kode produk sudah digunakan oleh produk lain.', code: 'DUPLICATE_ENTRY' };
     }
@@ -141,14 +152,17 @@ export async function updateProductAction(
   cover: File | null,
   digitalFile: File | null
 ): Promise<ActionResult<void>> {
+  let actorId: string;
   try {
-    await requireCooperativeManager();
+    const { user } = await requireCooperativeManager();
+    actorId = user.id;
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : 'Akses ditolak.', code: 'FORBIDDEN' };
   }
   const parsed = productUpdateSchema.safeParse(input);
   if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
   const { id, remove_file, ...fields } = parsed.data;
+  const coverFolder = `marketplace/${id}`;
 
   const supabase = await createClient();
   const { data: existing } = await supabase
@@ -158,19 +172,25 @@ export async function updateProductAction(
     .maybeSingle();
   if (!existing) return { success: false, error: 'Produk tidak ditemukan.', code: 'NOT_FOUND' };
 
+  if (hasFile(cover) || (fields.product_type === 'digital' && hasFile(digitalFile))) {
+    if (!(await allowRequest('marketplaceUpload', actorId))) {
+      return rateLimitedError('Terlalu banyak unggahan berkas produk. Silakan coba lagi nanti.');
+    }
+  }
+
   let coverValues: { cover_url: string; cover_path: string } | null = null;
   let newFile: string | null = null;
   try {
     if (hasFile(cover)) coverValues = await uploadCover(cover, id);
     if (fields.product_type === 'digital' && hasFile(digitalFile)) newFile = await uploadDigital(digitalFile, id);
   } catch (err) {
-    await removeFile('images', coverValues?.cover_path);
+    await removeFile('images', coverValues?.cover_path, coverFolder);
     return { success: false, error: err instanceof Error ? err.message : 'Gagal mengunggah berkas.', code: 'STORAGE_ERROR' };
   }
   const filePath =
     fields.product_type === 'digital' ? newFile ?? (remove_file ? null : existing.file_path) : null;
   if (fields.product_type === 'digital' && !filePath) {
-    await removeFile('images', coverValues?.cover_path);
+    await removeFile('images', coverValues?.cover_path, coverFolder);
     return { success: false, error: 'Produk digital wajib memiliki berkas (PDF/EPUB).', code: 'VALIDATION_ERROR' };
   }
 
@@ -184,15 +204,15 @@ export async function updateProductAction(
     })
     .eq('id', id);
   if (error) {
-    await removeFile('images', coverValues?.cover_path);
-    await removeFile('marketplace-files', newFile);
+    await removeFile('images', coverValues?.cover_path, coverFolder);
+    await removeFile('marketplace-files', newFile, id);
     if (error.code === '23505') {
       return { success: false, error: 'Kode produk sudah digunakan oleh produk lain.', code: 'DUPLICATE_ENTRY' };
     }
     return dbError(error, 'Gagal memperbarui produk.');
   }
-  if (coverValues && existing.cover_path) await removeFile('images', existing.cover_path);
-  if (existing.file_path && existing.file_path !== filePath) await removeFile('marketplace-files', existing.file_path);
+  if (coverValues && existing.cover_path) await removeFile('images', existing.cover_path, coverFolder);
+  if (existing.file_path && existing.file_path !== filePath) await removeFile('marketplace-files', existing.file_path, id);
   await writeAudit('update_marketplace_product', 'marketplace_products', id, {
     price: fields.price,
     cost_price: fields.cost_price,
@@ -260,8 +280,8 @@ export async function deleteProductAction(id: string): Promise<ActionResult<void
   const { data, error } = await supabase.from('marketplace_products').delete().eq('id', id).select('cover_path, file_path');
   if (error) return dbError(error, 'Gagal menghapus produk.');
   if (!data?.length) return { success: false, error: 'Produk tidak ditemukan.', code: 'NOT_FOUND' };
-  await removeFile('images', data[0].cover_path);
-  await removeFile('marketplace-files', data[0].file_path);
+  await removeFile('images', data[0].cover_path, `marketplace/${id}`);
+  await removeFile('marketplace-files', data[0].file_path, id);
   await writeAudit('delete_marketplace_product', 'marketplace_products', id, {});
   revalidateMarketplace();
   return { success: true, data: undefined, message: 'Produk dihapus.' };
@@ -358,7 +378,7 @@ export async function getProductDownloadUrlAction(orderId: string, productId: st
     .select('file_path, product_type')
     .eq('id', productId)
     .maybeSingle();
-  if (!product?.file_path || product.product_type !== 'digital') {
+  if (!product?.file_path || product.product_type !== 'digital' || !isPathInFolder(product.file_path, productId)) {
     return { success: false, error: 'Produk ini tidak memiliki berkas digital.', code: 'NOT_FOUND' };
   }
   try {

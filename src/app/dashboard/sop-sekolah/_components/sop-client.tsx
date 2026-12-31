@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   AlertCircle,
@@ -15,7 +16,6 @@ import {
   Plus,
   Printer,
   RotateCcw,
-  Trash2,
 } from 'lucide-react';
 import {
   createSopAction,
@@ -26,6 +26,7 @@ import {
 } from '@/actions/sop.actions';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { DataTablePagination } from '@/components/common/data-table-pagination';
+import { FileDropzone } from '@/components/common/file-dropzone';
 import { NewsContent } from '@/components/common/news-content';
 import { RowActionsMenu } from '@/components/common/row-actions-menu';
 import { SearchInput } from '@/components/common/search-input';
@@ -52,6 +53,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTablePagination } from '@/hooks/use-table-pagination';
+import { useUploadProgress } from '@/hooks/use-upload-progress';
+import { STORAGE_BUCKET_RULES } from '@/types/storage.types';
 import { formatDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import {
@@ -115,7 +118,14 @@ export function SopClient({
   const [pdfFile, setPdfFile] = React.useState<File | null>(null);
   const [removeAttachment, setRemoveAttachment] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const router = useRouter();
+  const {
+    progress: uploadProgress,
+    isUploading,
+    upload: uploadSop,
+    cancel: cancelUpload,
+    reset: resetUpload,
+  } = useUploadProgress();
 
   React.useEffect(() => {
     const onAfterPrint = () => setPrintTarget(null);
@@ -200,8 +210,8 @@ export function SopClient({
     setContent('');
     setPdfFile(null);
     setRemoveAttachment(false);
+    resetUpload();
     setFieldErrors({});
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsFormOpen(true);
   };
 
@@ -221,31 +231,9 @@ export function SopClient({
     setContent(item.content);
     setPdfFile(null);
     setRemoveAttachment(false);
+    resetUpload();
     setFieldErrors({});
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsFormOpen(true);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    if (!file) {
-      setPdfFile(null);
-      return;
-    }
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      toast.error('Lampiran SOP harus berupa berkas PDF.');
-      e.target.value = '';
-      setPdfFile(null);
-      return;
-    }
-    if (file.size > MAX_PDF_BYTES) {
-      toast.error('Ukuran lampiran PDF maksimal 10 MB.');
-      e.target.value = '';
-      setPdfFile(null);
-      return;
-    }
-    setPdfFile(file);
-    setRemoveAttachment(false);
   };
 
   const handleOpenAttachment = async (sop: SopRow) => {
@@ -262,8 +250,9 @@ export function SopClient({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isUploading) return;
     setFieldErrors({});
 
     const payload = {
@@ -280,33 +269,54 @@ export function SopClient({
       content,
     };
 
-    startTransition(async () => {
-      if (editing) {
-        const res = await updateSopAction(editing.id, payload, pdfFile, removeAttachment);
-        if (!res.success) {
-          if (res.fieldErrors) setFieldErrors(res.fieldErrors);
-          toast.error(res.error);
-          return;
-        }
-        toast.success(res.message);
-        setSops((prev) =>
-          prev
-            .map((item) => (item.id === editing.id ? res.data : item))
-            .sort((a, b) => a.code.localeCompare(b.code))
-        );
-      } else {
-        const res = await createSopAction(payload, pdfFile);
-        if (!res.success) {
-          if (res.fieldErrors) setFieldErrors(res.fieldErrors);
-          toast.error(res.error);
-          return;
-        }
-        toast.success(res.message);
-        setSops((prev) =>
-          [...prev, res.data].sort((a, b) => a.code.localeCompare(b.code))
-        );
-      }
+    const applySaved = (saved: SopRow, message?: string) => {
+      toast.success(message);
+      setSops((prev) =>
+        editing
+          ? prev
+              .map((item) => (item.id === editing.id ? saved : item))
+              .sort((a, b) => a.code.localeCompare(b.code))
+          : [...prev, saved].sort((a, b) => a.code.localeCompare(b.code))
+      );
       setIsFormOpen(false);
+      router.refresh();
+    };
+
+    if (pdfFile) {
+      const formData = new FormData();
+      formData.append(
+        'payload',
+        JSON.stringify({ id: editing?.id, values: payload, removeAttachment })
+      );
+      formData.append('file', pdfFile);
+      const res = await uploadSop<SopRow>('/api/uploads/sop', formData, {
+        fileName: pdfFile.name,
+        uploadingLabel: 'Mengunggah lampiran PDF SOP…',
+        processingLabel: 'Menyimpan SOP…',
+      });
+      if (res.cancelled) {
+        toast.info('Unggahan lampiran PDF dibatalkan.');
+        return;
+      }
+      if (!res.success) {
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        toast.error(res.error);
+        return;
+      }
+      applySaved(res.data, res.message);
+      return;
+    }
+
+    startTransition(async () => {
+      const res = editing
+        ? await updateSopAction(editing.id, payload, null, removeAttachment)
+        : await createSopAction(payload, null);
+      if (!res.success) {
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        toast.error(res.error);
+        return;
+      }
+      applySaved(res.data, res.message);
     });
   };
 
@@ -700,7 +710,7 @@ export function SopClient({
 
         {/* Dialog Tambah / Edit SOP */}
         {canManage && (
-          <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+          <Dialog open={isFormOpen} onOpenChange={(next) => !(isPending || isUploading) && setIsFormOpen(next)}>
             <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto print:hidden">
               <DialogHeader>
                 <DialogTitle className="text-base font-semibold">
@@ -921,39 +931,26 @@ export function SopClient({
                   <Label htmlFor="sop-pdf" className="text-xs">
                     Lampiran PDF Resmi (opsional, maks. 10 MB)
                   </Label>
-                  <Input
-                    ref={fileInputRef}
+                  <FileDropzone
                     id="sop-pdf"
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    onChange={handleFileChange}
-                    className="h-9 text-xs file:text-xs"
+                    file={pdfFile}
+                    onChange={(next) => {
+                      resetUpload();
+                      setPdfFile(next);
+                      if (next) setRemoveAttachment(false);
+                    }}
+                    accept={STORAGE_BUCKET_RULES['sop-files'].allowedExtensions}
+                    maxSizeBytes={MAX_PDF_BYTES}
+                    existingFileLabel={editing?.attachment_path ? 'Lampiran PDF resmi tersimpan' : null}
+                    markedForRemoval={removeAttachment}
+                    onRemoveExisting={() => setRemoveAttachment(true)}
+                    onUndoRemoveExisting={() => setRemoveAttachment(false)}
+                    disabled={isPending || isUploading}
+                    uploadProgress={uploadProgress}
+                    onCancelUpload={cancelUpload}
+                    onReject={(msg) => toast.error(msg)}
+                    emptyTitle="Pilih lampiran PDF SOP"
                   />
-                  {editing?.attachment_path && !pdfFile && (
-                    <div className="flex items-center justify-between gap-2 rounded-md border border-border/80 bg-muted/30 px-2.5 py-1.5 text-[11px]">
-                      <span className="truncate text-muted-foreground">
-                        {removeAttachment
-                          ? 'Lampiran PDF saat ini akan dihapus saat disimpan.'
-                          : 'SOP ini sudah memiliki lampiran PDF.'}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2 text-[11px]"
-                        onClick={() => setRemoveAttachment((prev) => !prev)}
-                      >
-                        {removeAttachment ? (
-                          'Batalkan hapus'
-                        ) : (
-                          <>
-                            <Trash2 className="size-3 mr-1 text-destructive" />
-                            Hapus PDF
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  )}
                 </div>
 
                 <DialogFooter className="pt-2">
@@ -962,12 +959,13 @@ export function SopClient({
                     variant="outline"
                     size="sm"
                     className="text-xs h-9"
+                    disabled={isPending || isUploading}
                     onClick={() => setIsFormOpen(false)}
                   >
                     Batal
                   </Button>
-                  <Button type="submit" size="sm" className="text-xs h-9" disabled={isPending}>
-                    {isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Simpan SOP'}
+                  <Button type="submit" size="sm" className="text-xs h-9" disabled={isPending || isUploading}>
+                    {isUploading ? 'Mengunggah…' : isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Simpan SOP'}
                   </Button>
                 </DialogFooter>
               </form>

@@ -91,7 +91,7 @@ export interface ClassroomItem {
 interface RombelClientProps {
   initialClassrooms: ClassroomItem[];
   classes: { id: string; name: string; grade_level: number }[];
-  academicYears: { id: string; name: string; is_active?: boolean }[];
+  activeYear: { id: string; name: string } | null;
   teachers: TeacherOption[];
   facilities: FacilityOption[];
 }
@@ -105,22 +105,13 @@ interface PendingHomeroomTransfer {
 export function RombelClient({
   initialClassrooms,
   classes,
-  academicYears,
+  activeYear,
   teachers,
   facilities,
 }: RombelClientProps) {
   const router = useRouter();
   const [classrooms, setClassrooms] = React.useState<ClassroomItem[]>(initialClassrooms);
-  const activeAcademicYearId = academicYears.find((y) => y.is_active)?.id ?? 'all';
-  const [filterYearId, setFilterYearId] = React.useState<string>(activeAcademicYearId);
-  const filteredClassrooms = React.useMemo(
-    () =>
-      filterYearId === 'all'
-        ? classrooms
-        : classrooms.filter((c) => c.academic_year_id === filterYearId),
-    [classrooms, filterYearId]
-  );
-  const pagination = useTablePagination(filteredClassrooms);
+  const pagination = useTablePagination(classrooms);
   const [isPending, startTransition] = React.useTransition();
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<ClassroomItem | null>(null);
@@ -135,38 +126,37 @@ export function RombelClient({
   // Form State
   const [name, setName] = React.useState('');
   const [classId, setClassId] = React.useState(classes[0]?.id || '');
-  const [yearId, setYearId] = React.useState(
-    academicYears.find((y) => y.is_active)?.id || academicYears[0]?.id || ''
-  );
   const [homeroomTeacherId, setHomeroomTeacherId] = React.useState(NONE_TEACHER);
   const [facilityId, setFacilityId] = React.useState(NONE_FACILITY);
   const [transferHomeroom, setTransferHomeroom] = React.useState(false);
   const [pendingTransfer, setPendingTransfer] = React.useState<PendingHomeroomTransfer | null>(null);
 
+  const effectiveYearId = editing?.academic_year_id ?? activeYear?.id ?? '';
+
   const sharedFacilityClassroom = React.useMemo(() => {
-    if (facilityId === NONE_FACILITY) return null;
+    if (facilityId === NONE_FACILITY || !effectiveYearId) return null;
     return (
       classrooms.find(
         (c) =>
           c.is_active &&
-          c.academic_year_id === yearId &&
+          c.academic_year_id === effectiveYearId &&
           c.facility_id === facilityId &&
           c.id !== editing?.id
       ) ?? null
     );
-  }, [classrooms, facilityId, yearId, editing?.id]);
+  }, [classrooms, facilityId, effectiveYearId, editing?.id]);
 
   const teacherOptions = React.useMemo(
-    () => buildTeacherSelectOptions(teachers, classrooms, yearId, editing?.id),
-    [teachers, classrooms, yearId, editing?.id]
+    () => buildTeacherSelectOptions(teachers, classrooms, effectiveYearId, editing?.id),
+    [teachers, classrooms, effectiveYearId, editing?.id]
   );
 
   const activeConflict = React.useMemo(
     () =>
       homeroomTeacherId !== NONE_TEACHER
-        ? findSameYearHomeroomClassroom(classrooms, homeroomTeacherId, yearId, editing?.id)
+        ? findSameYearHomeroomClassroom(classrooms, homeroomTeacherId, effectiveYearId, editing?.id)
         : null,
-    [classrooms, homeroomTeacherId, yearId, editing?.id]
+    [classrooms, homeroomTeacherId, effectiveYearId, editing?.id]
   );
 
   const selectedTeacher = React.useMemo(
@@ -178,11 +168,9 @@ export function RombelClient({
   );
 
   const openCreate = () => {
-    const defaultYear = academicYears.find((y) => y.is_active)?.id || academicYears[0]?.id || '';
     setEditing(null);
     setName('');
     setClassId(classes[0]?.id || '');
-    setYearId(defaultYear);
     setHomeroomTeacherId(NONE_TEACHER);
     setFacilityId(NONE_FACILITY);
     setTransferHomeroom(false);
@@ -194,7 +182,6 @@ export function RombelClient({
     setEditing(item);
     setName(item.name);
     setClassId(item.class_id);
-    setYearId(item.academic_year_id);
     setHomeroomTeacherId(item.homeroom_teacher_id ?? NONE_TEACHER);
     setFacilityId(item.facility_id ?? NONE_FACILITY);
     setTransferHomeroom(false);
@@ -208,7 +195,7 @@ export function RombelClient({
       setTransferHomeroom(false);
       return;
     }
-    const conflict = findSameYearHomeroomClassroom(classrooms, nextValue, yearId, editing?.id);
+    const conflict = findSameYearHomeroomClassroom(classrooms, nextValue, effectiveYearId, editing?.id);
     if (conflict) {
       const teacher = teachers.find((t) => t.id === nextValue);
       if (teacher) {
@@ -220,31 +207,12 @@ export function RombelClient({
     setTransferHomeroom(false);
   };
 
-  const handleYearChange = (nextYearId: string) => {
-    setYearId(nextYearId);
-    setTransferHomeroom(false);
-    if (homeroomTeacherId !== NONE_TEACHER) {
-      const conflict = findSameYearHomeroomClassroom(
-        classrooms,
-        homeroomTeacherId,
-        nextYearId,
-        editing?.id
-      );
-      if (conflict) {
-        const teacher = teachers.find((t) => t.id === homeroomTeacherId);
-        if (teacher) {
-          setPendingTransfer({
-            teacher,
-            conflictClassroom: conflict,
-            revertOnCancel: () => setHomeroomTeacherId(NONE_TEACHER),
-          });
-        }
-      }
-    }
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editing && !activeYear) {
+      toast.error('Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu.');
+      return;
+    }
     if (homeroomTeacherId !== NONE_TEACHER && activeConflict && !transferHomeroom) {
       if (selectedTeacher) {
         setPendingTransfer({
@@ -255,18 +223,17 @@ export function RombelClient({
       return;
     }
 
-    const payload = {
+    const basePayload = {
       name,
       class_id: classId,
-      academic_year_id: yearId,
       homeroom_teacher_id: homeroomTeacherId === NONE_TEACHER ? null : homeroomTeacherId,
       facility_id: facilityId === NONE_FACILITY ? null : facilityId,
       transfer_homeroom: Boolean(activeConflict && transferHomeroom),
     };
     startTransition(async () => {
       const res = editing
-        ? await updateClassroomAction(editing.id, payload)
-        : await createClassroomAction({ ...payload, is_active: true });
+        ? await updateClassroomAction(editing.id, basePayload)
+        : await createClassroomAction({ ...basePayload, is_active: true });
 
       if (res.success) {
         toast.success(res.message);
@@ -452,29 +419,20 @@ export function RombelClient({
     <div className="space-y-4">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Label htmlFor="rombel-filter-year" className="text-xs text-muted-foreground whitespace-nowrap">
-              Tahun Ajaran
-            </Label>
-            <Select value={filterYearId} onValueChange={setFilterYearId}>
-              <SelectTrigger id="rombel-filter-year" className="h-8 w-auto min-w-[160px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all" className="text-xs">Semua Tahun Ajaran</SelectItem>
-                {academicYears.map((y) => (
-                  <SelectItem key={y.id} value={y.id} className="text-xs">
-                    {y.name} {y.is_active ? '(Aktif)' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {activeYear ? (
+            <Badge variant="secondary" className="text-xs font-medium">
+              Tahun Ajaran Aktif: {activeYear.name}
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium">
+              Belum ada Tahun Ajaran aktif
+            </Badge>
+          )}
           <p className="text-xs text-muted-foreground">
-            Total rombel: <span className="font-semibold text-foreground">{filteredClassrooms.length}</span> kelas.
+            Total rombel: <span className="font-semibold text-foreground">{classrooms.length}</span> kelas.
           </p>
         </div>
-        <Button size="sm" className="text-xs h-9" onClick={openCreate}>
+        <Button size="sm" className="text-xs h-9" onClick={openCreate} disabled={!activeYear}>
           <Plus className="size-3.5 mr-1.5" />
           Tambah Rombel Baru
         </Button>
@@ -531,18 +489,9 @@ export function RombelClient({
 
               <div className="space-y-1">
                 <Label className="text-xs">Tahun Ajaran</Label>
-                <Select value={yearId} onValueChange={handleYearChange}>
-                  <SelectTrigger className="text-xs h-8 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {academicYears.map((y) => (
-                      <SelectItem key={y.id} value={y.id}>
-                        {y.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex h-8 items-center rounded-md border border-border bg-muted/40 px-2.5 text-xs text-muted-foreground">
+                  {editing?.academic_years?.name ?? activeYear?.name ?? 'Belum ada Tahun Ajaran aktif'}
+                </div>
               </div>
             </div>
 

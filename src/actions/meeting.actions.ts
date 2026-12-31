@@ -176,10 +176,25 @@ export async function createMeetingAction(
   }
 
   const supabase = await createClient();
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!activeYear) {
+    return {
+      success: false,
+      title: 'Periode Belum Aktif',
+      error: 'Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
   const { data, error } = await supabase
     .from('school_meetings')
     .insert({
-      academic_year_id: parsed.data.academic_year_id,
+      academic_year_id: activeYear.id,
       title: parsed.data.title,
       category: parsed.data.category,
       visibility: parsed.data.visibility,
@@ -243,7 +258,6 @@ export async function updateMeetingAction(
   const { data, error } = await supabase
     .from('school_meetings')
     .update({
-      academic_year_id: parsed.data.academic_year_id,
       title: parsed.data.title,
       category: parsed.data.category,
       visibility: parsed.data.visibility,

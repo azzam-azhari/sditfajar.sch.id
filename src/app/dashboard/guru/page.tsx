@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { BookOpen, ClipboardList, Inbox, School } from 'lucide-react';
-import { requireRole } from '@/lib/supabase/auth-helpers';
+import { hasActiveExtracurricularCoach, requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { getActiveAcademicYear } from '@/lib/data/reference';
 import { getTeacherContext } from '@/lib/data/lms';
@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PrincipalPanel } from './_components/principal-panel';
 import { HomeroomPanel } from './_components/homeroom-panel';
+import { ExtracurricularCoachPanel } from './_components/extracurricular-coach-panel';
 
 export const instant = false;
 
@@ -58,6 +59,7 @@ export default async function GuruDashboardPage() {
     { count: materialCount },
     { count: assignmentCount },
     { data: pending, count: pendingCount },
+    isExtracurricularCoach,
   ] = await Promise.all([
     activeYear
       ? supabase
@@ -97,6 +99,7 @@ export default async function GuruDashboardPage() {
           .order('submitted_at', { ascending: true })
           .limit(8)
       : Promise.resolve({ data: [], count: 0 }),
+    hasActiveExtracurricularCoach(profile.id, profile.role),
   ]);
 
   const classCount = new Set(ctx.assignments.map((a) => a.classroom.id)).size;
@@ -178,6 +181,11 @@ export default async function GuruDashboardPage() {
       </div>
 
       {/* Panel berat dimuat terpisah agar ringkasan guru di atas tampil lebih dulu. */}
+      {isExtracurricularCoach && (
+        <Suspense fallback={<SectionSkeleton label="Memuat panel ekstrakurikuler binaan" />}>
+          <ExtracurricularCoachPanel teacherId={ctx.teacherId} />
+        </Suspense>
+      )}
       {ctx.isPrincipal && (
         <Suspense fallback={<SectionSkeleton label="Memuat panel kepala sekolah" />}>
           <PrincipalPanel activeSemesterId={ctx.activeSemesterId} />

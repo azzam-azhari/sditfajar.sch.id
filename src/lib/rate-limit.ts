@@ -21,16 +21,25 @@ export const RATE_LIMITS = {
   meetingWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan data rapat / jam / akun
   cooperativeWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 transaksi kasir / jam / akun
   excelImport: { max: 20, windowSeconds: 60 * 60 }, // 20 validasi/impor Excel / jam / akun
+  lmsUpload: { max: 40, windowSeconds: 60 * 60 }, // 40 unggahan berkas LMS / jam / guru
+  managementUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan foto manajemen / jam / admin
+  schoolLogoUpload: { max: 15, windowSeconds: 60 * 60 }, // 15 unggahan logo sekolah / jam / super admin
+  marketplaceUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan berkas produk / jam / akun
   loginIdentifier: { max: 8, windowSeconds: 15 * 60 }, // 8 percobaan login / 15 menit / identitas
   loginIp: { max: 40, windowSeconds: 15 * 60 }, // 40 percobaan login / 15 menit / IP
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
 
-/** IP klien dari header proxy (Vercel mengisi x-forwarded-for). */
+/** IP klien dari header proxy (prioritaskan header edge Vercel agar tidak mudah dipalsukan klien). */
 export async function getClientIp(): Promise<string> {
   const h = await headers();
-  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || 'unknown';
+  return (
+    h.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+    h.get('x-real-ip')?.trim() ||
+    h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown'
+  );
 }
 
 /**

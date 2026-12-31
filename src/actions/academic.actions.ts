@@ -303,6 +303,20 @@ export async function createClassroomAction(
   }
 
   const supabase = await createClient();
+  const { data: activeYear } = await supabase
+    .from('academic_years')
+    .select('id')
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  if (!activeYear) {
+    return {
+      success: false,
+      error: 'Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu di menu Tahun Ajaran & Periode.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
+
   const homeroomTeacherId = parsed.data.homeroom_teacher_id ?? null;
   const transfer = Boolean(parsed.data.transfer_homeroom);
 
@@ -321,7 +335,7 @@ export async function createClassroomAction(
     if (!transfer) {
       const conflict = await findHomeroomConflict(
         homeroomTeacherId,
-        parsed.data.academic_year_id,
+        activeYear.id,
         '00000000-0000-0000-0000-000000000000'
       );
       if (conflict) return conflict;
@@ -332,7 +346,7 @@ export async function createClassroomAction(
     .from('classrooms')
     .insert({
       class_id: parsed.data.class_id,
-      academic_year_id: parsed.data.academic_year_id,
+      academic_year_id: activeYear.id,
       name: parsed.data.name,
       is_active: parsed.data.is_active,
       facility_id: parsed.data.facility_id ?? null,
@@ -349,7 +363,7 @@ export async function createClassroomAction(
     if (transfer) {
       const { released, error: releaseError } = await releaseHomeroomConflicts(
         homeroomTeacherId,
-        parsed.data.academic_year_id,
+        activeYear.id,
         data.id
       );
       if (releaseError) return releaseError;
@@ -412,11 +426,11 @@ export async function updateClassroomAction(
   }
 
   const homeroomSpecified = input.homeroom_teacher_id !== undefined;
-  const targetYearId = data.academic_year_id ?? current.academic_year_id;
+  const targetYearId = current.academic_year_id;
   const targetTeacherId = homeroomSpecified
     ? (data.homeroom_teacher_id ?? null)
     : current.homeroom_teacher_id;
-  const yearChanged = targetYearId !== current.academic_year_id;
+  const yearChanged = false;
   const teacherChanged = homeroomSpecified && targetTeacherId !== current.homeroom_teacher_id;
   const transfer = Boolean(data.transfer_homeroom);
 
@@ -454,21 +468,13 @@ export async function updateClassroomAction(
   const updateFields: {
     name?: string;
     class_id?: string;
-    academic_year_id?: string;
     is_active?: boolean;
     facility_id?: string | null;
-    homeroom_teacher_id?: string | null;
   } = {
     ...(data.name ? { name: data.name } : {}),
     ...(data.class_id ? { class_id: data.class_id } : {}),
-    ...(data.academic_year_id ? { academic_year_id: data.academic_year_id } : {}),
     ...(input.is_active !== undefined ? { is_active: data.is_active } : {}),
     ...(input.facility_id !== undefined ? { facility_id: data.facility_id ?? null } : {}),
-    // Bila tahun ajaran & wali kelas berubah bersamaan, kosongkan wali lama dulu agar tidak
-    // sempat melanggar index uq_classrooms_homeroom_per_year pada tahun ajaran baru.
-    ...(yearChanged && teacherChanged && current.homeroom_teacher_id
-      ? { homeroom_teacher_id: null }
-      : {}),
   };
 
   if (Object.keys(updateFields).length > 0) {
@@ -739,7 +745,7 @@ export async function createTeachingAssignmentAction(
   }
 
   const supabase = await createClient();
-  const [{ data: subject }, { data: classroom }] = await Promise.all([
+  const [{ data: subject }, { data: classroom }, { data: activeSemester }] = await Promise.all([
     supabase
       .from('subjects')
       .select('id, grade_level')
@@ -750,7 +756,22 @@ export async function createTeachingAssignmentAction(
       .select('id, classes!inner(grade_level)')
       .eq('id', parsed.data.classroom_id)
       .maybeSingle(),
+    supabase
+      .from('semesters')
+      .select('id, academic_years!inner(is_active)')
+      .eq('is_active', true)
+      .eq('academic_years.is_active', true)
+      .limit(1)
+      .maybeSingle(),
   ]);
+
+  if (!activeSemester) {
+    return {
+      success: false,
+      error: 'Belum ada periode (tahun ajaran & semester) aktif. Aktifkan terlebih dahulu di halaman Tahun Ajaran.',
+      code: 'VALIDATION_ERROR',
+    };
+  }
 
   if (!subject || !classroom) {
     return {
@@ -775,7 +796,7 @@ export async function createTeachingAssignmentAction(
       teacher_id: parsed.data.teacher_id,
       subject_id: parsed.data.subject_id,
       classroom_id: parsed.data.classroom_id,
-      semester_id: parsed.data.semester_id,
+      semester_id: activeSemester.id,
     })
     .select('id')
     .single();
@@ -784,7 +805,10 @@ export async function createTeachingAssignmentAction(
     return { success: false, error: error?.message || 'Gagal menetapkan penugasan mengajar.', code: 'SERVER_ERROR' };
   }
 
-  await writeAudit('create_teaching_assignment', 'teaching_assignments', data.id, parsed.data);
+  await writeAudit('create_teaching_assignment', 'teaching_assignments', data.id, {
+    ...parsed.data,
+    semester_id: activeSemester.id,
+  });
 
   revalidatePath('/dashboard/admin/penugasan');
   return { success: true, data: { id: data.id }, message: 'Penugasan mengajar guru berhasil ditetapkan.' };

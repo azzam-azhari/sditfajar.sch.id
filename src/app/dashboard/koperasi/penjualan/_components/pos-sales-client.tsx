@@ -464,35 +464,38 @@ export function PosSalesClient({
         </div>
 
         {/* Filters */}
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_170px_160px]">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center">
           <SearchInput
             value={historySearch}
             onValueChange={setHistorySearch}
             placeholder="Cari no. transaksi, nama pembeli, atau produk..."
+            containerClassName="min-w-0 flex-1"
           />
-          <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Metode Bayar" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Semua Metode</SelectItem>
-              {COOPERATIVE_PAYMENT_METHODS.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {COOPERATIVE_PAYMENT_LABELS[m]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Semua Status</SelectItem>
-              <SelectItem value="completed">Selesai</SelectItem>
-              <SelectItem value="voided">Dibatalkan</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+            <Select value={paymentFilter} onValueChange={setPaymentFilter}>
+              <SelectTrigger className="h-9 w-full text-xs sm:w-[172px]">
+                <SelectValue placeholder="Metode Bayar" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">Semua Metode</SelectItem>
+                {COOPERATIVE_PAYMENT_METHODS.map((m) => (
+                  <SelectItem key={m} value={m} className="text-xs">
+                    {COOPERATIVE_PAYMENT_LABELS[m]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-9 w-full text-xs sm:w-[160px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="text-xs">Semua Status</SelectItem>
+                <SelectItem value="completed" className="text-xs">Selesai</SelectItem>
+                <SelectItem value="voided" className="text-xs">Dibatalkan</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {/* Sales History Table */}

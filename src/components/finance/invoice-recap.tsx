@@ -12,6 +12,7 @@ import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { SearchInput } from '@/components/common/search-input';
 import { DEFAULT_PAGE_SIZE, clampPage, parsePageSize } from '@/lib/pagination';
 import { StatusBadge } from '@/components/common/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -123,13 +124,13 @@ function SummaryCard({
 
 export function InvoiceRecap({
   recap,
-  academicYears,
+  activeYear,
   classrooms,
   canManage,
   actions,
 }: {
   recap: FinanceRecapView;
-  academicYears: { id: string; name: string; is_active: boolean }[];
+  activeYear: { id: string; name: string } | null;
   classrooms: { id: string; name: string }[];
   canManage: boolean;
   actions: InvoiceRecapActions;
@@ -142,19 +143,18 @@ export function InvoiceRecap({
 
   const { rows: items, total, all, summary, page, pageSize, pageCount, today } = recap;
 
-  const hasFilter = !!(params.q || params.status !== 'all' || params.jenis !== 'all' || params.kelas !== 'all' || params.ta !== 'active' || params.bulan || params.dari || params.sampai);
+  const hasFilter = !!(params.q || params.status !== 'all' || params.jenis !== 'all' || params.kelas !== 'all' || params.bulan || params.dari || params.sampai);
   /** Ubah filter dan kembali ke halaman 1. */
   const setFilter = (patch: Partial<typeof params>) => setParams({ ...patch, hal: 1 });
   const resetFilters = () => {
     setSearchDraft('');
-    setParams({ q: '', status: 'all', jenis: 'all', kelas: 'all', ta: 'active', bulan: '', dari: '', sampai: '', hal: 1 });
+    setParams({ q: '', status: 'all', jenis: 'all', kelas: 'all', bulan: '', dari: '', sampai: '', hal: 1 });
   };
 
   const exportCsv = () =>
     startExport(async () => {
       const res = await exportInvoiceRecapCsvAction({
         q: params.q, status: params.status, type: params.jenis, classId: params.kelas,
-        academicYearId: params.ta,
         month: params.bulan, from: params.dari, to: params.sampai,
       });
       if (!res.success) {
@@ -195,6 +195,17 @@ export function InvoiceRecap({
 
       {/* Filter */}
       <section aria-label="Filter tagihan" className="space-y-3 rounded-xl border border-border/80 bg-card p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {activeYear ? (
+            <Badge variant="secondary" className="text-xs font-medium">
+              Tahun Ajaran Aktif: {activeYear.name}
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium">
+              Belum ada Tahun Ajaran aktif
+            </Badge>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="recap-q" className="text-xs">Cari</Label>
@@ -228,24 +239,6 @@ export function InvoiceRecap({
               <SelectContent>
                 <SelectItem value="all" className="text-xs">Semua jenis</SelectItem>
                 {[...INVOICE_TYPES, 'marketplace'].map((t) => <SelectItem key={t} value={t} className="text-xs">{INVOICE_TYPE_LABELS[t]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label id="recap-year-label" className="text-xs">Tahun ajaran</Label>
-            <Select value={params.ta} onValueChange={(v) => setFilter({ ta: v, kelas: 'all' })}>
-              <SelectTrigger aria-labelledby="recap-year-label" className="h-9 w-full text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="active" className="text-xs">
-                  Tahun Ajaran Aktif
-                  {academicYears.find((y) => y.is_active) ? ` (${academicYears.find((y) => y.is_active)!.name})` : ''}
-                </SelectItem>
-                <SelectItem value="all" className="text-xs">Semua Tahun Ajaran</SelectItem>
-                {academicYears.map((y) => (
-                  <SelectItem key={y.id} value={y.id} className="text-xs">
-                    {y.name} {y.is_active ? '(Aktif)' : ''}
-                  </SelectItem>
-                ))}
               </SelectContent>
             </Select>
           </div>

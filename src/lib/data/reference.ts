@@ -2,6 +2,7 @@ import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SCHOOL } from '@/lib/seo/site';
+import { jakartaYear } from '@/lib/date';
 
 /**
  * Data referensi sekolah yang jarang berubah (tahun ajaran, semester aktif), di-cache
@@ -66,4 +67,11 @@ export async function getSchoolNpsn(): Promise<string> {
   cacheTag(SCHOOL_NPSN_TAG);
   const { data } = await createAdminClient().from('school_settings').select('npsn').limit(1).maybeSingle();
   return data?.npsn || SCHOOL.npsn;
+}
+
+/** Tahun kalender aktif di Asia/Jakarta untuk tampilan publik (di-cache per menit). */
+export async function getJakartaYear(): Promise<number> {
+  'use cache';
+  cacheLife('minutes');
+  return jakartaYear();
 }

@@ -35,10 +35,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // CSP nonce untuk dashboard: Next.js membaca header CSP di request lalu memasang nonce
-  // ke script-nya. Diset sebelum updateSession agar ikut diteruskan oleh NextResponse.next.
+  // CSP nonce untuk dashboard, login, dan ganti password: Next.js membaca header CSP di request
+  // lalu memasang nonce ke script-nya. Diset sebelum updateSession agar ikut diteruskan oleh NextResponse.next.
   let csp: string | null = null;
-  if (isDashboardRoute) {
+  if (isDashboardRoute || isGuestRoute || isChangePasswordRoute) {
     csp = dashboardCsp(createNonce());
     request.headers.set('content-security-policy', csp);
   }
@@ -127,7 +127,14 @@ export async function proxy(request: NextRequest) {
   if (isGuestRoute) {
     const redirectTo = request.nextUrl.searchParams.get('redirectTo');
     if (redirectTo && redirectTo.startsWith('/dashboard')) {
-      return NextResponse.redirect(new URL(redirectTo, request.url));
+      try {
+        const target = new URL(redirectTo, request.url);
+        if (target.origin === request.nextUrl.origin && target.pathname.startsWith('/dashboard')) {
+          return NextResponse.redirect(target);
+        }
+      } catch {
+        // Abaikan redirectTo tidak valid
+      }
     }
     const defaultDashboard = role ? ROLE_DASHBOARD_PATH[role] : '/dashboard';
     return NextResponse.redirect(new URL(defaultDashboard, request.url));
@@ -331,6 +338,6 @@ export const config = {
      * - robots.txt, sitemap.xml
      * - images, public files, etc.
      */
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|api/uploads|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

@@ -141,7 +141,7 @@ export type ExtracurricularParsed = z.output<typeof extracurricularSchema>;
 
 export const addExtracurricularMembersSchema = z.object({
   extracurricular_id: z.guid('ID ekstrakurikuler tidak valid.'),
-  academic_year_id: z.guid('ID tahun ajaran tidak valid.'),
+  academic_year_id: z.guid('ID tahun ajaran tidak valid.').optional(),
   student_ids: z
     .array(z.guid('ID murid tidak valid.'))
     .min(1, 'Pilih minimal satu murid.')
@@ -152,7 +152,7 @@ export type AddExtracurricularMembersInput = z.input<typeof addExtracurricularMe
 
 export const saveExtracurricularAttendanceSchema = z.object({
   extracurricular_id: z.guid('ID ekstrakurikuler tidak valid.'),
-  academic_year_id: z.guid('ID tahun ajaran tidak valid.'),
+  academic_year_id: z.guid('ID tahun ajaran tidak valid.').optional(),
   attendance_date: z
     .string()
     .trim()
