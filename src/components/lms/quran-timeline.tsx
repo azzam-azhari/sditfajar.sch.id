@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { BookOpenText, BookMarked, GraduationCap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { cn } from '@/lib/utils';
 import { PredicateBadge, ScoreCell, type TimelineItem, type TimelineKind } from '@/components/lms/tahfidz-views';
 
@@ -36,23 +38,25 @@ export function QuranTimeline({ items, emptyText = 'Belum ada catatan.' }: { ite
 
   return (
     <div className="space-y-4">
-      <div role="group" aria-label="Saring jenis catatan" className="flex flex-wrap gap-2">
+      <ButtonGroup aria-label="Saring jenis catatan" className="max-w-full overflow-x-auto">
         {chips.map((c) => (
-          <button
+          <Button
             key={c.value}
             type="button"
+            variant={filter === c.value ? 'default' : 'outline'}
+            size="lg"
             aria-pressed={filter === c.value}
             onClick={() => setFilter(c.value)}
             className={cn(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              filter === c.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted/60'
+              'gap-1.5 px-3 text-xs',
+              filter !== c.value && 'text-muted-foreground'
             )}
           >
             {c.label}
             <span className={cn('font-mono text-[11px]', filter === c.value ? 'opacity-80' : 'opacity-60')}>{c.count}</span>
-          </button>
+          </Button>
         ))}
-      </div>
+      </ButtonGroup>
 
       {groups.length === 0 ? (
         <div className="rounded-lg border border-border bg-card px-4 py-10 text-center text-xs text-muted-foreground">{emptyText}</div>

@@ -9,6 +9,7 @@ import {
   ChevronsRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   Select,
   SelectContent,
@@ -215,58 +216,60 @@ function DataTablePaginationView({
 
         <div
           className={cn(
-            'order-4 flex items-center justify-end gap-1 @[380px]:gap-1.5',
+            'order-4 flex items-center justify-end',
             !canShowSelector && 'col-span-2 @[680px]:col-span-1'
           )}
         >
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-8"
-            onClick={() => onPageChange(1)}
-            disabled={disabled || !meta.canPrevious}
-            aria-label="Ke halaman pertama"
-          >
-            <span className="sr-only">Ke halaman pertama</span>
-            <ChevronsLeft className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-8"
-            onClick={() => onPageChange(meta.page - 1)}
-            disabled={disabled || !meta.canPrevious}
-            aria-label="Ke halaman sebelumnya"
-          >
-            <span className="sr-only">Ke halaman sebelumnya</span>
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-8"
-            onClick={() => onPageChange(meta.page + 1)}
-            disabled={disabled || !meta.canNext}
-            aria-label="Ke halaman berikutnya"
-          >
-            <span className="sr-only">Ke halaman berikutnya</span>
-            <ChevronRight className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="size-8"
-            onClick={() => onPageChange(meta.totalPages)}
-            disabled={disabled || !meta.canNext}
-            aria-label="Ke halaman terakhir"
-          >
-            <span className="sr-only">Ke halaman terakhir</span>
-            <ChevronsRight className="size-4" />
-          </Button>
+          <ButtonGroup aria-label="Navigasi halaman">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              onClick={() => onPageChange(1)}
+              disabled={disabled || !meta.canPrevious}
+              aria-label="Ke halaman pertama"
+            >
+              <span className="sr-only">Ke halaman pertama</span>
+              <ChevronsLeft className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              onClick={() => onPageChange(meta.page - 1)}
+              disabled={disabled || !meta.canPrevious}
+              aria-label="Ke halaman sebelumnya"
+            >
+              <span className="sr-only">Ke halaman sebelumnya</span>
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              onClick={() => onPageChange(meta.page + 1)}
+              disabled={disabled || !meta.canNext}
+              aria-label="Ke halaman berikutnya"
+            >
+              <span className="sr-only">Ke halaman berikutnya</span>
+              <ChevronRight className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-8"
+              onClick={() => onPageChange(meta.totalPages)}
+              disabled={disabled || !meta.canNext}
+              aria-label="Ke halaman terakhir"
+            >
+              <span className="sr-only">Ke halaman terakhir</span>
+              <ChevronsRight className="size-4" />
+            </Button>
+          </ButtonGroup>
         </div>
       </div>
     </div>

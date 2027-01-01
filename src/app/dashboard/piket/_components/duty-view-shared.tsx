@@ -1,6 +1,8 @@
 'use client';
 
 import { LayoutGrid, Table2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { cn } from '@/lib/utils';
 
 export type DutyViewMode = 'card' | 'table';
@@ -13,42 +15,38 @@ export function DutyViewSwitcher({
   onChange: (mode: DutyViewMode) => void;
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label="Mode tampilan jadwal piket"
-      className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/60 p-1"
-    >
-      <button
+    <ButtonGroup role="tablist" aria-label="Mode tampilan jadwal piket">
+      <Button
         type="button"
         role="tab"
+        size="sm"
+        variant="outline"
         aria-selected={value === 'card'}
         onClick={() => onChange('card')}
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-          value === 'card'
-            ? 'bg-background font-medium text-foreground shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
+          'gap-1.5 px-2.5 text-xs',
+          value === 'card' ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground'
         )}
       >
         <LayoutGrid className="size-3.5" aria-hidden />
         Kartu
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
         role="tab"
+        size="sm"
+        variant="outline"
         aria-selected={value === 'table'}
         onClick={() => onChange('table')}
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-          value === 'table'
-            ? 'bg-background font-medium text-foreground shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
+          'gap-1.5 px-2.5 text-xs',
+          value === 'table' ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground'
         )}
       >
         <Table2 className="size-3.5" aria-hidden />
         Tabel
-      </button>
-    </div>
+      </Button>
+    </ButtonGroup>
   );
 }
 

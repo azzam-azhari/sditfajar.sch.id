@@ -24,6 +24,7 @@ import { DataTablePagination } from '@/components/common/data-table-pagination';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
@@ -822,38 +823,41 @@ export function PosSalesClient({
                               </span>
                             </p>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1">
+                          <ButtonGroup className="shrink-0" aria-label={`Atur jumlah ${item.product.title}`}>
+                            <ButtonGroup>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-xs"
+                                aria-label={`Kurangi ${item.product.title}`}
+                                onClick={() => stepCartQty(item.product.id, -1)}
+                              >
+                                <Minus className="size-3" />
+                              </Button>
+                              <ButtonGroupText className="min-w-6 justify-center bg-background px-1 font-mono text-xs font-bold tabular-nums">
+                                {item.quantity}
+                              </ButtonGroupText>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-xs"
+                                aria-label={`Tambah ${item.product.title}`}
+                                onClick={() => stepCartQty(item.product.id, 1)}
+                              >
+                                <Plus className="size-3" />
+                              </Button>
+                            </ButtonGroup>
                             <Button
                               type="button"
                               variant="outline"
-                              size="icon"
-                              className="size-6"
-                              onClick={() => stepCartQty(item.product.id, -1)}
-                            >
-                              <Minus className="size-3" />
-                            </Button>
-                            <span className="w-5 text-center font-mono text-xs font-bold">
-                              {item.quantity}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              className="size-6"
-                              onClick={() => stepCartQty(item.product.id, 1)}
-                            >
-                              <Plus className="size-3" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-6 text-destructive"
+                              size="icon-xs"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Hapus ${item.product.title}`}
                               onClick={() => removeFromCart(item.product.id)}
                             >
                               <Trash2 className="size-3" />
                             </Button>
-                          </div>
+                          </ButtonGroup>
                         </li>
                       ))}
                     </ul>

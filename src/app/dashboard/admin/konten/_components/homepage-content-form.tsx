@@ -18,6 +18,7 @@ import { updateHomepageVideoAction } from '@/actions/content.actions';
 import { YoutubeFacade } from '@/components/common/youtube-facade';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   Card,
   CardContent,
@@ -167,30 +168,32 @@ export function HomepageContentForm({ initialContent }: HomepageContentFormProps
                   <Link2 className="size-3.5 text-muted-foreground" />
                   <span>Link URL Tombol &quot;Tonton di YouTube&quot; (Opsional)</span>
                 </Label>
-                <div className="flex items-center gap-1.5">
-                  {parsedYouTube && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setWatchUrlInput(parsedYouTube.watchUrl)}
-                      className="h-6 px-2 text-[11px]"
-                    >
-                      Ikuti Video Embed
-                    </Button>
-                  )}
-                  {watchUrlInput && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setWatchUrlInput('')}
-                      className="h-6 px-2 text-[11px] text-muted-foreground"
-                    >
-                      Kosongkan
-                    </Button>
-                  )}
-                </div>
+                {(parsedYouTube || watchUrlInput) && (
+                  <ButtonGroup aria-label="Aksi cepat URL YouTube">
+                    {parsedYouTube && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => setWatchUrlInput(parsedYouTube.watchUrl)}
+                        className="text-[11px]"
+                      >
+                        Ikuti Video Embed
+                      </Button>
+                    )}
+                    {watchUrlInput && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => setWatchUrlInput('')}
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        Kosongkan
+                      </Button>
+                    )}
+                  </ButtonGroup>
+                )}
               </div>
               <Input
                 id="youtube_watch_url"

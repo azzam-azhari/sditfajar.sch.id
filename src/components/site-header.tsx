@@ -75,6 +75,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "spin-wheel": "Spin Wheel",
   "pengacak-siswa": "Pengacak Siswa",
   "pilih-pasangan": "Pilih Pasangan Random",
+  kahoot: "Kahoot!",
   koperasi: "Koperasi Sekolah",
   stok: "Manajemen Stok",
   penjualan: "Penjualan",

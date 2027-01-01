@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -318,44 +319,48 @@ export function PairRandomizerClient({
           </div>
 
           {hasResults && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isShuffling}
-                onClick={handleCopyText}
-                className="gap-1.5"
-              >
-                {copied ? (
-                  <Check className="size-4 text-emerald-600" />
-                ) : (
-                  <Copy className="size-4" />
-                )}
-                <span>{copied ? 'Tersalin' : 'Salin Teks'}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isShuffling}
-                onClick={() => window.print()}
-                className="gap-1.5"
-              >
-                <Printer className="size-4" />
-                <span>Cetak PDF</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isShuffling}
-                onClick={handleGenerate}
-                className="gap-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 text-white hover:from-sky-700 hover:to-indigo-700 disabled:opacity-70"
-              >
-                <RefreshCw className={cn('size-4', isShuffling && 'animate-spin')} />
-                <span>{isShuffling ? 'Mengacak...' : 'Acak Ulang'}</span>
-              </Button>
-            </div>
+            <ButtonGroup className="flex-wrap" aria-label="Aksi hasil pasangan">
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={handleCopyText}
+                  className="gap-1.5"
+                >
+                  {copied ? (
+                    <Check className="size-4 text-emerald-600" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                  <span>{copied ? 'Tersalin' : 'Salin Teks'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={() => window.print()}
+                  className="gap-1.5"
+                >
+                  <Printer className="size-4" />
+                  <span>Cetak PDF</span>
+                </Button>
+              </ButtonGroup>
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={handleGenerate}
+                  className="gap-1.5 bg-gradient-to-r from-sky-600 to-indigo-600 text-white hover:from-sky-700 hover:to-indigo-700 disabled:opacity-70"
+                >
+                  <RefreshCw className={cn('size-4', isShuffling && 'animate-spin')} />
+                  <span>{isShuffling ? 'Mengacak...' : 'Acak Ulang'}</span>
+                </Button>
+              </ButtonGroup>
+            </ButtonGroup>
           )}
         </div>
 
@@ -430,38 +435,30 @@ export function PairRandomizerClient({
                 <span className="text-xs font-medium text-muted-foreground">
                   Siswa ganjil:
                 </span>
-                <div
-                  role="group"
-                  aria-label="Penanganan siswa ganjil"
-                  className="inline-flex rounded-lg border bg-background p-0.5"
-                >
-                  <button
+                <ButtonGroup aria-label="Penanganan siswa ganjil">
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={oddHandling === 'trio' ? 'default' : 'outline'}
+                    aria-pressed={oddHandling === 'trio'}
                     disabled={isShuffling}
                     onClick={() => setOddHandling('trio')}
-                    className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                      oddHandling === 'trio'
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
+                    className="px-2.5 text-xs"
                   >
                     Gabung Bertiga
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    size="sm"
+                    variant={oddHandling === 'solo' ? 'default' : 'outline'}
+                    aria-pressed={oddHandling === 'solo'}
                     disabled={isShuffling}
                     onClick={() => setOddHandling('solo')}
-                    className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                      oddHandling === 'solo'
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
+                    className="px-2.5 text-xs"
                   >
                     Pisahkan
-                  </button>
-                </div>
+                  </Button>
+                </ButtonGroup>
               </div>
 
               {selectedClassroom && (

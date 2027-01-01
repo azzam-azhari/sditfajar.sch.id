@@ -30,6 +30,7 @@ import { TimePicker } from '@/components/common/time-picker';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   Dialog,
   DialogContent,
@@ -406,19 +407,19 @@ export function MeetingAttendanceClient({
               Kelola presensi peserta rapat sekolah dan daftar hadir guru.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => window.print()}
-            >
-              <Printer className="size-4" />
-              Cetak PDF
-            </Button>
-            {canManage && (
-              <>
+          <ButtonGroup className="flex-wrap" aria-label="Aksi presensi rapat">
+            <ButtonGroup>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => window.print()}
+              >
+                <Printer className="size-4" />
+                Cetak PDF
+              </Button>
+              {canManage && (
                 <Button
                   type="button"
                   variant="outline"
@@ -430,6 +431,10 @@ export function MeetingAttendanceClient({
                   <Users className="size-4" />
                   Tambah Massal Guru
                 </Button>
+              )}
+            </ButtonGroup>
+            {canManage && (
+              <ButtonGroup>
                 <Button
                   type="button"
                   size="sm"
@@ -440,9 +445,9 @@ export function MeetingAttendanceClient({
                   <Plus className="size-4" />
                   Tambah Presensi
                 </Button>
-              </>
+              </ButtonGroup>
             )}
-          </div>
+          </ButtonGroup>
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

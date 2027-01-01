@@ -8,6 +8,7 @@ import { CreditCard, Download, Lock, Minus, Plus, ShoppingCart, XCircle } from '
 import { ZebraDataTable } from '@/components/common/zebra-data-table';
 import { StatusBadge } from '@/components/common/status-badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SectionCard } from '@/components/lms/section-card';
 import { cancelOrderAction, checkoutAction, getProductDownloadUrlAction } from '@/actions/marketplace.actions';
@@ -137,15 +138,17 @@ export function ShopClient({
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <Button size="sm" variant="outline" className="h-7 w-7 p-0" aria-label={`Kurangi ${p.title}`} onClick={() => change(p, -1)} disabled={!cart[p.id]}>
+                  <ButtonGroup aria-label={`Jumlah ${p.title}`}>
+                    <Button size="icon-sm" variant="outline" aria-label={`Kurangi ${p.title}`} onClick={() => change(p, -1)} disabled={!cart[p.id]}>
                       <Minus className="size-3.5" />
                     </Button>
-                    <span className="w-6 text-center font-mono text-xs">{cart[p.id] ?? 0}</span>
-                    <Button size="sm" variant="outline" className="h-7 w-7 p-0" aria-label={`Tambah ${p.title}`} onClick={() => change(p, 1)} disabled={soldOut || (cart[p.id] ?? 0) >= maxFor(p)}>
+                    <ButtonGroupText className="min-w-7 justify-center bg-background px-1.5 font-mono text-xs tabular-nums">
+                      {cart[p.id] ?? 0}
+                    </ButtonGroupText>
+                    <Button size="icon-sm" variant="outline" aria-label={`Tambah ${p.title}`} onClick={() => change(p, 1)} disabled={soldOut || (cart[p.id] ?? 0) >= maxFor(p)}>
                       <Plus className="size-3.5" />
                     </Button>
-                  </div>
+                  </ButtonGroup>
                 </div>
               </div>
             );

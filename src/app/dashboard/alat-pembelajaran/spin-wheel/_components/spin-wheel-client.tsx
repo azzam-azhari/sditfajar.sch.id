@@ -28,6 +28,7 @@ import {
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -944,7 +945,7 @@ export function SpinWheelClient({
               </div>
 
               <div className="relative min-w-0">
-                <div className="flex items-center gap-1">
+                <ButtonGroup aria-label="Navigasi kelas" className="max-w-full">
                   {classrooms.length > 1 && (
                     <button
                       type="button"
@@ -960,7 +961,7 @@ export function SpinWheelClient({
                     type="button"
                     disabled={isSpinning || classrooms.length <= 1}
                     onClick={() => setFsClassMenuOpen((prev) => !prev)}
-                    className="flex min-w-0 items-center gap-1 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-white/10 disabled:hover:bg-transparent sm:gap-2 sm:px-2"
+                    className="flex min-w-0 items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-left transition-colors hover:bg-white/20 disabled:hover:bg-white/10 sm:gap-2 sm:px-2.5"
                   >
                     <span className="truncate text-sm font-extrabold tracking-tight sm:text-xl lg:text-2xl 2xl:text-3xl">
                       {selectedClassroom?.name ?? 'Spin Wheel'}
@@ -980,7 +981,7 @@ export function SpinWheelClient({
                       <ChevronRight className="size-4" />
                     </button>
                   )}
-                </div>
+                </ButtonGroup>
 
                 {/* In-Stage Class Switcher Panel (non-portal, anti-overflow mobile) */}
                 {fsClassMenuOpen && classrooms.length > 1 && (

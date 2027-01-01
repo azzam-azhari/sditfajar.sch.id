@@ -10,6 +10,7 @@ import { DatePicker } from '@/components/common/date-picker';
 import { SearchableSelect, type SearchableOption } from '@/components/common/searchable-select';
 import { PredicateBadge, ScoreCell, tilawahLabel } from '@/components/lms/tahfidz-views';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -321,22 +322,24 @@ export function TilawahSetoran({
             <section className="space-y-2">
               <Label htmlFor="tl-date" className="text-xs font-medium">Tanggal</Label>
               <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { label: 'Hari ini', value: today },
-                  { label: 'Kemarin', value: yesterday },
-                ].map((d) => (
-                  <Button
-                    key={d.value}
-                    type="button"
-                    size="sm"
-                    variant={form.date === d.value ? 'default' : 'outline'}
-                    className="h-9 text-xs"
-                    aria-pressed={form.date === d.value}
-                    onClick={() => update('date', d.value)}
-                  >
-                    {d.label}
-                  </Button>
-                ))}
+                <ButtonGroup aria-label="Pilih tanggal cepat">
+                  {[
+                    { label: 'Hari ini', value: today },
+                    { label: 'Kemarin', value: yesterday },
+                  ].map((d) => (
+                    <Button
+                      key={d.value}
+                      type="button"
+                      size="lg"
+                      variant={form.date === d.value ? 'default' : 'outline'}
+                      className="text-xs"
+                      aria-pressed={form.date === d.value}
+                      onClick={() => update('date', d.value)}
+                    >
+                      {d.label}
+                    </Button>
+                  ))}
+                </ButtonGroup>
                 <div className="min-w-40 flex-1">
                   <DatePicker id="tl-date" max={today} value={form.date} onChange={(v) => update('date', v)} required />
                 </div>

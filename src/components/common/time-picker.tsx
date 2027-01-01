@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Clock, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 
@@ -121,12 +122,12 @@ export function TimePicker({
           <span className="font-mono text-base font-semibold tracking-tight tabular-nums">
             {value || '--:--'}
           </span>
-          <div className="flex items-center gap-1">
+          <ButtonGroup aria-label="Aksi cepat waktu">
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-[11px]"
+              variant="outline"
+              size="xs"
+              className="text-[11px]"
               onClick={() => onChange(currentJakartaTime())}
             >
               Sekarang
@@ -134,15 +135,15 @@ export function TimePicker({
             {clearable && value && (
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                variant="outline"
+                size="xs"
+                className="text-[11px] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => onChange('')}
               >
                 Hapus
               </Button>
             )}
-          </div>
+          </ButtonGroup>
         </div>
 
         {/* Preset jam cepat */}

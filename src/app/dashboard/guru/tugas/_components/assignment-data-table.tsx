@@ -41,6 +41,7 @@ import {
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -574,11 +575,10 @@ export function AssignmentDataTable({
           <div className="font-medium text-foreground tabular-nums">
             Hal. {table.state.pagination.pageIndex + 1} / {Math.max(1, table.getPageCount())}
           </div>
-          <div className="flex items-center gap-1">
+          <ButtonGroup aria-label="Navigasi halaman">
             <Button
               variant="outline"
               size="icon-sm"
-              className="hidden sm:inline-flex"
               onClick={() => table.setPageIndex(0)}
               disabled={!table.getCanPreviousPage()}
               aria-label="Halaman pertama"
@@ -606,14 +606,13 @@ export function AssignmentDataTable({
             <Button
               variant="outline"
               size="icon-sm"
-              className="hidden sm:inline-flex"
               onClick={() => table.setPageIndex(Math.max(0, table.getPageCount() - 1))}
               disabled={!table.getCanNextPage()}
               aria-label="Halaman terakhir"
             >
               <ChevronsRight className="size-3.5" />
             </Button>
-          </div>
+          </ButtonGroup>
         </div>
       </div>
     </div>

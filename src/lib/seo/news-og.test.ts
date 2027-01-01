@@ -1,10 +1,11 @@
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildNewsDescription,
   buildNewsOgDescription,
   getNewsOgVersion,
   isAllowedCoverUrl,
+  loadNewsCoverBuffer,
   MAX_WHATSAPP_OG_BYTES,
   NEWS_OG_SIZE,
   processCoverToOgJpeg,
@@ -128,6 +129,26 @@ describe("news-og helpers", () => {
         false,
       );
       expect(isAllowedCoverUrl("not-a-url", sb)).toBe(false);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("menolak URL Supabase HTTP saat NODE_ENV=production", () => {
+      vi.stubEnv("NODE_ENV", "production");
+      expect(
+        isAllowedCoverUrl(
+          "http://abcxyz.supabase.co/storage/v1/object/public/images/news/1/cover.jpg",
+          "http://abcxyz.supabase.co",
+        ),
+      ).toBe(false);
+    });
+
+    it("menolak coverPath dengan traversal (..) di loadNewsCoverBuffer", async () => {
+      expect(
+        await loadNewsCoverBuffer({ coverPath: "news/../school/logo" }),
+      ).toBeNull();
     });
   });
 

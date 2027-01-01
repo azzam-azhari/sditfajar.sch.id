@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { LoginForm } from './_components/login-form';
 
+export const instant = false;
+
 export default async function LoginPage() {
   await connection();
   return (

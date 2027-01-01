@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
+import { zipSync } from 'fflate';
 import { parseExcelRows } from './excel';
 
 const HEADERS = ['nis', 'name', 'birth_date'];
@@ -42,5 +43,23 @@ describe('parseExcelRows', () => {
       s.addRow(row);
     });
     await expect(parseExcelRows(buffer, HEADERS)).rejects.toThrow('Jumlah kolom Excel melebihi batas');
+  });
+
+  it('menolak arsip ZIP dengan path traversal (..)', async () => {
+    const malicious = zipSync({ '../evil.xml': new TextEncoder().encode('<x/>') });
+    await expect(
+      parseExcelRows(malicious.buffer.slice(malicious.byteOffset, malicious.byteOffset + malicious.byteLength) as ArrayBuffer, HEADERS)
+    ).rejects.toThrow('Struktur berkas Excel tidak valid');
+  });
+
+  it('menolak arsip ZIP dengan jumlah entri melebihi batas', async () => {
+    const entries: Record<string, Uint8Array> = {};
+    for (let i = 0; i <= 105; i++) {
+      entries[`xl/worksheets/sheet${i}.xml`] = new TextEncoder().encode('<x/>');
+    }
+    const bloated = zipSync(entries);
+    await expect(
+      parseExcelRows(bloated.buffer.slice(bloated.byteOffset, bloated.byteOffset + bloated.byteLength) as ArrayBuffer, HEADERS)
+    ).rejects.toThrow('Struktur berkas Excel terlalu kompleks');
   });
 });

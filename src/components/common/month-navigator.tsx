@@ -3,6 +3,7 @@
 import { parseAsString, useQueryState } from 'nuqs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatMonth, shiftMonth } from '@/lib/date';
 
@@ -21,39 +22,39 @@ export function MonthNavigator({ month, max }: { month: string; max: string }) {
   const atMax = month >= max;
 
   return (
-    <div className="flex w-full items-center justify-between gap-2 lg:hidden">
+    <ButtonGroup aria-label="Navigasi bulan" className="w-full lg:hidden">
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        className="size-9 shrink-0"
+        size="icon-lg"
+        className="h-auto min-h-9 shrink-0"
         aria-label="Bulan sebelumnya"
         onClick={() => go(shiftMonth(month, -1))}
       >
         <ChevronLeft className="size-4" />
       </Button>
-      <div className="flex min-w-0 flex-1 flex-col items-center">
+      <ButtonGroupText className="min-w-0 flex-1 flex-col justify-center gap-0 bg-background py-1">
         <span className="text-sm font-semibold capitalize" aria-live="polite">
           {formatMonth(month)}
         </span>
         {!atMax && (
-          <button type="button" className="text-[11px] text-primary hover:underline" onClick={() => go(max)}>
+          <button type="button" className="text-[11px] font-normal text-primary hover:underline" onClick={() => go(max)}>
             Kembali ke bulan ini
           </button>
         )}
-      </div>
+      </ButtonGroupText>
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        className="size-9 shrink-0"
+        size="icon-lg"
+        className="h-auto min-h-9 shrink-0"
         aria-label="Bulan berikutnya"
         disabled={atMax}
         onClick={() => go(shiftMonth(month, 1))}
       >
         <ChevronRight className="size-4" />
       </Button>
-    </div>
+    </ButtonGroup>
   );
 }
 

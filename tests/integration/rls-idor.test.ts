@@ -1228,3 +1228,79 @@ describe('Manajemen Rapat RLS & Hak Akses', () => {
     }
   });
 });
+
+describe('Hardening 066 (akun nonaktif, path trigger & storage bypass)', () => {
+  it('akun nonaktif (profiles.is_active = false) tidak lolos helper RLS maupun baca students/payment_invoices', async () => {
+    const tempMurid = await createTempUser('murid');
+    try {
+      const { error: offErr } = await service
+        .from('profiles')
+        .update({ is_active: false })
+        .eq('id', tempMurid.id);
+      expect(offErr).toBeNull();
+
+      const [roleRes, studentIdRes, studentsRes, invoicesRes] = await Promise.all([
+        tempMurid.client.rpc('current_user_role'),
+        tempMurid.client.rpc('get_current_student_id'),
+        tempMurid.client.from('students').select('id').eq('profile_id', tempMurid.id),
+        tempMurid.client.from('payment_invoices').select('id').limit(5),
+      ]);
+      expect(roleRes.data).toBeNull();
+      expect(studentIdRes.data).toBeNull();
+      expect(studentsRes.data ?? []).toHaveLength(0);
+      expect(invoicesRes.data ?? []).toHaveLength(0);
+    } finally {
+      await removeTempUsers([tempMurid]);
+    }
+  });
+
+  it('trigger teacher_leave_requests menolak attachment_path di luar folder guru sendiri atau path traversal', async () => {
+    const { data: me } = await guruSiti.auth.getUser();
+    const { data: sitiTeacher } = await service
+      .from('teachers')
+      .select('id')
+      .eq('profile_id', me.user!.id)
+      .single();
+    expect(sitiTeacher).not.toBeNull();
+
+    const { data: otherTeacher } = await service
+      .from('teachers')
+      .select('id')
+      .neq('id', sitiTeacher!.id)
+      .eq('is_active', true)
+      .limit(1)
+      .single();
+    expect(otherTeacher).not.toBeNull();
+
+    const basePayload = {
+      teacher_id: sitiTeacher!.id,
+      category: 'izin' as const,
+      reason: 'QA Uji Path Guard',
+      start_date: '2027-02-01',
+      end_date: '2027-02-01',
+      substitute_teacher_id: otherTeacher!.id,
+    };
+
+    const crossFolder = await guruSiti
+      .from('teacher_leave_requests')
+      .insert({ ...basePayload, attachment_path: '00000000-0000-0000-0000-000000000000/fake.pdf' });
+    expect(crossFolder.error).not.toBeNull();
+
+    const traversal = await guruSiti
+      .from('teacher_leave_requests')
+      .insert({ ...basePayload, attachment_path: `${sitiTeacher!.id}/../other.pdf` });
+    expect(traversal.error).not.toBeNull();
+  });
+
+  it('upload langsung dari client ke bucket images ditolak setelah policy Staff upload images dihapus', async () => {
+    const testPath = `qa-policy-check/direct-${Date.now()}.png`;
+    const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const res = await admin.storage
+      .from('images')
+      .upload(testPath, new Blob([pngHeader], { type: 'image/png' }));
+    expect(res.error).not.toBeNull();
+    if (!res.error) {
+      await service.storage.from('images').remove([testPath]);
+    }
+  });
+});

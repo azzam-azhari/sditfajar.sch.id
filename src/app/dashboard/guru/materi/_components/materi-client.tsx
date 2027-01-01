@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/common/status-badge';
 import { FileDropzone } from '@/components/common/file-dropzone';
 import { LmsFileButton } from '@/components/lms/lms-file-button';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -265,13 +266,17 @@ export function MateriClient({
             cell: (m) => (
               <div className="flex flex-wrap items-center gap-1.5">
                 {!m.file_path && !m.external_url && !m.content && <span className="text-muted-foreground">—</span>}
-                {m.file_path && <LmsFileButton kind="material" id={m.id} label="Berkas" />}
-                {m.external_url && (
-                  <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-                    <a href={m.external_url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="size-3.5" /> Tautan
-                    </a>
-                  </Button>
+                {(m.file_path || m.external_url) && (
+                  <ButtonGroup aria-label="Lampiran materi">
+                    {m.file_path && <LmsFileButton kind="material" id={m.id} label="Berkas" />}
+                    {m.external_url && (
+                      <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+                        <a href={m.external_url} target="_blank" rel="noopener noreferrer">
+                          <ExternalLink className="size-3.5" /> Tautan
+                        </a>
+                      </Button>
+                    )}
+                  </ButtonGroup>
                 )}
                 {m.content && <span className="text-xs text-muted-foreground">Teks panduan</span>}
               </div>

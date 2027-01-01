@@ -29,6 +29,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { FileDropzone } from '@/components/common/file-dropzone';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   Card,
   CardContent,
@@ -545,72 +546,76 @@ export function ManagementProfileClient({
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={isMutating || index === 0}
-                          onClick={() => handleReorder(leader, 'up')}
-                          title="Geser ke atas"
-                        >
-                          <ArrowUp className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={isMutating || index === leaders.length - 1}
-                          onClick={() => handleReorder(leader, 'down')}
-                          title="Geser ke bawah"
-                        >
-                          <ArrowDown className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 gap-1 px-2.5 text-xs"
-                          disabled={isMutating}
-                          onClick={() => handleToggleActive(leader)}
-                        >
-                          {leader.isActive ? (
-                            <>
-                              <EyeOff className="size-3.5" />
-                              <span>Sembunyikan</span>
-                            </>
-                          ) : (
-                            <>
-                              <Eye className="size-3.5" />
-                              <span>Tampilkan</span>
-                            </>
-                          )}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 gap-1 px-2.5 text-xs"
-                          disabled={isMutating}
-                          onClick={() => openEditDialog(leader)}
-                        >
-                          <Pencil className="size-3.5" />
-                          <span>Edit</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
-                          disabled={isMutating}
-                          onClick={() => setDeleteTarget(leader)}
-                        >
-                          <Trash2 className="size-3.5" />
-                          <span>Hapus</span>
-                        </Button>
-                      </div>
+                      <ButtonGroup className="flex-wrap pt-1" aria-label={`Aksi ${leader.name}`}>
+                        <ButtonGroup>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            disabled={isMutating || index === 0}
+                            onClick={() => handleReorder(leader, 'up')}
+                            title="Geser ke atas"
+                          >
+                            <ArrowUp className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            disabled={isMutating || index === leaders.length - 1}
+                            onClick={() => handleReorder(leader, 'down')}
+                            title="Geser ke bawah"
+                          >
+                            <ArrowDown className="size-3.5" />
+                          </Button>
+                        </ButtonGroup>
+                        <ButtonGroup>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2.5 text-xs"
+                            disabled={isMutating}
+                            onClick={() => handleToggleActive(leader)}
+                          >
+                            {leader.isActive ? (
+                              <>
+                                <EyeOff className="size-3.5" />
+                                <span>Sembunyikan</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="size-3.5" />
+                                <span>Tampilkan</span>
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2.5 text-xs"
+                            disabled={isMutating}
+                            onClick={() => openEditDialog(leader)}
+                          >
+                            <Pencil className="size-3.5" />
+                            <span>Edit</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                            disabled={isMutating}
+                            onClick={() => setDeleteTarget(leader)}
+                          >
+                            <Trash2 className="size-3.5" />
+                            <span>Hapus</span>
+                          </Button>
+                        </ButtonGroup>
+                      </ButtonGroup>
                     </div>
                   </CardContent>
                 </Card>
@@ -717,55 +722,61 @@ export function ManagementProfileClient({
                         </div>
                       </div>
 
-                      <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-border/60 pt-2.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={isMutating || realIndex <= 0}
-                          onClick={() => handleReorder(teacher, 'up')}
-                          title="Geser ke atas"
-                        >
-                          <ArrowUp className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={isMutating || realIndex >= teachers.length - 1}
-                          onClick={() => handleReorder(teacher, 'down')}
-                          title="Geser ke bawah"
-                        >
-                          <ArrowDown className="size-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={isMutating}
-                          onClick={() => handleToggleActive(teacher)}
-                          title={teacher.isActive ? 'Sembunyikan' : 'Tampilkan'}
-                        >
-                          {teacher.isActive ? (
-                            <EyeOff className="size-3.5" />
-                          ) : (
-                            <Eye className="size-3.5" />
-                          )}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-7 gap-1 px-2 text-xs"
-                          disabled={isMutating}
-                          onClick={() => openEditDialog(teacher)}
-                        >
-                          <Pencil className="size-3.5" />
-                          <span>Edit</span>
-                        </Button>
+                      <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
+                        <ButtonGroup aria-label={`Aksi ${teacher.name}`}>
+                          <ButtonGroup>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              disabled={isMutating || realIndex <= 0}
+                              onClick={() => handleReorder(teacher, 'up')}
+                              title="Geser ke atas"
+                            >
+                              <ArrowUp className="size-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              disabled={isMutating || realIndex >= teachers.length - 1}
+                              onClick={() => handleReorder(teacher, 'down')}
+                              title="Geser ke bawah"
+                            >
+                              <ArrowDown className="size-3.5" />
+                            </Button>
+                          </ButtonGroup>
+                          <ButtonGroup>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              disabled={isMutating}
+                              onClick={() => handleToggleActive(teacher)}
+                              title={teacher.isActive ? 'Sembunyikan' : 'Tampilkan'}
+                            >
+                              {teacher.isActive ? (
+                                <EyeOff className="size-3.5" />
+                              ) : (
+                                <Eye className="size-3.5" />
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-xs"
+                              disabled={isMutating}
+                              onClick={() => openEditDialog(teacher)}
+                            >
+                              <Pencil className="size-3.5" />
+                              <span>Edit</span>
+                            </Button>
+                          </ButtonGroup>
+                        </ButtonGroup>
                         <Button
                           type="button"
                           variant="ghost"

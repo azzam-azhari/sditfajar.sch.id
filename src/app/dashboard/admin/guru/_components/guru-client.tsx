@@ -32,7 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Menubar } from '@/components/ui/menubar';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
@@ -758,26 +758,30 @@ export function GuruClient({ teachers, positions, classrooms, activeYear, canMan
         searchPlaceholder="Cari nama, username, email, No. WA, NIY, atau NUPTK..."
         searchAriaLabel="Cari guru"
         filters={
-          <Menubar aria-label="Filter status guru" className="h-9 w-full sm:w-fit max-w-full shrink-0 overflow-x-auto">
+          <ButtonGroup
+            aria-label="Filter status guru"
+            className="w-full max-w-full shrink-0 overflow-x-auto sm:w-fit"
+          >
             {STATUS_FILTERS.map((option) => {
               const active = statusFilter === option.value;
               return (
-                <button
+                <Button
                   key={option.value}
                   type="button"
+                  variant="outline"
+                  size="lg"
                   aria-pressed={active}
                   onClick={() => setStatusFilter(option.value)}
                   className={cn(
-                    'flex h-full flex-auto sm:flex-none shrink-0 items-center justify-center rounded-sm px-2 sm:px-2.5 text-xs font-medium whitespace-nowrap outline-hidden select-none transition-colors',
-                    'text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
-                    active && 'bg-muted text-foreground'
+                    'flex-auto px-2 text-xs whitespace-nowrap sm:flex-none sm:px-2.5',
+                    active ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground'
                   )}
                 >
                   {option.label}
-                </button>
+                </Button>
               );
             })}
-          </Menubar>
+          </ButtonGroup>
         }
         actions={
           canManageAccounts ? (

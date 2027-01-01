@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { parseAsInteger, useQueryState } from 'nuqs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 
 interface TablePaginationProps {
   page: number;
@@ -30,20 +31,22 @@ export function TablePagination({ page, pageSize, total, pageSizeSelector }: Tab
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {pageSizeSelector}
-        <Button variant="outline" size="sm" className="h-8 gap-1 px-3 text-xs" disabled={page <= 1} onClick={() => go(page - 1)}>
-          <ChevronLeft className="size-3.5" />
-          Sebelumnya
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-1 px-3 text-xs"
-          disabled={page >= totalPages}
-          onClick={() => go(page + 1)}
-        >
-          Selanjutnya
-          <ChevronRight className="size-3.5" />
-        </Button>
+        <ButtonGroup aria-label="Navigasi halaman">
+          <Button variant="outline" size="sm" className="h-8 gap-1 px-3 text-xs" disabled={page <= 1} onClick={() => go(page - 1)}>
+            <ChevronLeft className="size-3.5" />
+            Sebelumnya
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1 px-3 text-xs"
+            disabled={page >= totalPages}
+            onClick={() => go(page + 1)}
+          >
+            Selanjutnya
+            <ChevronRight className="size-3.5" />
+          </Button>
+        </ButtonGroup>
       </div>
     </div>
   );

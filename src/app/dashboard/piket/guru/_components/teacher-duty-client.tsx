@@ -25,6 +25,7 @@ import { TimePicker } from '@/components/common/time-picker';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   Dialog,
   DialogContent,
@@ -336,12 +337,12 @@ export function TeacherDutyClient({
         align: 'right',
         cardSlot: 'action',
         cell: (item) => (
-          <div className="inline-flex items-center justify-end gap-0.5">
+          <ButtonGroup className="justify-end" aria-label={`Aksi piket ${item.teacherName}`}>
             <Button
               type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 text-muted-foreground hover:text-foreground"
+              variant="outline"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-foreground"
               onClick={() => openEdit(item)}
               aria-label={`Ubah piket ${item.teacherName}`}
             >
@@ -349,15 +350,15 @@ export function TeacherDutyClient({
             </Button>
             <Button
               type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 text-muted-foreground hover:text-destructive"
+              variant="outline"
+              size="icon-sm"
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               onClick={() => setToDelete(item)}
               aria-label={`Hapus piket ${item.teacherName}`}
             >
               <Trash2 className="size-3.5" />
             </Button>
-          </div>
+          </ButtonGroup>
         ),
       });
     }
@@ -601,12 +602,12 @@ export function TeacherDutyClient({
                                       )}
                                     </div>
                                     {canManage && (
-                                      <div className="flex items-center gap-0.5 shrink-0 -mt-1 -mr-1">
+                                      <ButtonGroup className="shrink-0 -mt-1 -mr-1" aria-label={`Aksi piket ${item.teacherName}`}>
                                         <Button
                                           type="button"
-                                          variant="ghost"
-                                          size="icon"
-                                          className="size-7 text-muted-foreground hover:text-foreground"
+                                          variant="outline"
+                                          size="icon-sm"
+                                          className="text-muted-foreground hover:text-foreground"
                                           onClick={() => openEdit(item)}
                                           aria-label={`Ubah piket ${item.teacherName}`}
                                         >
@@ -614,15 +615,15 @@ export function TeacherDutyClient({
                                         </Button>
                                         <Button
                                           type="button"
-                                          variant="ghost"
-                                          size="icon"
-                                          className="size-7 text-muted-foreground hover:text-destructive"
+                                          variant="outline"
+                                          size="icon-sm"
+                                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                           onClick={() => setToDelete(item)}
                                           aria-label={`Hapus piket ${item.teacherName}`}
                                         >
                                           <Trash2 className="size-3.5" />
                                         </Button>
-                                      </div>
+                                      </ButtonGroup>
                                     )}
                                   </div>
                                   <div className="flex flex-wrap items-center gap-1.5">

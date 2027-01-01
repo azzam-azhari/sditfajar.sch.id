@@ -46,6 +46,7 @@ import {
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import {
   Drawer,
   DrawerClose,
@@ -812,7 +813,7 @@ function SubmissionDrawerBody({
                 <div className="font-medium text-foreground tabular-nums">
                   Hal. {table.state.pagination.pageIndex + 1} / {Math.max(1, table.getPageCount())}
                 </div>
-                <div className="flex items-center gap-1">
+                <ButtonGroup aria-label="Navigasi halaman">
                   <Button
                     variant="outline"
                     size="icon-sm"
@@ -849,7 +850,7 @@ function SubmissionDrawerBody({
                   >
                     <ChevronsRight className="size-3.5" />
                   </Button>
-                </div>
+                </ButtonGroup>
               </div>
             </div>
           </div>
@@ -1032,10 +1033,10 @@ function StudentGradePanel({
           <ArrowLeft className="size-3.5" />
           Daftar Pengumpulan
         </Button>
-        <div className="flex items-center gap-1">
-          <span className="mr-1 font-mono text-[11px] text-muted-foreground tabular-nums">
+        <ButtonGroup aria-label="Navigasi murid">
+          <ButtonGroupText className="bg-background px-2 font-mono text-[11px] font-normal text-muted-foreground tabular-nums">
             {currentIndex + 1}/{totalSubmitted}
-          </span>
+          </ButtonGroupText>
           <Button
             type="button"
             variant="outline"
@@ -1056,7 +1057,7 @@ function StudentGradePanel({
           >
             <ChevronRight className="size-3.5" />
           </Button>
-        </div>
+        </ButtonGroup>
       </div>
 
       <Separator />

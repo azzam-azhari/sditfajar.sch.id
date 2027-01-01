@@ -533,7 +533,7 @@ export const DEV_COMMANDS: DevCommandItem[] = [
 
 export const DEPLOY_CHECKLIST: string[] = [
   'Jalankan migrasi SQL terbaru di supabase/migration/ secara berurutan (terakhir: 053_academic_period_hardening.sql) dan pastikan notify pgrst, \'reload schema\'; dieksekusi.',
-  'Pastikan variabel lingkungan (.env / Vercel Environment Variables) untuk NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, dan SUPABASE_SERVICE_ROLE_KEY sudah benar.',
+  'Pastikan variabel lingkungan (.env / Vercel Environment Variables) untuk NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, dan kunci service role server (server-only) sudah benar.',
   'Jalankan npm run test, npm run typecheck, npx eslint src, npm run build, dan npm run check:secrets dengan hasil 0 error.',
   'Pastikan "Allow new users to sign up" dimatikan di Supabase Authentication dan akun demo sudah dibersihkan sebelum go-live (supabase/scripts/pre-golive-cleanup.sql).',
 ];

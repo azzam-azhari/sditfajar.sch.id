@@ -28,6 +28,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { SearchInput } from '@/components/common/search-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import {
   Dialog,
   DialogContent,
@@ -338,46 +339,60 @@ export function MeetingMinutesClient({
                         {meeting?.leader_name ? ` · Pimpinan: ${meeting.leader_name}` : ''}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Link
-                        href={`/dashboard/rapat/presensi?rapat=${item.meeting_id}`}
-                        className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                      >
-                        <UserCheck className="size-3" />
-                        Presensi
-                      </Link>
-                      <Link
-                        href={`/dashboard/rapat/follow-up?rapat=${item.meeting_id}`}
-                        className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-                      >
-                        <ClipboardCheck className="size-3" />
-                        Follow Up
-                      </Link>
-                      {canEdit && (
+                    <ButtonGroup className="flex-wrap" aria-label="Aksi notulen rapat">
+                      <ButtonGroup>
                         <Button
-                          type="button"
+                          asChild
                           variant="outline"
                           size="sm"
-                          className="h-7 gap-1 text-[11px]"
-                          onClick={() => openEdit(item, !canManage && isAssignedNoteTaker)}
+                          className="h-7 gap-1 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                         >
-                          <Pencil className="size-3" />
-                          {canManage ? 'Ubah' : 'Edit Isi'}
+                          <Link href={`/dashboard/rapat/presensi?rapat=${item.meeting_id}`}>
+                            <UserCheck className="size-3" />
+                            Presensi
+                          </Link>
                         </Button>
-                      )}
-                      {canManage && (
                         <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-7 text-muted-foreground hover:text-destructive"
-                          onClick={() => setToDelete(item)}
-                          aria-label="Hapus notulen"
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1 px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                         >
-                          <Trash2 className="size-3.5" />
+                          <Link href={`/dashboard/rapat/follow-up?rapat=${item.meeting_id}`}>
+                            <ClipboardCheck className="size-3" />
+                            Follow Up
+                          </Link>
                         </Button>
+                      </ButtonGroup>
+                      {(canEdit || canManage) && (
+                        <ButtonGroup>
+                          {canEdit && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 gap-1 text-[11px]"
+                              onClick={() => openEdit(item, !canManage && isAssignedNoteTaker)}
+                            >
+                              <Pencil className="size-3" />
+                              {canManage ? 'Ubah' : 'Edit Isi'}
+                            </Button>
+                          )}
+                          {canManage && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => setToDelete(item)}
+                              aria-label="Hapus notulen"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          )}
+                        </ButtonGroup>
                       )}
-                    </div>
+                    </ButtonGroup>
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

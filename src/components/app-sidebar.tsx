@@ -61,6 +61,7 @@ import {
   Store,
   CreditCard,
   TrendingUp,
+  Zap,
   GraduationCap as SchoolLogoIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -219,6 +220,7 @@ export function AppSidebar({
         link("Spin Wheel", "/dashboard/alat-pembelajaran/spin-wheel", Disc3),
         link("Pengacak Siswa", "/dashboard/alat-pembelajaran/pengacak-siswa", Shuffle),
         link("Pilih Pasangan Random", "/dashboard/alat-pembelajaran/pilih-pasangan", UsersRound),
+        link("Kahoot!", "/dashboard/alat-pembelajaran/kahoot", Zap),
       ],
       true
     ),
@@ -302,6 +304,7 @@ export function AppSidebar({
         link("Spin Wheel", "/dashboard/alat-pembelajaran/spin-wheel", Disc3),
         link("Pengacak Siswa", "/dashboard/alat-pembelajaran/pengacak-siswa", Shuffle),
         link("Pilih Pasangan Random", "/dashboard/alat-pembelajaran/pilih-pasangan", UsersRound),
+        link("Kahoot!", "/dashboard/alat-pembelajaran/kahoot", Zap),
       ],
       true
     ),
@@ -406,6 +409,7 @@ export function AppSidebar({
       link("Tugas Saya", "/dashboard/murid/tugas", ShieldCheck),
       link("Nilai Saya", "/dashboard/murid/nilai", GraduationCap),
       link("Hafalan Qur'an", "/dashboard/murid/tahfidz", BookMarked),
+      link("Gabung Kahoot!", "/kahoot", Zap),
     ]),
     group("Kesiswaan", GraduationCap, [
       ...(hasExtracurricular

@@ -16,6 +16,7 @@ import {
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -288,44 +289,48 @@ export function GroupRandomizerClient({
           </div>
 
           {groups.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isShuffling}
-                onClick={handleCopyText}
-                className="gap-1.5"
-              >
-                {copied ? (
-                  <Check className="size-4 text-emerald-600" />
-                ) : (
-                  <Copy className="size-4" />
-                )}
-                <span>{copied ? 'Tersalin' : 'Salin Teks'}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isShuffling}
-                onClick={() => window.print()}
-                className="gap-1.5"
-              >
-                <Printer className="size-4" />
-                <span>Cetak PDF</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isShuffling}
-                onClick={handleGenerate}
-                className="gap-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 disabled:opacity-70"
-              >
-                <RefreshCw className={cn('size-4', isShuffling && 'animate-spin')} />
-                <span>{isShuffling ? 'Mengacak...' : 'Acak Ulang'}</span>
-              </Button>
-            </div>
+            <ButtonGroup className="flex-wrap" aria-label="Aksi hasil kelompok">
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={handleCopyText}
+                  className="gap-1.5"
+                >
+                  {copied ? (
+                    <Check className="size-4 text-emerald-600" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                  <span>{copied ? 'Tersalin' : 'Salin Teks'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={() => window.print()}
+                  className="gap-1.5"
+                >
+                  <Printer className="size-4" />
+                  <span>Cetak PDF</span>
+                </Button>
+              </ButtonGroup>
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isShuffling}
+                  onClick={handleGenerate}
+                  className="gap-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 disabled:opacity-70"
+                >
+                  <RefreshCw className={cn('size-4', isShuffling && 'animate-spin')} />
+                  <span>{isShuffling ? 'Mengacak...' : 'Acak Ulang'}</span>
+                </Button>
+              </ButtonGroup>
+            </ButtonGroup>
           )}
         </div>
 
@@ -359,12 +364,12 @@ export function GroupRandomizerClient({
 
               <div className="space-y-1.5">
                 <Label htmlFor="randomizer-group-count">Jumlah Kelompok</Label>
-                <div className="flex items-center gap-1.5">
+                <ButtonGroup className="w-full" aria-label="Pengatur jumlah kelompok">
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
-                    className="h-9 w-9 shrink-0"
+                    size="icon-lg"
+                    className="shrink-0"
                     aria-label="Kurangi jumlah kelompok"
                     disabled={
                       isShuffling ||
@@ -393,8 +398,8 @@ export function GroupRandomizerClient({
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
-                    className="h-9 w-9 shrink-0"
+                    size="icon-lg"
+                    className="shrink-0"
                     aria-label="Tambah jumlah kelompok"
                     disabled={
                       isShuffling ||
@@ -404,7 +409,7 @@ export function GroupRandomizerClient({
                   >
                     <Plus className="size-4" />
                   </Button>
-                </div>
+                </ButtonGroup>
               </div>
 
               <Button

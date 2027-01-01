@@ -51,4 +51,16 @@ describe('toCsv', () => {
     expect(csv).toContain(';150000;30/11/2026;');
     expect(csv.trimEnd().split('\r\n').at(-1)).toContain('TOTAL (tanpa dibatalkan);;;;;150000');
   });
+
+  it('menetralkan formula injection pada sel teks tanpa mengubah angka nominal', () => {
+    const csv = toCsv(
+      [inv({ title: '=HYPERLINK("http://evil")', studentName: '+cmd', amount: 250000 })],
+      { type: (t) => t, status: (s) => s },
+      TODAY
+    );
+    expect(csv).toContain(`"'=HYPERLINK(""http://evil"")"`);
+    expect(csv).toContain(";'+cmd;");
+    expect(csv).toContain(';250000;');
+    expect(csv.trimEnd().split('\r\n').at(-1)).toContain('TOTAL (tanpa dibatalkan);;;;;250000');
+  });
 });

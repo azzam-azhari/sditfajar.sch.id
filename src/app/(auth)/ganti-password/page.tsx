@@ -3,6 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { KeyRound, ShieldAlert } from 'lucide-react';
 import { ChangePasswordForm } from './_components/change-password-form';
 
+export const instant = false;
+
 export default async function GantiPasswordPage() {
   await connection();
   return (

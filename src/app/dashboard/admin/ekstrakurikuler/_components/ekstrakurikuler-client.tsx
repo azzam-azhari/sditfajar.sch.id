@@ -32,6 +32,7 @@ import { StatCard } from '@/components/common/stat-card';
 import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
@@ -578,24 +579,28 @@ export function EkstrakurikulerClient({
             <code className="font-mono text-[11px]">/ekstrakurikuler</code> serta peserta murid.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="h-9 text-xs">
-            <Link href="/ekstrakurikuler" target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="size-3.5 mr-1.5" />
-              Lihat Halaman Publik
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm" className="h-9 text-xs">
-            <Link href="/dashboard/ekstrakurikuler/kehadiran">
-              <ClipboardCheck className="size-3.5 mr-1.5" />
-              Kehadiran
-            </Link>
-          </Button>
-          <Button type="button" size="sm" className="h-9 text-xs" onClick={openCreate}>
-            <Plus className="size-3.5 mr-1.5" />
-            Tambah Ekstrakurikuler
-          </Button>
-        </div>
+        <ButtonGroup className="flex-wrap" aria-label="Aksi halaman ekstrakurikuler">
+          <ButtonGroup>
+            <Button asChild variant="outline" size="lg" className="text-xs">
+              <Link href="/ekstrakurikuler" target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-3.5" />
+                Lihat Halaman Publik
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="text-xs">
+              <Link href="/dashboard/ekstrakurikuler/kehadiran">
+                <ClipboardCheck className="size-3.5" />
+                Kehadiran
+              </Link>
+            </Button>
+          </ButtonGroup>
+          <ButtonGroup>
+            <Button type="button" size="lg" className="text-xs" onClick={openCreate}>
+              <Plus className="size-3.5" />
+              Tambah Ekstrakurikuler
+            </Button>
+          </ButtonGroup>
+        </ButtonGroup>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

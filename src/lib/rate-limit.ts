@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
   dutyScheduleWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan jadwal piket / jam / akun
   meetingWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan data rapat / jam / akun
   cooperativeWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 transaksi kasir / jam / akun
+  kahootWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 aksi host kahoot / jam / akun
+  kahootPlay: { max: 180, windowSeconds: 15 * 60 }, // 180 request main kahoot / 15 menit / IP
   excelImport: { max: 20, windowSeconds: 60 * 60 }, // 20 validasi/impor Excel / jam / akun
   lmsUpload: { max: 40, windowSeconds: 60 * 60 }, // 40 unggahan berkas LMS / jam / guru
   managementUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan foto manajemen / jam / admin
