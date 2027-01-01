@@ -109,6 +109,16 @@ function resolveImageProfile(bucket: StorageBucket, path: string): ImageProfile 
       qualities: [78, 68, 58, 48],
     };
   }
+  if (bucket === 'teacher-attendance-photos') {
+    return {
+      format: 'webp',
+      mimeType: 'image/webp',
+      ext: '.webp',
+      maxDimension: 720,
+      targetBytes: 70 * 1024,
+      qualities: [72, 62, 52, 42],
+    };
+  }
   if (bucket === 'registration-files') {
     return {
       format: 'jpeg',

@@ -702,6 +702,22 @@
   .game-btn-3d {
     transition: none !important;
   }
+  .animate-qr-scan-line {
+    animation: none !important;
+  }
+}
+
+@keyframes qr-scan-line {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(100%);
+  }
+}
+
+.animate-qr-scan-line {
+  animation: qr-scan-line 2.2s ease-in-out infinite;
 }
 
 @media print {

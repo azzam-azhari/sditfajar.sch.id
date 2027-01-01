@@ -30,6 +30,13 @@ describe('validateFileServer', () => {
     expect(validateFileServer('sop-ks-001.pdf', 'application/pdf', 11 * MB, 'sop-files').valid).toBe(false);
     expect(validateFileServer('sop-ks-001.png', 'image/png', 1 * MB, 'sop-files').valid).toBe(false);
   });
+
+  it('menerima foto selfie presensi guru <= 3 MB dan menolak PDF atau > 3 MB', () => {
+    expect(validateFileServer('selfie.webp', 'image/webp', 80_000, 'teacher-attendance-photos').valid).toBe(true);
+    expect(validateFileServer('selfie.jpg', 'image/jpeg', 2 * MB, 'teacher-attendance-photos').valid).toBe(true);
+    expect(validateFileServer('selfie.jpg', 'image/jpeg', 4 * MB, 'teacher-attendance-photos').valid).toBe(false);
+    expect(validateFileServer('dok.pdf', 'application/pdf', 200_000, 'teacher-attendance-photos').valid).toBe(false);
+  });
 });
 
 describe('isPathInFolder', () => {

@@ -14,8 +14,8 @@ interface StudentProgress {
   name: string;
   averageScore: number | null;
   missing: number;
-  attendanceRate: number | null;
-  absent: number;
+  presentDays: number;
+  lateDays: number;
 }
 
 /** Panel wali kelas: progres nilai, tugas belum dikumpulkan, dan kehadiran murid kelas binaan. */
@@ -46,8 +46,8 @@ export async function HomeroomPanel({
           .in('status', ['published', 'closed'])
       : Promise.resolve({ data: [] as { id: string }[] }),
     supabase
-      .from('student_attendances')
-      .select('student_id, status')
+      .from('student_qr_attendances')
+      .select('student_id, check_in_at, check_in_status')
       .eq('classroom_id', classroom.id)
       .gte('attendance_date', start)
       .lte('attendance_date', end),
@@ -64,21 +64,22 @@ export async function HomeroomPanel({
       const submitted = subs.filter((s) => s.status !== 'not_submitted').length;
       const scores = subs.map((s) => s.score).filter((s): s is number => s !== null).map(Number);
       const att = (attendance ?? []).filter((a) => a.student_id === m.student_id);
-      const presentLike = att.filter((a) => a.status === 'present' || a.status === 'late').length;
+      const presentDays = att.filter((a) => Boolean(a.check_in_at)).length;
+      const lateDays = att.filter((a) => a.check_in_status === 'late').length;
       return {
         id: m.student_id,
         nis: m.students?.nis ?? '-',
         name: m.students?.profiles?.name ?? '-',
         averageScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
         missing: Math.max(assignmentIds.length - submitted, 0),
-        attendanceRate: att.length ? Math.round((presentLike / att.length) * 100) : null,
-        absent: att.filter((a) => a.status === 'absent').length,
+        presentDays,
+        lateDays,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const needAttention = rows.filter(
-    (r) => r.missing > 0 || (r.averageScore !== null && r.averageScore < 70) || r.absent > 0
+    (r) => r.missing > 0 || (r.averageScore !== null && r.averageScore < 70) || r.lateDays > 0
   ).length;
 
   return (
@@ -104,8 +105,17 @@ export async function HomeroomPanel({
                 <span className="font-mono text-xs">0</span>
               ),
           },
-          { header: '% Hadir', isMono: true, align: 'right', cell: (row) => (row.attendanceRate === null ? '-' : `${row.attendanceRate}%`) },
-          { header: 'Alpa', isMono: true, align: 'right', accessorKey: 'absent' },
+          { header: 'Hadir QR', isMono: true, align: 'right', cell: (row) => `${row.presentDays} hr` },
+          {
+            header: 'Terlambat',
+            align: 'right',
+            cell: (row) =>
+              row.lateDays > 0 ? (
+                <StatusBadge status={`${row.lateDays}x`} variant="warning" size="sm" />
+              ) : (
+                <span className="font-mono text-xs">0</span>
+              ),
+          },
         ]}
       />
     </SectionCard>

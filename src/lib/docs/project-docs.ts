@@ -244,6 +244,13 @@ export const PERMISSION_DOCS: PermissionDocItem[] = [
     routes: '/dashboard/rapat/jadwal, /notulen, /presensi, /follow-up',
     notes: 'Mengelola jadwal rapat, notulen, daftar hadir, dan follow up rapat sekolah (termasuk rapat Khusus Pimpinan). Guru biasa hanya membaca rapat Semua Guru; notulis & penanggung jawab dapat memperbarui data tugas miliknya.',
   },
+  {
+    code: 'buku_tamu.kelola',
+    label: 'Kelola Buku Tamu',
+    defaultHolders: 'Tenaga Usaha (TU)',
+    routes: '/dashboard/buku-tamu',
+    notes: 'Mencatat, mengubah, menandai selesai kunjungan, mencetak laporan, dan menghapus entri buku tamu sekolah. Pemegang laporan.lihat_semua hanya melihat dan mencetak.',
+  },
 ];
 
 export const PERIOD_RESET_CORE_PRINCIPLE =
@@ -415,6 +422,7 @@ export const DASHBOARD_MODULES: FeatureGroup[] = [
     title: 'Informasi & Kontrol Sistem',
     items: [
       { title: 'Berita Sekolah', href: '/dashboard/berita', description: 'Editor berita Markdown, kompresi cover WebP otomatis, dan publikasi ke halaman publik.', roles: ['Admin', 'Super Admin', 'Guru'] },
+      { title: 'Buku Tamu', href: '/dashboard/buku-tamu', description: 'Pencatatan kunjungan tamu sekolah, pelacakan status berkunjung/selesai, dan cetak laporan PDF.', roles: ['Admin', 'Super Admin', 'Guru (buku_tamu.kelola)', 'Kepala Sekolah (baca)'] },
       { title: 'Pengumuman', href: '/dashboard/pengumuman', description: 'Pengumuman terarah ke seluruh sekolah, role tertentu, satu kelas, atau satu murid.', roles: ['Semua Role'] },
       { title: 'Manajemen Pengguna', href: '/dashboard/super-admin/users', description: 'Kelola seluruh akun pengguna lintas role, status aktif, dan reset kata sandi.', roles: ['Super Admin'], superAdminOnly: true },
       { title: 'Identitas Sekolah', href: '/dashboard/super-admin/settings', description: 'Pengaturan nama sekolah, logo, NPSN, kontak, WhatsApp, alamat, dan tautan media sosial.', roles: ['Super Admin'], superAdminOnly: true },
@@ -518,6 +526,7 @@ export const STORAGE_BUCKETS: StorageBucketItem[] = [
   { name: 'leave-files', visibility: 'Privat (Signed URL)', usage: 'Surat keterangan dokter atau bukti pendukung pengajuan izin/cuti/sakit guru.' },
   { name: 'achievement-photos', visibility: 'Privat (Signed URL)', usage: 'Foto dokumentasi atau piagam prestasi murid.' },
   { name: 'sop-files', visibility: 'Privat (Signed URL)', usage: 'Lampiran dokumen PDF resmi SOP Sekolah pegangan Kepala Sekolah (maks. 10 MB).' },
+  { name: 'teacher-attendance-photos', visibility: 'Privat (Signed URL)', usage: 'Foto selfie absensi masuk/pulang guru (dikompres WebP ≤ 70 KB, dihapus otomatis setelah 2 bulan).' },
 ];
 
 export const DEV_COMMANDS: DevCommandItem[] = [

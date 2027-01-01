@@ -10,7 +10,6 @@ import { createNonce, dashboardCsp } from '@/lib/security/csp';
  */
 const GURU_PERMISSION_ROUTES: { path: string; permission: Permission }[] = [
   { path: '/dashboard/guru/keuangan', permission: 'keuangan.verifikasi' },
-  { path: '/dashboard/guru/rekap-presensi', permission: 'laporan.lihat_semua' },
   // Halaman /dashboard/admin yang boleh dibuka guru sesuai hak akses jabatannya.
   { path: '/dashboard/admin/tahun-ajaran', permission: 'periode.kelola' },
   { path: '/dashboard/admin/guru', permission: 'jabatan.kelola' },
@@ -149,8 +148,25 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
-    // Role-specific boundaries
-    if (pathname.startsWith('/dashboard/super-admin') && role !== 'super_admin') {
+    // Kompatibilitas & akses Admin untuk Identitas Sekolah (/dashboard/settings & /dashboard/super-admin/settings)
+    if (
+      matchesRoute(pathname, '/dashboard/settings') ||
+      matchesRoute(pathname, '/dashboard/super-admin/settings')
+    ) {
+      if (role !== 'super_admin' && role !== 'admin') {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+    } else if (pathname.startsWith('/dashboard/super-admin') && role !== 'super_admin') {
+      return NextResponse.redirect(new URL(roleDashboard, request.url));
+    }
+
+    // Absensi QR Murid: khusus admin, super admin, dan guru
+    if (
+      matchesRoute(pathname, '/dashboard/absensi-qr') &&
+      role !== 'super_admin' &&
+      role !== 'admin' &&
+      role !== 'guru'
+    ) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
@@ -203,6 +219,24 @@ export async function proxy(request: NextRequest) {
             ])
           : [{ data: false }, { data: false }];
         if (canManageSop !== true && canViewReports !== true) {
+          return NextResponse.redirect(new URL(roleDashboard, request.url));
+        }
+      }
+    }
+
+    // Buku Tamu Sekolah: khusus admin, super admin, dan guru pemegang buku_tamu.kelola atau laporan.lihat_semua
+    if (matchesRoute(pathname, '/dashboard/buku-tamu')) {
+      if (role !== 'super_admin' && role !== 'admin' && role !== 'guru') {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+      if (role === 'guru') {
+        const [{ data: canManageGuestBook }, { data: canViewReports }] = supabase
+          ? await Promise.all([
+              supabase.rpc('has_permission', { perm: 'buku_tamu.kelola' }),
+              supabase.rpc('has_permission', { perm: 'laporan.lihat_semua' }),
+            ])
+          : [{ data: false }, { data: false }];
+        if (canManageGuestBook !== true && canViewReports !== true) {
           return NextResponse.redirect(new URL(roleDashboard, request.url));
         }
       }
@@ -312,7 +346,36 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 
-    if (pathname.startsWith('/dashboard/guru') && role !== 'guru') {
+    // Absensi & Rekap Presensi Guru: dapat diakses Super Admin, Admin, dan Guru (rekap khusus laporan.lihat_semua / presensi.kelola).
+    const isTeacherAttendanceRoute = matchesRoute(pathname, '/dashboard/guru/presensi');
+    const isTeacherRecapRoute = matchesRoute(pathname, '/dashboard/guru/rekap-presensi');
+    if (isTeacherAttendanceRoute) {
+      if (role !== 'super_admin' && role !== 'admin' && role !== 'guru') {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+    }
+    if (isTeacherRecapRoute) {
+      if (role !== 'super_admin' && role !== 'admin' && role !== 'guru') {
+        return NextResponse.redirect(new URL(roleDashboard, request.url));
+      }
+      if (role === 'guru') {
+        const [{ data: canViewReports }, { data: canManageAttendance }] = supabase
+          ? await Promise.all([
+              supabase.rpc('has_permission', { perm: 'laporan.lihat_semua' }),
+              supabase.rpc('has_permission', { perm: 'presensi.kelola' }),
+            ])
+          : [{ data: false }, { data: false }];
+        if (canViewReports !== true && canManageAttendance !== true) {
+          return NextResponse.redirect(new URL(roleDashboard, request.url));
+        }
+      }
+    }
+
+    if (
+      pathname.startsWith('/dashboard/guru') &&
+      role !== 'guru' &&
+      !((role === 'admin' || role === 'super_admin') && (isTeacherAttendanceRoute || isTeacherRecapRoute))
+    ) {
       return NextResponse.redirect(new URL(roleDashboard, request.url));
     }
 

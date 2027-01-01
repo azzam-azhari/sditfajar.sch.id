@@ -42,7 +42,10 @@ export async function GET(request: NextRequest) {
   }
 
   const permissions = await getPermissionsForProfile(profile.id, profile.role);
-  if (!permissions.includes('laporan.lihat_semua')) {
+  if (
+    !permissions.includes('laporan.lihat_semua') &&
+    !permissions.includes('presensi.kelola')
+  ) {
     return new NextResponse('Anda tidak memiliki akses ke rekap presensi guru.', { status: 403 });
   }
 
@@ -81,10 +84,37 @@ export async function GET(request: NextRequest) {
       { header: 'Nama Guru', width: 36 },
       { header: 'Check-in', width: 11 },
       { header: 'Status', width: 16 },
+      { header: 'Jarak Check-in (m)', width: 18 },
+      { header: 'Koordinat Check-in', width: 24 },
       { header: 'Check-out', width: 11 },
+      { header: 'Jarak Check-out (m)', width: 19 },
+      { header: 'Koordinat Check-out', width: 24 },
+      { header: 'Status Foto', width: 20 },
       { header: 'Keterangan', width: 40 },
     ],
-    recap.days.map((d) => [formatDate(d.date), d.teacherName, d.checkIn ?? '-', d.statusLabel, d.checkOut ?? '-', d.note ?? '-'])
+    recap.days.map((d) => {
+      const photoStatus =
+        d.checkInPhoto === 'available' || d.checkOutPhoto === 'available'
+          ? 'Tersedia'
+          : d.checkInPhoto === 'purged' || d.checkOutPhoto === 'purged'
+            ? 'Dihapus > 2 bln'
+            : '-';
+      return [
+        formatDate(d.date),
+        d.teacherName,
+        d.checkIn ?? '-',
+        d.statusLabel,
+        d.checkInDistance ?? '-',
+        d.checkInLat !== null && d.checkInLng !== null ? `${d.checkInLat}, ${d.checkInLng}` : '-',
+        d.checkOut ?? '-',
+        d.checkOutDistance ?? '-',
+        d.checkOutLat !== null && d.checkOutLng !== null
+          ? `${d.checkOutLat}, ${d.checkOutLng}`
+          : '-',
+        photoStatus,
+        d.note ?? '-',
+      ];
+    })
   );
 
   const buffer = await workbook.xlsx.writeBuffer();

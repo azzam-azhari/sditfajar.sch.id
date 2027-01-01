@@ -43,7 +43,7 @@ const countRows = async (client: SupabaseClient, table: string, column: string, 
 };
 
 describe('Tamu (anon)', () => {
-  it.each(['student_registration_applications', 'profiles', 'students', 'payment_invoices', 'grades', 'payment_proofs', 'payment_settings', 'school_facilities', 'school_sops', 'school_inventory_items', 'extracurricular_members', 'extracurricular_attendances', 'teacher_duty_schedules', 'student_duty_schedules', 'school_meetings', 'meeting_minutes', 'meeting_attendances', 'meeting_follow_ups'])(
+  it.each(['student_registration_applications', 'profiles', 'students', 'payment_invoices', 'grades', 'payment_proofs', 'payment_settings', 'school_facilities', 'school_sops', 'school_guest_books', 'school_inventory_items', 'extracurricular_members', 'extracurricular_attendances', 'teacher_duty_schedules', 'student_duty_schedules', 'school_meetings', 'meeting_minutes', 'meeting_attendances', 'meeting_follow_ups'])(
     'tidak dapat membaca %s',
     async (table) => {
       const { data } = await anon.from(table).select('*').limit(5);
@@ -1302,5 +1302,82 @@ describe('Hardening 066 (akun nonaktif, path trigger & storage bypass)', () => {
     if (!res.error) {
       await service.storage.from('images').remove([testPath]);
     }
+  });
+});
+
+describe('Buku Tamu Sekolah & Jabatan TU (070)', () => {
+  it('murid, wali, dan guru tanpa jabatan TU ditolak; admin dapat CRUD dengan cleanup', async () => {
+    const sample = {
+      visit_date: '2027-01-01',
+      check_in_time: '08:30',
+      visitor_name: 'Tamu Uji RLS',
+      visitor_category: 'orang_tua' as const,
+      visitor_count: 1,
+      purpose: 'Pengujian RLS buku tamu',
+      host_name: 'Tata Usaha',
+      status: 'visiting' as const,
+    };
+
+    const { data: created, error: createErr } = await admin
+      .from('school_guest_books')
+      .insert(sample)
+      .select('id, status')
+      .single();
+    expect(createErr).toBeNull();
+    expect(created).not.toBeNull();
+    const id = created!.id;
+
+    try {
+      expect((await countRows(anon, 'school_guest_books', 'id', id)).n).toBe(0);
+      expect((await countRows(muridQa, 'school_guest_books', 'id', id)).n).toBe(0);
+      expect((await countRows(waliQa, 'school_guest_books', 'id', id)).n).toBe(0);
+      expect((await countRows(guruSiti, 'school_guest_books', 'id', id)).n).toBe(0);
+
+      const muridInsert = await muridQa.from('school_guest_books').insert(sample);
+      expect(muridInsert.error).not.toBeNull();
+
+      const guruInsert = await guruSiti.from('school_guest_books').insert(sample);
+      expect(guruInsert.error).not.toBeNull();
+
+      const { data: updated, error: updateErr } = await admin
+        .from('school_guest_books')
+        .update({ check_out_time: '09:15' })
+        .eq('id', id)
+        .select('status')
+        .single();
+      expect(updateErr).toBeNull();
+      expect(updated?.status).toBe('completed');
+    } finally {
+      await service.from('school_guest_books').delete().eq('id', id);
+    }
+  });
+});
+
+describe('Presensi Guru Foto & Path Guard (071)', () => {
+  it('trigger teacher_attendances menolak photo_path di luar folder guru atau path traversal', async () => {
+    const { data: me } = await guruSiti.auth.getUser();
+    const { data: sitiTeacher } = await service
+      .from('teachers')
+      .select('id')
+      .eq('profile_id', me.user!.id)
+      .single();
+    expect(sitiTeacher).not.toBeNull();
+
+    const baseRow = {
+      teacher_id: sitiTeacher!.id,
+      attendance_date: '2027-02-01',
+      session: 'check_in',
+      recorded_by: me.user!.id,
+    };
+
+    const crossFolder = await guruSiti
+      .from('teacher_attendances')
+      .insert({ ...baseRow, photo_path: '00000000-0000-0000-0000-000000000000/2027-02/fake.webp' });
+    expect(crossFolder.error).not.toBeNull();
+
+    const traversal = await guruSiti
+      .from('teacher_attendances')
+      .insert({ ...baseRow, photo_path: `${sitiTeacher!.id}/../other.webp` });
+    expect(traversal.error).not.toBeNull();
   });
 });

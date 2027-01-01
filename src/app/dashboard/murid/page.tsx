@@ -54,7 +54,7 @@ export default async function MuridDashboardPage() {
         <StatCard title="Pelajaran Hari Ini" value={schedule.length} description={DAY_LABELS[dow]} icon={<CalendarCheck className="size-4" />} isMono />
         <StatCard title="Tugas Belum Dikumpulkan" value={upcoming.length} description="Tugas yang masih dibuka" icon={<ClipboardList className="size-4" />} isMono />
         <StatCard title="Rata-rata Nilai Tugas" value={average ?? '-'} description={`${graded.length} tugas dinilai`} icon={<GraduationCap className="size-4" />} isMono />
-        <StatCard title="Kehadiran Bulan Ini" value={summary.rate === null ? '-' : `${summary.rate}%`} description={`${summary.total} sesi tercatat`} icon={<BookOpen className="size-4" />} isMono />
+        <StatCard title="Kehadiran Bulan Ini" value={`${summary.total} hr`} description={`${summary.onTime} tepat waktu · ${summary.late} terlambat`} icon={<BookOpen className="size-4" />} isMono />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

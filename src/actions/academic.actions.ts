@@ -530,6 +530,7 @@ export async function deleteClassroomAction(id: string): Promise<ActionResult<vo
     'teaching_assignments',
     'schedules',
     'student_attendances',
+    'student_qr_attendances',
     'grades',
     'materials',
     'assignments',

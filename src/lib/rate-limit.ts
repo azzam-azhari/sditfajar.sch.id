@@ -11,6 +11,8 @@ export const RATE_LIMITS = {
   assignmentSubmit: { max: 30, windowSeconds: 60 * 60 }, // 30 pengumpulan / jam / murid
   leaveRequest: { max: 10, windowSeconds: 60 * 60 }, // 10 pengajuan perizinan / jam / guru
   attendanceCorrection: { max: 15, windowSeconds: 60 * 60 }, // 15 pengajuan koreksi absen / jam / guru
+  teacherAttendancePhoto: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan foto presensi / jam / guru
+  attendanceLocationWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 ubah lokasi absensi / jam / admin
   forcedPasswordChange: { max: 5, windowSeconds: 15 * 60 }, // 5 ganti password wajib / 15 menit / akun
   avatarUpload: { max: 15, windowSeconds: 60 * 60 }, // 15 unggahan foto profil / jam / akun
   newsWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 simpan berita / jam / akun
@@ -19,13 +21,16 @@ export const RATE_LIMITS = {
   extracurricularWrite: { max: 30, windowSeconds: 60 * 60 }, // 30 simpan ekstrakurikuler / jam / akun
   dutyScheduleWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan jadwal piket / jam / akun
   meetingWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan data rapat / jam / akun
+  guestBookWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 simpan buku tamu / jam / akun
   cooperativeWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 transaksi kasir / jam / akun
   kahootWrite: { max: 120, windowSeconds: 60 * 60 }, // 120 aksi host kahoot / jam / akun
   kahootPlay: { max: 180, windowSeconds: 15 * 60 }, // 180 request main kahoot / 15 menit / IP
   excelImport: { max: 20, windowSeconds: 60 * 60 }, // 20 validasi/impor Excel / jam / akun
   lmsUpload: { max: 40, windowSeconds: 60 * 60 }, // 40 unggahan berkas LMS / jam / guru
   managementUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan foto manajemen / jam / admin
-  schoolLogoUpload: { max: 15, windowSeconds: 60 * 60 }, // 15 unggahan logo sekolah / jam / super admin
+  schoolLogoUpload: { max: 15, windowSeconds: 60 * 60 }, // 15 unggahan logo sekolah / jam / admin & super admin
+  qrAttendanceScan: { max: 1200, windowSeconds: 60 * 60 }, // 1200 scan QR / jam / petugas gerbang
+  idCardConfigWrite: { max: 60, windowSeconds: 60 * 60 }, // 60 simpan desain ID Card / jam / admin
   marketplaceUpload: { max: 30, windowSeconds: 60 * 60 }, // 30 unggahan berkas produk / jam / akun
   loginIdentifier: { max: 8, windowSeconds: 15 * 60 }, // 8 percobaan login / 15 menit / identitas
   loginIp: { max: 40, windowSeconds: 15 * 60 }, // 40 percobaan login / 15 menit / IP

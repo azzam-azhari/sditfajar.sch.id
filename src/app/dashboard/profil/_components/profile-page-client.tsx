@@ -31,21 +31,6 @@ import {
 import { ProfileStudentView } from './profile-student-view';
 import { ProfileTeacherView } from './profile-teacher-view';
 
-function getPageDescription(role: UserProfileBundle['role']): string {
-  switch (role) {
-    case 'guru':
-      return 'Kelola foto profil, biodata pribadi, kontak darurat, pendidikan, dan lihat relasi jabatan serta penugasan mengajar Anda.';
-    case 'wali_murid':
-      return 'Kelola foto profil, biodata, kontak, pekerjaan, dan pantau daftar anak yang terhubung dengan akun Anda.';
-    case 'murid':
-      return 'Lihat detail biodata, informasi kelas, pembimbing, dan wali murid Anda. Perbarui foto profil dan data tambahan di sini.';
-    case 'super_admin':
-    case 'admin':
-    default:
-      return 'Kelola foto profil, informasi akun, keamanan login, serta lihat ringkasan identitas sekolah dan hak akses.';
-  }
-}
-
 function buildSidebarMeta(bundle: UserProfileBundle): {
   subtitle: string;
   canEdit: boolean;
@@ -308,13 +293,8 @@ export function ProfilePageClient({ bundle }: { bundle: UserProfileBundle }) {
   const sidebarMeta = buildSidebarMeta(bundle);
 
   return (
-    <div className="w-full space-y-5">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">Profil Saya</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {getPageDescription(bundle.role)}
-        </p>
-      </div>
+    <div className="w-full">
+      <h1 className="sr-only">Profil Saya</h1>
 
       {/* Layout 2 kolom full-width: kolom kiri sticky di laptop/desktop, stack vertikal di mobile/tablet */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)] lg:gap-6 items-start">

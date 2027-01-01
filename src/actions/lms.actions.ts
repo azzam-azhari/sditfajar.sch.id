@@ -12,11 +12,11 @@ import type { ActionError, ActionResult } from '@/types/action.types';
 import {
   assignmentSchema, assignmentUpdateSchema, finalGradeSchema, gradeSubmissionSchema,
   lmsFileRequestSchema, materialSchema, materialStatusSchema, materialUpdateSchema,
-  scheduleSchema, scheduleUpdateSchema, studentAttendanceSchema, submissionSchema, teacherAttendanceSchema,
+  scheduleSchema, scheduleUpdateSchema, submissionSchema, teacherAttendanceSchema,
   type AssignmentInput, type AssignmentUpdateInput, type FinalGradeInput,
   type GradeSubmissionInput, type LmsFileRequest, type MaterialInput, type MaterialStatusInput,
   type MaterialUpdateInput, type ScheduleInput, type ScheduleUpdateInput,
-  type StudentAttendanceInput, type SubmissionInput, type TeacherAttendanceInput,
+  type SubmissionInput, type TeacherAttendanceInput,
 } from '@/validations/lms.schema';
 
 type IdResult = ActionResult<{ id: string }>;
@@ -645,28 +645,6 @@ export async function recordTeacherAttendanceAction(input: TeacherAttendanceInpu
         ? 'Check-in tercatat terlambat (setelah 07.00 WIB).'
         : 'Check-in tepat waktu berhasil dicatat.';
   return { success: true, data: { id: data.id }, message };
-}
-
-export async function recordStudentAttendanceAction(input: StudentAttendanceInput): Promise<VoidResult> {
-  const { user } = await requireRole(['guru']);
-  const parsed = studentAttendanceSchema.safeParse(input);
-  if (!parsed.success) return validationError(parsed.error.flatten().fieldErrors);
-  const today = jakartaToday();
-  const supabase = await createClient();
-  const rows = parsed.data.records.map((record) => ({
-    ...record,
-    schedule_id: parsed.data.schedule_id,
-    classroom_id: parsed.data.classroom_id,
-    attendance_date: today,
-    recorded_by: user.id,
-  }));
-  const { error } = await supabase
-    .from('student_attendances')
-    .upsert(rows, { onConflict: 'student_id,schedule_id,attendance_date' });
-  if (error) return dbError(error, 'Presensi murid tidak dapat disimpan.');
-  await writeAudit('record_student_attendance', 'student_attendances', parsed.data.schedule_id, { count: rows.length });
-  revalidateDashboards();
-  return { success: true, data: undefined, message: `Presensi ${rows.length} murid berhasil disimpan.` };
 }
 
 // ============================================================================

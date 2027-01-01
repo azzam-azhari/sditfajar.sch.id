@@ -628,6 +628,7 @@ export async function deleteStudentAction(studentId: string): Promise<ActionResu
   const admin = createAdminClient();
   const history = [
     { label: 'presensi', table: 'student_attendances' },
+    { label: 'presensi QR', table: 'student_qr_attendances' },
     { label: 'nilai', table: 'grades' },
     { label: 'pengumpulan tugas', table: 'assignment_submissions' },
     { label: 'setoran tahfidz', table: 'tahfidz_records' },

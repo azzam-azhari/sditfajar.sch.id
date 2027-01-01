@@ -5,7 +5,7 @@ import { SchoolSettingsForm } from './_components/school-settings-form';
 export const instant = false;
 
 export default async function SuperAdminSettingsPage() {
-  await requireRole(['super_admin']);
+  await requireRole(['super_admin', 'admin']);
   const supabase = await createClient();
 
   const { data: settings } = await supabase

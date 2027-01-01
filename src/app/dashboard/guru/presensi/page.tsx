@@ -4,6 +4,10 @@ import { createClient } from '@/lib/supabase/server';
 import { getTeacherContext, ATTENDANCE_LABELS } from '@/lib/data/lms';
 import { countAbsentWorkdays, countMissingCheckOut, isRecapMonth } from '@/lib/data/teacher-attendance-recap';
 import {
+  getTeacherAttendancePhotoRetentionStats,
+  maybeAutoPurgeTeacherAttendancePhotos,
+} from '@/lib/storage/teacher-attendance-cleanup';
+import {
   LEAVE_CATEGORY_LABELS,
   LEAVE_STATUS_LABELS,
   type LeaveCategory,
@@ -38,11 +42,17 @@ import { MonthNavigator, MonthSelect } from '@/components/common/month-navigator
 import { SectionCard } from '@/components/lms/section-card';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { AttendanceActions } from './_components/attendance-actions';
+import {
+  AdminAttendancePanel,
+  type TodayTeacherAttendanceEntry,
+  type TodayTeacherMonitorRow,
+} from './_components/admin-attendance-panel';
+import { AttendanceActions, type SchoolAttendanceLocation } from './_components/attendance-actions';
 import {
   AttendanceTable,
   type AttendanceCorrectionDetail,
   type AttendanceLeaveDetail,
+  type AttendanceProofMeta,
   type AttendanceTableRow,
 } from './_components/attendance-table';
 import { CorrectionApprovals, type HeadmasterCorrectionItem } from './_components/correction-approvals';
@@ -51,18 +61,24 @@ export const instant = false;
 
 type AttendanceRow = {
   id: string;
+  teacher_id?: string;
   attendance_date: string;
   session: string;
   status: string;
   recorded_at: string;
   notes: string | null;
+  photo_path: string | null;
+  photo_purged_at: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  distance_meters: number | null;
+  location_name: string | null;
 };
 
 interface DayRow {
   date: string;
   checkIn: AttendanceRow | null;
   checkOut: AttendanceRow | null;
-  /** Status hari itu: dari check-in, atau record lain (mis. izin/sakit yang dicatat admin). */
   status: string;
 }
 
@@ -108,6 +124,42 @@ const CORRECTION_PRIORITY: Record<CorrectionStatus, number> = {
   rejected: 1,
 };
 
+const ATTENDANCE_SELECT =
+  'id, teacher_id, attendance_date, session, status, recorded_at, notes, photo_path, photo_purged_at, latitude, longitude, distance_meters, location_name';
+
+function photoStateOf(row: AttendanceRow): 'available' | 'purged' | 'none' {
+  if (row.photo_path) return 'available';
+  if (row.photo_purged_at) return 'purged';
+  return 'none';
+}
+
+function toProofMeta(row: AttendanceRow | null): AttendanceProofMeta | null {
+  if (!row) return null;
+  return {
+    id: row.id,
+    time: formatClockDot(row.recorded_at),
+    distanceMeters: row.distance_meters,
+    locationName: row.location_name,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    photoState: photoStateOf(row),
+  };
+}
+
+function toTodayEntry(row: AttendanceRow | null): TodayTeacherAttendanceEntry | null {
+  if (!row) return null;
+  return {
+    id: row.id,
+    time: formatClockDot(row.recorded_at),
+    status: row.status,
+    distanceMeters: row.distance_meters,
+    locationName: row.location_name,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    photoState: photoStateOf(row),
+  };
+}
+
 function groupByDate(rows: AttendanceRow[]): DayRow[] {
   return Array.from(new Set(rows.map((r) => r.attendance_date))).map((date) => {
     const own = rows.filter((r) => r.attendance_date === date);
@@ -121,25 +173,145 @@ function fullDateLabel(date: string): string {
   return `${DAY_LABELS[isoDowOf(date)]}, ${formatDate(date)}`;
 }
 
-export default async function GuruPresensiPage(props: { searchParams: Promise<{ bulan?: string; tampil?: string }> }) {
-  const { user } = await requireRole(['guru']);
+export default async function GuruPresensiPage(props: {
+  searchParams: Promise<{ bulan?: string; tampil?: string }>;
+}) {
+  const { user, profile } = await requireRole(['super_admin', 'admin', 'guru']);
+  const supabase = await createClient();
+  const today = jakartaToday();
+  const dow = jakartaIsoDow();
+  const todayLabel = `${DAY_LABELS[dow]}, ${formatDate(today)}`;
+
+  // Picu pembersihan oportunistik foto > 2 bulan (maks. 1x per 24 jam).
+  void maybeAutoPurgeTeacherAttendancePhotos();
+
+  const { data: school } = await supabase
+    .from('school_settings')
+    .select(
+      'school_name, attendance_location_name, attendance_latitude, attendance_longitude, attendance_radius_meters, attendance_photo_retention_days'
+    )
+    .limit(1)
+    .maybeSingle();
+
+  // Tampilan Admin & Super Admin: Pengaturan 1 lokasi, monitoring hari ini, koreksi, & retensi foto.
+  if (profile.role === 'admin' || profile.role === 'super_admin') {
+    const [{ data: teachers }, { data: todayAttendance }, correctionsRes, retention] =
+      await Promise.all([
+        supabase.from('teachers').select('id, profiles(name)').eq('is_active', true),
+        supabase
+          .from('teacher_attendances')
+          .select(ATTENDANCE_SELECT)
+          .eq('attendance_date', today),
+        supabase
+          .from('teacher_attendance_corrections')
+          .select(
+            `id, teacher_id, attendance_date, original_check_in, original_check_out,
+             requested_check_in, requested_check_out, reason, status, review_note, created_at,
+             teacher:teachers!teacher_attendance_corrections_teacher_id_fkey ( profiles ( name ) ),
+             reviewer:profiles!teacher_attendance_corrections_reviewed_by_fkey ( name )`
+          )
+          .order('created_at', { ascending: false })
+          .limit(50),
+        getTeacherAttendancePhotoRetentionStats(),
+      ]);
+
+    const attendanceRows = (todayAttendance ?? []) as AttendanceRow[];
+    const todayRows: TodayTeacherMonitorRow[] = (
+      (teachers ?? []) as unknown as { id: string; profiles: { name: string } | null }[]
+    )
+      .map((t) => {
+        const own = attendanceRows.filter((a) => a.teacher_id === t.id);
+        const ci = own.find((a) => a.session === 'check_in') ?? null;
+        const co = own.find((a) => a.session === 'check_out') ?? null;
+        return {
+          teacherId: t.id,
+          teacherName: t.profiles?.name ?? '-',
+          checkIn: toTodayEntry(ci),
+          checkOut: toTodayEntry(co),
+        };
+      })
+      .sort((a, b) => a.teacherName.localeCompare(b.teacherName, 'id'));
+
+    const corrections: HeadmasterCorrectionItem[] =
+      !correctionsRes.error && correctionsRes.data
+        ? (correctionsRes.data as unknown as CorrectionQueryRow[]).map((c) => ({
+            id: c.id,
+            teacherName: c.teacher?.profiles?.name ?? '-',
+            date: c.attendance_date,
+            compactDate: formatCompactDate(c.attendance_date),
+            fullDate: fullDateLabel(c.attendance_date),
+            originalCheckIn: c.original_check_in ? normalizeTimeToDot(c.original_check_in) : null,
+            originalCheckOut: c.original_check_out
+              ? normalizeTimeToDot(c.original_check_out)
+              : null,
+            requestedCheckIn: normalizeTimeToDot(c.requested_check_in),
+            requestedCheckOut: c.requested_check_out
+              ? normalizeTimeToDot(c.requested_check_out)
+              : null,
+            reason: c.reason,
+            status: c.status,
+            reviewerName: c.reviewer?.name ?? null,
+            reviewNote: c.review_note,
+          }))
+        : [];
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Presensi & Lokasi Guru"
+          description="Atur 1 titik lokasi absensi sekolah, pantau kehadiran selfie & GPS guru hari ini, setujui koreksi, dan kelola retensi storage foto."
+        >
+          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
+            <Link href="/dashboard/guru/rekap-presensi">Rekap Presensi Guru</Link>
+          </Button>
+        </PageHeader>
+
+        <AdminAttendancePanel
+          initialLocation={{
+            name: school?.attendance_location_name ?? school?.school_name ?? 'SDIT Fajar',
+            latitude: school?.attendance_latitude ?? null,
+            longitude: school?.attendance_longitude ?? null,
+            radiusMeters: school?.attendance_radius_meters ?? 100,
+            retentionDays: school?.attendance_photo_retention_days ?? 60,
+          }}
+          schoolName={school?.school_name ?? 'SDIT Fajar'}
+          todayRows={todayRows}
+          todayLabel={todayLabel}
+          corrections={corrections}
+          correctionMigrationMissing={Boolean(correctionsRes.error)}
+          initialRetention={retention}
+        />
+      </div>
+    );
+  }
+
+  // Tampilan Guru: Presensi pribadi dengan foto selfie & verifikasi lokasi GPS.
   const ctx = await getTeacherContext(user.id);
-  if (!ctx) return <EmptyState title="Profil guru belum terhubung" description="Hubungi admin sekolah." />;
+  if (!ctx) {
+    return (
+      <EmptyState title="Profil guru belum terhubung" description="Hubungi admin sekolah." />
+    );
+  }
+
+  const schoolLocation: SchoolAttendanceLocation | null =
+    school && school.attendance_latitude !== null && school.attendance_longitude !== null
+      ? {
+          name: school.attendance_location_name || school.school_name || 'SDIT Fajar',
+          latitude: school.attendance_latitude,
+          longitude: school.attendance_longitude,
+          radiusMeters: school.attendance_radius_meters ?? 100,
+        }
+      : null;
 
   const { bulan, tampil } = await props.searchParams;
   const showAll = tampil === 'semua';
-  const supabase = await createClient();
-  const today = jakartaToday();
   const currentMonth = jakartaMonth();
   const month = isRecapMonth(bulan) && bulan <= currentMonth ? bulan : currentMonth;
   const isCurrentMonth = month === currentMonth;
   const { start, end } = monthRange(month);
   const canManageAttendance = ctx.permissions.includes('presensi.kelola');
 
-  // Minggu berjalan, dipotong ke bulan berjalan (dimulai paling awal tanggal 1). Selalu memuat hari ini.
   const weekDates = jakartaWeekDates().filter((d) => d.startsWith(currentMonth));
-
-  // Rentang yang dibutuhkan untuk izin & koreksi: bulan terpilih + minggu berjalan.
   const rangeFrom = start < weekDates[0] ? start : weekDates[0];
   const rangeTo = end > weekDates[weekDates.length - 1] ? end : weekDates[weekDates.length - 1];
 
@@ -152,19 +324,17 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   ] = await Promise.all([
     supabase
       .from('teacher_attendances')
-      .select('id, attendance_date, session, status, recorded_at, notes')
+      .select(ATTENDANCE_SELECT)
       .eq('teacher_id', ctx.teacherId)
       .gte('attendance_date', start)
       .lte('attendance_date', end)
       .order('attendance_date', { ascending: false }),
-    // Minggu berjalan (Senin–Minggu, bisa lintas bulan); juga sumber status hari ini.
     supabase
       .from('teacher_attendances')
-      .select('id, attendance_date, session, status, recorded_at, notes')
+      .select(ATTENDANCE_SELECT)
       .eq('teacher_id', ctx.teacherId)
       .gte('attendance_date', weekDates[0])
       .lte('attendance_date', weekDates[weekDates.length - 1]),
-    // Perizinan non-cancelled (pending / approved / rejected) yang beririsan dengan rentang.
     supabase
       .from('teacher_leave_requests')
       .select(
@@ -201,10 +371,11 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  // Statistik bulanan tetap HANYA memakai izin berstatus approved (konsisten dengan Rekap & Excel).
   const approvedLeaveByDate = new Map<string, { category: LeaveCategory }>();
-  // Tabel presensi menampilkan semua izin non-cancelled (pending / approved / rejected).
-  const tableLeaveByDate = new Map<string, { detail: AttendanceLeaveDetail; priority: number; createdAt: string }>();
+  const tableLeaveByDate = new Map<
+    string,
+    { detail: AttendanceLeaveDetail; priority: number; createdAt: string }
+  >();
 
   for (const l of (leaves ?? []) as unknown as LeaveQueryRow[]) {
     const from = l.start_date > rangeFrom ? l.start_date : rangeFrom;
@@ -229,19 +400,29 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         approvedLeaveByDate.set(d, { category: l.category });
       }
       const existing = tableLeaveByDate.get(d);
-      if (!existing || priority > existing.priority || (priority === existing.priority && l.created_at > existing.createdAt)) {
+      if (
+        !existing ||
+        priority > existing.priority ||
+        (priority === existing.priority && l.created_at > existing.createdAt)
+      ) {
         tableLeaveByDate.set(d, { detail, priority, createdAt: l.created_at });
       }
     }
   }
 
-  // Koreksi milik guru sendiri (jika tabel belum dimigrasi, fallback kosong tanpa menjatuhkan halaman).
-  const correctionByDate = new Map<string, { detail: AttendanceCorrectionDetail; priority: number; createdAt: string }>();
+  const correctionByDate = new Map<
+    string,
+    { detail: AttendanceCorrectionDetail; priority: number; createdAt: string }
+  >();
   if (!ownCorrectionsRes.error && ownCorrectionsRes.data) {
     for (const c of ownCorrectionsRes.data as unknown as CorrectionQueryRow[]) {
       const priority = CORRECTION_PRIORITY[c.status] ?? 0;
       const existing = correctionByDate.get(c.attendance_date);
-      if (!existing || priority > existing.priority || (priority === existing.priority && c.created_at > existing.createdAt)) {
+      if (
+        !existing ||
+        priority > existing.priority ||
+        (priority === existing.priority && c.created_at > existing.createdAt)
+      ) {
         correctionByDate.set(c.attendance_date, {
           priority,
           createdAt: c.created_at,
@@ -250,9 +431,13 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
             status: c.status,
             statusLabel: CORRECTION_STATUS_LABELS[c.status],
             originalCheckIn: c.original_check_in ? normalizeTimeToDot(c.original_check_in) : null,
-            originalCheckOut: c.original_check_out ? normalizeTimeToDot(c.original_check_out) : null,
+            originalCheckOut: c.original_check_out
+              ? normalizeTimeToDot(c.original_check_out)
+              : null,
             requestedCheckIn: normalizeTimeToDot(c.requested_check_in),
-            requestedCheckOut: c.requested_check_out ? normalizeTimeToDot(c.requested_check_out) : null,
+            requestedCheckOut: c.requested_check_out
+              ? normalizeTimeToDot(c.requested_check_out)
+              : null,
             reason: c.reason,
             reviewerName: c.reviewer?.name ?? null,
             reviewNote: c.review_note,
@@ -262,7 +447,9 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     }
   }
 
-  const headmasterCorrectionMigrationMissing = Boolean(canManageAttendance && headmasterCorrectionsRes.error);
+  const headmasterCorrectionMigrationMissing = Boolean(
+    canManageAttendance && headmasterCorrectionsRes.error
+  );
   const headmasterCorrections: HeadmasterCorrectionItem[] =
     canManageAttendance && !headmasterCorrectionsRes.error && headmasterCorrectionsRes.data
       ? (headmasterCorrectionsRes.data as unknown as CorrectionQueryRow[]).map((c) => ({
@@ -272,9 +459,13 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
           compactDate: formatCompactDate(c.attendance_date),
           fullDate: fullDateLabel(c.attendance_date),
           originalCheckIn: c.original_check_in ? normalizeTimeToDot(c.original_check_in) : null,
-          originalCheckOut: c.original_check_out ? normalizeTimeToDot(c.original_check_out) : null,
+          originalCheckOut: c.original_check_out
+            ? normalizeTimeToDot(c.original_check_out)
+            : null,
           requestedCheckIn: normalizeTimeToDot(c.requested_check_in),
-          requestedCheckOut: c.requested_check_out ? normalizeTimeToDot(c.requested_check_out) : null,
+          requestedCheckOut: c.requested_check_out
+            ? normalizeTimeToDot(c.requested_check_out)
+            : null,
           reason: c.reason,
           status: c.status,
           reviewerName: c.reviewer?.name ?? null,
@@ -283,7 +474,9 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       : [];
 
   const days = groupByDate((records ?? []) as AttendanceRow[]);
-  const weekByDate = new Map(groupByDate((weekRecords ?? []) as AttendanceRow[]).map((d) => [d.date, d]));
+  const weekByDate = new Map(
+    groupByDate((weekRecords ?? []) as AttendanceRow[]).map((d) => [d.date, d])
+  );
   const monthByDate = new Map(days.map((d) => [d.date, d]));
   const tableDates = showAll ? datesBetween(start, end) : weekDates;
 
@@ -302,6 +495,8 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       isWeekend: isWeekendDate(date),
       checkInTime: checkInIso ? formatClockDot(checkInIso) : null,
       checkOutTime: checkOutIso ? formatClockDot(checkOutIso) : null,
+      checkInMeta: toProofMeta(day?.checkIn ?? null),
+      checkOutMeta: toProofMeta(day?.checkOut ?? null),
       durationDisplay: resolveDurationLabel({
         date,
         checkInIso,
@@ -321,19 +516,21 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   });
 
   const tableTitle = showAll ? `Kehadiran ${formatMonth(month)}` : 'Kehadiran Minggu Ini';
-  // "Minggu ini" selalu kembali ke bulan berjalan; "Semua" mempertahankan bulan terpilih.
-  const toggleHref = showAll ? '?' : `?${new URLSearchParams({ ...(isCurrentMonth ? {} : { bulan: month }), tampil: 'semua' })}`;
+  const toggleHref = showAll
+    ? '?'
+    : `?${new URLSearchParams({ ...(isCurrentMonth ? {} : { bulan: month }), tampil: 'semua' })}`;
   const todayRow = weekByDate.get(today);
-  const dow = jakartaIsoDow();
 
-  // Statistik bulan terpilih. Hari ini belum dihitung alpa / tanpa check-out sebelum hari berakhir.
   const count = (status: string) => days.filter((d) => d.status === status).length;
-  // Tepat waktu / terlambat hanya berlaku hari kerja; catatan historis akhir pekan diabaikan.
-  const countWorkday = (status: string) => days.filter((d) => d.status === status && !isWeekendDate(d.date)).length;
+  const countWorkday = (status: string) =>
+    days.filter((d) => d.status === status && !isWeekendDate(d.date)).length;
   const recordedDates = new Set(days.map((d) => d.date));
-  // Aturan alpa & tanpa check-out sama dengan rekap kepala sekolah (lib/data/teacher-attendance-recap).
-  const workdaysWithoutRecord = countAbsentWorkdays(month, recordedDates, new Set(approvedLeaveByDate.keys()), today);
-  // Hari izin dihitung sampai hari ini (izin yang belum berjalan tidak ikut).
+  const workdaysWithoutRecord = countAbsentWorkdays(
+    month,
+    recordedDates,
+    new Set(approvedLeaveByDate.keys()),
+    today
+  );
   const leaveUntil = isCurrentMonth ? today : end;
   const leaveDays = { cuti: 0, izin: 0, sakit: 0 };
   for (const d of workdaysBetween(start, leaveUntil)) {
@@ -343,7 +540,9 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
   const stats: { label: string; value: number; tone: string }[] = [
     {
       label: 'Hadir',
-      value: days.filter((d) => d.checkIn && ['present', 'late'].includes(d.status) && !isWeekendDate(d.date)).length,
+      value: days.filter(
+        (d) => d.checkIn && ['present', 'late'].includes(d.status) && !isWeekendDate(d.date)
+      ).length,
       tone: 'text-foreground',
     },
     { label: 'Tepat Waktu', value: countWorkday('present'), tone: 'text-emerald-600 dark:text-emerald-400' },
@@ -351,11 +550,19 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
     { label: ATTENDANCE_LABELS.excused, value: count('excused') + leaveDays.izin, tone: 'text-sky-600 dark:text-sky-400' },
     { label: ATTENDANCE_LABELS.sick, value: count('sick') + leaveDays.sakit, tone: 'text-sky-600 dark:text-sky-400' },
     { label: 'Cuti', value: leaveDays.cuti, tone: 'text-violet-600 dark:text-violet-400' },
-    { label: ATTENDANCE_LABELS.absent, value: count('absent') + workdaysWithoutRecord, tone: 'text-rose-600 dark:text-rose-400' },
+    {
+      label: ATTENDANCE_LABELS.absent,
+      value: count('absent') + workdaysWithoutRecord,
+      tone: 'text-rose-600 dark:text-rose-400',
+    },
     {
       label: 'Tanpa Check-out',
       value: countMissingCheckOut(
-        days.map((d) => ({ date: d.date, hasCheckIn: Boolean(d.checkIn), hasCheckOut: Boolean(d.checkOut) })),
+        days.map((d) => ({
+          date: d.date,
+          hasCheckIn: Boolean(d.checkIn),
+          hasCheckOut: Boolean(d.checkOut),
+        })),
         month,
         today
       ),
@@ -369,7 +576,7 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
         title="Presensi Guru"
         className="pb-3 lg:pb-6"
         actionsClassName="hidden lg:flex"
-        description="Senin–Jumat check-in 06.30–07.00 WIB tepat waktu, setelahnya terlambat."
+        description="Senin–Jumat check-in 06.30–07.00 WIB tepat waktu (wajib foto selfie & berada di area sekolah)."
       >
         <MonthSelect month={month} max={currentMonth} />
       </PageHeader>
@@ -385,7 +592,9 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
               <div className={cn('font-mono text-base font-semibold tabular-nums sm:text-xl', s.tone)}>
                 {s.value}
               </div>
-              <div className="text-[10px] leading-tight text-muted-foreground sm:text-[11px]">{s.label}</div>
+              <div className="text-[10px] leading-tight text-muted-foreground sm:text-[11px]">
+                {s.label}
+              </div>
             </div>
           ))}
         </div>
@@ -422,13 +631,22 @@ export default async function GuruPresensiPage(props: { searchParams: Promise<{ 
       )}
 
       <SectionCard
-        title={`Hari ini · ${DAY_LABELS[dow]}, ${formatDate(today)}`}
+        title={`Hari ini · ${todayLabel}`}
         className="space-y-2.5 p-3 sm:space-y-4 sm:p-5"
       >
         <AttendanceActions
-          checkIn={todayRow?.checkIn ? { time: formatClockDot(todayRow.checkIn.recorded_at), status: todayRow.checkIn.status } : null}
-          checkOut={todayRow?.checkOut ? { time: formatClockDot(todayRow.checkOut.recorded_at) } : null}
+          checkIn={
+            todayRow?.checkIn
+              ? { time: formatClockDot(todayRow.checkIn.recorded_at), status: todayRow.checkIn.status }
+              : null
+          }
+          checkOut={
+            todayRow?.checkOut
+              ? { time: formatClockDot(todayRow.checkOut.recorded_at) }
+              : null
+          }
           isWeekend={dow > 5}
+          schoolLocation={schoolLocation}
         />
       </SectionCard>
     </div>

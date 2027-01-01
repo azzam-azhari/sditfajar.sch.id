@@ -4,8 +4,9 @@ import { ZebraDataTable, type ZebraColumn } from '@/components/common/zebra-data
 import { StatusBadge } from '@/components/common/status-badge';
 import { LmsFileButton } from '@/components/lms/lms-file-button';
 import { Button } from '@/components/ui/button';
-import { ATTENDANCE_LABELS, SUBMISSION_STATUS_LABELS } from '@/lib/data/lms';
+import { SUBMISSION_STATUS_LABELS } from '@/lib/data/lms';
 import { formatDate, formatDateTime, formatTime } from '@/lib/date';
+import { formatJakartaTimeHHMM } from '@/lib/student-qr';
 import type {
   AnnouncementView, AssignmentView, AttendanceView, FinalGradeView, MaterialView, TodaySlot,
 } from '@/lib/data/student-overview';
@@ -156,27 +157,34 @@ export function FinalGradeTable({ grades }: { grades: FinalGradeView[] }) {
   );
 }
 
-const ATT_VARIANT: Record<string, 'success' | 'warning' | 'info' | 'danger' | 'neutral'> = {
-  present: 'success',
-  late: 'warning',
-  excused: 'info',
-  sick: 'warning',
-  absent: 'danger',
-};
-
 export function AttendanceTable({ rows }: { rows: AttendanceView[] }) {
   return (
     <ZebraDataTable<AttendanceView>
       data={rows}
       keyExtractor={(r) => r.id}
-      emptyText="Belum ada catatan presensi pada periode ini."
+      emptyText="Belum ada catatan kehadiran QR pada periode ini."
       columns={[
         { header: 'Tanggal', isMono: true, cell: (r) => formatDate(r.attendance_date) },
-        { header: 'Jam', isMono: true, cell: (r) => formatTime(r.schedules?.start_time) },
-        { header: 'Mapel', cell: (r) => r.schedules?.subjects?.name ?? '-' },
+        {
+          header: 'Jam Datang',
+          isMono: true,
+          cell: (r) => (r.check_in_at ? `${formatJakartaTimeHHMM(r.check_in_at)} WIB` : '-'),
+        },
         {
           header: 'Status',
-          cell: (r) => <StatusBadge status={ATTENDANCE_LABELS[r.status] ?? r.status} variant={ATT_VARIANT[r.status] ?? 'neutral'} size="sm" />,
+          cell: (r) =>
+            r.check_in_status === 'on_time' ? (
+              <StatusBadge status="Tepat Waktu" variant="success" size="sm" />
+            ) : r.check_in_status === 'late' ? (
+              <StatusBadge status="Terlambat" variant="warning" size="sm" />
+            ) : (
+              <StatusBadge status="Hanya Pulang" variant="neutral" size="sm" />
+            ),
+        },
+        {
+          header: 'Jam Pulang',
+          isMono: true,
+          cell: (r) => (r.check_out_at ? `${formatJakartaTimeHHMM(r.check_out_at)} WIB` : '-'),
         },
         { header: 'Catatan', cell: (r) => <span className="text-xs text-muted-foreground">{r.notes ?? '-'}</span> },
       ]}
@@ -187,17 +195,16 @@ export function AttendanceTable({ rows }: { rows: AttendanceView[] }) {
 export function AttendanceSummary({
   summary,
 }: {
-  summary: { present: number; excused: number; sick: number; absent: number; rate: number | null };
+  summary: { total: number; onTime: number; late: number; checkedOut: number };
 }) {
   const items = [
-    { label: 'Hadir', value: summary.present },
-    { label: 'Izin', value: summary.excused },
-    { label: 'Sakit', value: summary.sick },
-    { label: 'Alpa', value: summary.absent },
-    { label: '% Hadir', value: summary.rate === null ? '-' : `${summary.rate}%` },
+    { label: 'Total Hadir', value: summary.total },
+    { label: 'Tepat Waktu', value: summary.onTime },
+    { label: 'Terlambat', value: summary.late },
+    { label: 'Sudah Pulang', value: summary.checkedOut },
   ];
   return (
-    <div className="grid grid-cols-5 gap-2 text-center">
+    <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
       {items.map((i) => (
         <div key={i.label} className="rounded-lg border border-border/80 px-2 py-2.5">
           <div className="font-mono text-base font-semibold text-foreground">{i.value}</div>

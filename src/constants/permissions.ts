@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   'tabungan.lihat',
   'sop.kelola',
   'rapat.kelola',
+  'buku_tamu.kelola',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -28,15 +29,16 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'periode.kelola': 'Atur & Approve Periode',
   'pengumuman.kelola': 'Kelola Pengumuman',
   'keuangan.verifikasi': 'Verifikasi Keuangan',
-  'tahfidz.koordinator': 'Koordinator Tahfidz',
+  'tahfidz.koordinator': 'Koordinator Tahsin',
   'jabatan.kelola': 'Kelola Jabatan',
   'perizinan.setujui': 'Setujui Perizinan Guru',
   'presensi.kelola': 'Kelola Presensi Guru',
   'spmb.kelola': 'Kelola SPMB',
-  'tahsin.pengajar': 'Pengajar Tahsin',
+  'tahsin.pengajar': 'Pengampu Tahsin',
   'tabungan.lihat': 'Lihat Tabungan Siswa',
   'sop.kelola': 'Kelola SOP Sekolah',
   'rapat.kelola': 'Kelola Manajemen Rapat',
+  'buku_tamu.kelola': 'Kelola Buku Tamu',
 };
 
 /** Ringkasan halaman/fitur yang terbuka bagi role guru ketika hak akses ini dicentang. */
@@ -45,15 +47,16 @@ export const PERMISSION_ROUTE_HINTS: Record<Permission, string> = {
   'periode.kelola': 'Tahun Ajaran & Periode (/dashboard/admin/tahun-ajaran · aktivasi khusus Admin/Super Admin)',
   'pengumuman.kelola': 'Pengumuman (/dashboard/pengumuman)',
   'keuangan.verifikasi': 'Keuangan Sekolah (/dashboard/guru/keuangan)',
-  'tahfidz.koordinator': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',
+  'tahfidz.koordinator': 'Tahsin (/dashboard/guru/tahsin · semua siswa)',
   'jabatan.kelola': 'Data Tenaga Pendidik (/dashboard/admin/guru) · Jabatan (/dashboard/admin/jabatan)',
   'perizinan.setujui': 'Perizinan Guru (/dashboard/guru/perizinan)',
-  'presensi.kelola': 'Koreksi Absen Guru (/dashboard/guru/presensi)',
+  'presensi.kelola': 'Koreksi Absen Guru (/dashboard/guru/presensi) · Rekap Presensi Guru (/dashboard/guru/rekap-presensi)',
   'spmb.kelola': 'Verifikasi SPMB (/dashboard/admin/spmb)',
-  'tahsin.pengajar': 'Tahsin & Tahfidz (/dashboard/guru/tahfidz)',
+  'tahsin.pengajar': 'Tahsin (/dashboard/guru/tahsin · siswa pilihan)',
   'tabungan.lihat': 'Tabungan Siswa (/dashboard/tabungan)',
   'sop.kelola': 'SOP Sekolah (/dashboard/sop-sekolah)',
   'rapat.kelola': 'Manajemen Rapat (/dashboard/rapat/jadwal, /notulen, /presensi, /follow-up)',
+  'buku_tamu.kelola': 'Buku Tamu Sekolah (/dashboard/buku-tamu)',
 };
 
 export function isPermission(value: string): value is Permission {

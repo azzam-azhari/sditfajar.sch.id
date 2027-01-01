@@ -2,7 +2,9 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { Camera, ChevronRight, ImageOff, MapPin } from 'lucide-react';
+import { formatDistanceMeters } from '@/lib/geolocation';
+import { AttendancePhotoModal, type AttendancePhotoTarget } from './attendance-photo-modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
@@ -40,6 +42,16 @@ export interface AttendanceCorrectionDetail {
   reviewNote: string | null;
 }
 
+export interface AttendanceProofMeta {
+  id: string;
+  time: string;
+  distanceMeters: number | null;
+  locationName: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  photoState: 'available' | 'purged' | 'none';
+}
+
 export interface AttendanceTableRow {
   date: string;
   dayLabel: string;
@@ -48,6 +60,8 @@ export interface AttendanceTableRow {
   isWeekend: boolean;
   checkInTime: string | null;
   checkOutTime: string | null;
+  checkInMeta?: AttendanceProofMeta | null;
+  checkOutMeta?: AttendanceProofMeta | null;
   durationDisplay: string;
   actualDuration: string;
   status: string | null;
@@ -81,6 +95,26 @@ const CORRECTION_STATUS_VARIANT: Record<CorrectionStatus, StatusBadgeVariant> = 
 export function AttendanceTable({ rows }: { rows: AttendanceTableRow[] }) {
   const [openDate, setOpenDate] = React.useState<string | null>(null);
   const [correctionTarget, setCorrectionTarget] = React.useState<AttendanceTableRow | null>(null);
+  const [photoTarget, setPhotoTarget] = React.useState<AttendancePhotoTarget | null>(null);
+
+  const openPhoto = (
+    row: AttendanceTableRow,
+    meta: AttendanceProofMeta,
+    sessionLabel: 'Check-in' | 'Check-out'
+  ) => {
+    setPhotoTarget({
+      attendanceId: meta.id,
+      teacherName: 'Presensi Saya',
+      dateLabel: row.fullDate,
+      sessionLabel,
+      timeLabel: meta.time,
+      distanceMeters: meta.distanceMeters,
+      locationName: meta.locationName,
+      latitude: meta.latitude,
+      longitude: meta.longitude,
+      purged: meta.photoState === 'purged',
+    });
+  };
 
   const toggle = (date: string) => {
     setOpenDate((prev) => (prev === date ? null : date));
@@ -250,6 +284,67 @@ export function AttendanceTable({ rows }: { rows: AttendanceTableRow[] }) {
                                   </div>
                                 </div>
 
+                                {(row.checkInMeta || row.checkOutMeta) && (
+                                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-border/70 bg-background/70 px-2.5 py-2 text-[11px]">
+                                    {row.checkInMeta && (
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-medium text-foreground">Masuk:</span>
+                                        {row.checkInMeta.distanceMeters !== null && (
+                                          <span className="inline-flex items-center gap-0.5 font-mono text-muted-foreground">
+                                            <MapPin className="size-3" />
+                                            {formatDistanceMeters(row.checkInMeta.distanceMeters)}
+                                          </span>
+                                        )}
+                                        {row.checkInMeta.photoState === 'available' ? (
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-6 gap-1 px-2 text-[10px]"
+                                            onClick={() => openPhoto(row, row.checkInMeta!, 'Check-in')}
+                                          >
+                                            <Camera className="size-3" />
+                                            Foto Masuk
+                                          </Button>
+                                        ) : row.checkInMeta.photoState === 'purged' ? (
+                                          <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                                            <ImageOff className="size-3" />
+                                            Foto dihapus &gt; 2 bln
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    )}
+                                    {row.checkOutMeta && (
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-medium text-foreground">Pulang:</span>
+                                        {row.checkOutMeta.distanceMeters !== null && (
+                                          <span className="inline-flex items-center gap-0.5 font-mono text-muted-foreground">
+                                            <MapPin className="size-3" />
+                                            {formatDistanceMeters(row.checkOutMeta.distanceMeters)}
+                                          </span>
+                                        )}
+                                        {row.checkOutMeta.photoState === 'available' ? (
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-6 gap-1 px-2 text-[10px]"
+                                            onClick={() => openPhoto(row, row.checkOutMeta!, 'Check-out')}
+                                          >
+                                            <Camera className="size-3" />
+                                            Foto Pulang
+                                          </Button>
+                                        ) : row.checkOutMeta.photoState === 'purged' ? (
+                                          <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                                            <ImageOff className="size-3" />
+                                            Foto dihapus &gt; 2 bln
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
                                 {row.notes && (
                                   <p className="rounded-md border border-border/70 bg-background/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
                                     <span className="font-medium text-foreground">Keterangan: </span>
@@ -399,6 +494,8 @@ export function AttendanceTable({ rows }: { rows: AttendanceTableRow[] }) {
           defaultCheckOut={correctionTarget.checkOutTime}
         />
       )}
+
+      <AttendancePhotoModal target={photoTarget} onClose={() => setPhotoTarget(null)} />
     </>
   );
 }

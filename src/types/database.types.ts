@@ -1,9 +1,3 @@
-// ==============================================================================
-// TIPE DATABASE SUPABASE — DIHASILKAN OTOMATIS dari skema produksi.
-// Jangan diedit manual. Perbarui setelah migration baru: generate ulang lewat
-// Supabase CLI supabase gen types typescript atau MCP generate_typescript_types.
-// ==============================================================================
-
 export type Json =
   | string
   | number
@@ -1145,6 +1139,235 @@ export type Database = {
             columns: ["imported_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kahoot_answers: {
+        Row: {
+          answered_at: string
+          id: string
+          is_correct: boolean
+          player_id: string
+          points_awarded: number
+          question_index: number
+          response_ms: number
+          selected_option: number
+          session_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string
+          id?: string
+          is_correct: boolean
+          player_id: string
+          points_awarded?: number
+          question_index: number
+          response_ms: number
+          selected_option: number
+          session_id: string
+        }
+        Update: {
+          answered_at?: string
+          id?: string
+          is_correct?: boolean
+          player_id?: string
+          points_awarded?: number
+          question_index?: number
+          response_ms?: number
+          selected_option?: number
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kahoot_answers_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "kahoot_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kahoot_answers_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "kahoot_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kahoot_players: {
+        Row: {
+          avatar_key: string
+          correct_count: number
+          id: string
+          joined_at: string
+          nickname: string
+          player_token: string
+          session_id: string
+          streak: number
+          student_id: string | null
+          total_score: number
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_key?: string
+          correct_count?: number
+          id?: string
+          joined_at?: string
+          nickname: string
+          player_token: string
+          session_id: string
+          streak?: number
+          student_id?: string | null
+          total_score?: number
+        }
+        Update: {
+          avatar_key?: string
+          correct_count?: number
+          id?: string
+          joined_at?: string
+          nickname?: string
+          player_token?: string
+          session_id?: string
+          streak?: number
+          student_id?: string | null
+          total_score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kahoot_players_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "kahoot_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kahoot_players_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kahoot_quizzes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          questions: NonNullable<Json>
+          subject_name: string | null
+          target_grade: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          questions: NonNullable<Json>
+          subject_name?: string | null
+          target_grade?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          questions?: NonNullable<Json>
+          subject_name?: string | null
+          target_grade?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kahoot_quizzes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kahoot_sessions: {
+        Row: {
+          classroom_id: string | null
+          created_at: string
+          current_question_index: number
+          game_pin: string
+          host_profile_id: string | null
+          id: string
+          is_locked: boolean
+          join_mode: string
+          phase: string
+          phase_started_at: string
+          question_ends_at: string | null
+          questions_snapshot: NonNullable<Json>
+          quiz_id: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          classroom_id?: string | null
+          created_at?: string
+          current_question_index?: number
+          game_pin: string
+          host_profile_id?: string | null
+          id?: string
+          is_locked?: boolean
+          join_mode?: string
+          phase?: string
+          phase_started_at?: string
+          question_ends_at?: string | null
+          questions_snapshot: NonNullable<Json>
+          quiz_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          classroom_id?: string | null
+          created_at?: string
+          current_question_index?: number
+          game_pin?: string
+          host_profile_id?: string | null
+          id?: string
+          is_locked?: boolean
+          join_mode?: string
+          phase?: string
+          phase_started_at?: string
+          question_ends_at?: string | null
+          questions_snapshot?: NonNullable<Json>
+          quiz_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kahoot_sessions_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kahoot_sessions_host_profile_id_fkey"
+            columns: ["host_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kahoot_sessions_quiz_id_fkey"
+            columns: ["quiz_id"]
+            isOneToOne: false
+            referencedRelation: "kahoot_quizzes"
             referencedColumns: ["id"]
           },
         ]
@@ -2672,6 +2895,98 @@ export type Database = {
           },
         ]
       }
+      school_guest_books: {
+        Row: {
+          check_in_time: string
+          check_out_time: string | null
+          created_at: string
+          created_by: string | null
+          host_name: string
+          host_teacher_id: string | null
+          id: string
+          identity_note: string | null
+          identity_type: string | null
+          institution: string | null
+          notes: string | null
+          phone: string | null
+          purpose: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          visit_date: string
+          visitor_category: string
+          visitor_count: number
+          visitor_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          check_in_time: string
+          check_out_time?: string | null
+          created_at?: string
+          created_by?: string | null
+          host_name: string
+          host_teacher_id?: string | null
+          id?: string
+          identity_note?: string | null
+          identity_type?: string | null
+          institution?: string | null
+          notes?: string | null
+          phone?: string | null
+          purpose: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          visit_date?: string
+          visitor_category?: string
+          visitor_count?: number
+          visitor_name: string
+        }
+        Update: {
+          check_in_time?: string
+          check_out_time?: string | null
+          created_at?: string
+          created_by?: string | null
+          host_name?: string
+          host_teacher_id?: string | null
+          id?: string
+          identity_note?: string | null
+          identity_type?: string | null
+          institution?: string | null
+          notes?: string | null
+          phone?: string | null
+          purpose?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          visit_date?: string
+          visitor_category?: string
+          visitor_count?: number
+          visitor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "school_guest_books_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_guest_books_host_teacher_id_fkey"
+            columns: ["host_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "school_guest_books_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       school_inventory_items: {
         Row: {
           acquisition_date: string | null
@@ -2910,13 +3225,20 @@ export type Database = {
       school_settings: {
         Row: {
           address: string | null
+          attendance_latitude: number | null
+          attendance_location_name: string | null
+          attendance_longitude: number | null
+          attendance_photo_retention_days: number
+          attendance_radius_meters: number
           created_at: string
           email: string | null
           id: string
+          id_card_config: NonNullable<Json>
           logo_url: string | null
           maps_url: string | null
           npsn: string | null
           phone: string | null
+          qr_check_in_deadline: string
           school_name: string
           social_links: Json | null
           updated_at: string
@@ -2925,13 +3247,20 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          attendance_latitude?: number | null
+          attendance_location_name?: string | null
+          attendance_longitude?: number | null
+          attendance_photo_retention_days?: number
+          attendance_radius_meters?: number
           created_at?: string
           email?: string | null
           id?: string
+          id_card_config?: NonNullable<Json>
           logo_url?: string | null
           maps_url?: string | null
           npsn?: string | null
           phone?: string | null
+          qr_check_in_deadline?: string
           school_name?: string
           social_links?: Json | null
           updated_at?: string
@@ -2939,13 +3268,20 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          attendance_latitude?: number | null
+          attendance_location_name?: string | null
+          attendance_longitude?: number | null
+          attendance_photo_retention_days?: number
+          attendance_radius_meters?: number
           created_at?: string
           email?: string | null
           id?: string
+          id_card_config?: NonNullable<Json>
           logo_url?: string | null
           maps_url?: string | null
           npsn?: string | null
           phone?: string | null
+          qr_check_in_deadline?: string
           school_name?: string
           social_links?: Json | null
           updated_at?: string
@@ -3361,6 +3697,91 @@ export type Database = {
           },
         ]
       }
+      student_qr_attendances: {
+        Row: {
+          academic_year_id: string | null
+          attendance_date: string
+          check_in_at: string | null
+          check_in_by: string | null
+          check_in_status: string | null
+          check_out_at: string | null
+          check_out_by: string | null
+          classroom_id: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          student_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_year_id?: string | null
+          attendance_date: string
+          check_in_at?: string | null
+          check_in_by?: string | null
+          check_in_status?: string | null
+          check_out_at?: string | null
+          check_out_by?: string | null
+          classroom_id?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year_id?: string | null
+          attendance_date?: string
+          check_in_at?: string | null
+          check_in_by?: string | null
+          check_in_status?: string | null
+          check_out_at?: string | null
+          check_out_by?: string | null
+          classroom_id?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_qr_attendances_academic_year_id_fkey"
+            columns: ["academic_year_id"]
+            isOneToOne: false
+            referencedRelation: "academic_years"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_qr_attendances_check_in_by_fkey"
+            columns: ["check_in_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_qr_attendances_check_out_by_fkey"
+            columns: ["check_out_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_qr_attendances_classroom_id_fkey"
+            columns: ["classroom_id"]
+            isOneToOne: false
+            referencedRelation: "classrooms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_qr_attendances_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_registration_applications: {
         Row: {
           achievements: string | null
@@ -3708,6 +4129,7 @@ export type Database = {
           nisn: string | null
           previous_school: string | null
           profile_id: string
+          qr_token: string
           special_notes: string | null
           status: string
           updated_at: string
@@ -3730,6 +4152,7 @@ export type Database = {
           nisn?: string | null
           previous_school?: string | null
           profile_id: string
+          qr_token?: string
           special_notes?: string | null
           status?: string
           updated_at?: string
@@ -3751,6 +4174,7 @@ export type Database = {
           nisn?: string | null
           previous_school?: string | null
           profile_id?: string
+          qr_token?: string
           special_notes?: string | null
           status?: string
           updated_at?: string
@@ -4050,8 +4474,15 @@ export type Database = {
         Row: {
           attendance_date: string
           created_at: string
+          distance_meters: number | null
           id: string
+          latitude: number | null
+          location_accuracy_m: number | null
+          location_name: string | null
+          longitude: number | null
           notes: string | null
+          photo_path: string | null
+          photo_purged_at: string | null
           recorded_at: string
           recorded_by: string | null
           session: string
@@ -4063,8 +4494,15 @@ export type Database = {
         Insert: {
           attendance_date: string
           created_at?: string
+          distance_meters?: number | null
           id?: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          location_name?: string | null
+          longitude?: number | null
           notes?: string | null
+          photo_path?: string | null
+          photo_purged_at?: string | null
           recorded_at?: string
           recorded_by?: string | null
           session: string
@@ -4075,8 +4513,15 @@ export type Database = {
         Update: {
           attendance_date?: string
           created_at?: string
+          distance_meters?: number | null
           id?: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          location_name?: string | null
+          longitude?: number | null
           notes?: string | null
+          photo_path?: string | null
+          photo_purged_at?: string | null
           recorded_at?: string
           recorded_by?: string | null
           session?: string
@@ -4598,6 +5043,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _is_safe_folder_path: {
+        Args: { p_folder: string; p_path: string }
+        Returns: boolean
+      }
       _settle_invoice: {
         Args: {
           p_invoice_id: string
@@ -4706,6 +5155,7 @@ export type Database = {
         }
         Returns: Json
       }
+      is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin_or_super: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_finance_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_my_homeroom: { Args: { p_classroom_id: string }; Returns: boolean }

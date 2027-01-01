@@ -1,15 +1,47 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireRole } from '@/lib/supabase/auth-helpers';
 import { createClient } from '@/lib/supabase/server';
 import { dbError, revalidateDashboards, validationError, writeAudit } from '@/lib/actions/helpers';
 import { checkQuranRecord } from '@/lib/actions/quran-records';
+import type { TahsinRecordView } from '@/lib/data/tahfidz';
 import type { ActionResult } from '@/types/action.types';
 import {
   tahsinRecordSchema, tahsinStudentSchema, tahsinUpdateSchema,
   type TahsinRecordInput, type TahsinUpdateInput,
 } from '@/validations/fase6.schema';
+
+function revalidateTahsin() {
+  revalidateDashboards();
+  revalidatePath('/dashboard/guru/tahsin');
+  revalidatePath('/dashboard/murid/tahsin');
+  revalidatePath('/dashboard/wali-murid/tahsin');
+}
+
+export async function getStudentTahsinHistoryAction(
+  studentId: string
+): Promise<ActionResult<TahsinRecordView[]>> {
+  await requireRole(['guru']);
+  if (!z.guid().safeParse(studentId).success) {
+    return { success: false, error: 'ID siswa tidak valid.', code: 'VALIDATION_ERROR' };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('tahsin_records')
+    .select(
+      'id, student_id, teacher_id, level, page_start, page_end, score_tajwid, score_makhraj, score_kelancaran, predicate, record_date, notes, profiles(name)'
+    )
+    .eq('student_id', studentId)
+    .order('record_date', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) return dbError(error, 'Gagal memuat riwayat tahsin siswa.');
+  return {
+    success: true,
+    data: (data ?? []) as unknown as TahsinRecordView[],
+  };
+}
 
 export async function createTahsinRecordAction(input: TahsinRecordInput): Promise<ActionResult<{ id: string }>> {
   const { user } = await requireRole(['guru']);
@@ -29,7 +61,7 @@ export async function createTahsinRecordAction(input: TahsinRecordInput): Promis
     level: parsed.data.level,
     predicate: parsed.data.predicate,
   });
-  revalidateDashboards();
+  revalidateTahsin();
   return { success: true, data: { id: data.id }, message: 'Setoran tahsin berhasil dicatat.' };
 }
 
@@ -43,9 +75,9 @@ export async function updateTahsinRecordAction(input: TahsinUpdateInput): Promis
   const supabase = await createClient();
   const { data, error } = await supabase.from('tahsin_records').update(fields).eq('id', id).select('id');
   if (error) return dbError(error, 'Gagal memperbarui setoran tahsin.');
-  if (!data?.length) return { success: false, error: 'Anda hanya dapat mengubah setoran yang Anda catat.', code: 'FORBIDDEN' };
+  if (!data?.length) return { success: false, error: 'Anda tidak memiliki izin mengubah catatan tahsin ini.', code: 'FORBIDDEN' };
   await writeAudit('update_tahsin_record', 'tahsin_records', id, { predicate: fields.predicate });
-  revalidateDashboards();
+  revalidateTahsin();
   return { success: true, data: undefined, message: 'Setoran tahsin diperbarui.' };
 }
 
@@ -55,9 +87,9 @@ export async function deleteTahsinRecordAction(id: string): Promise<ActionResult
   const supabase = await createClient();
   const { data, error } = await supabase.from('tahsin_records').delete().eq('id', id).select('id');
   if (error) return dbError(error, 'Gagal menghapus setoran tahsin.');
-  if (!data?.length) return { success: false, error: 'Anda hanya dapat menghapus setoran yang Anda catat.', code: 'FORBIDDEN' };
+  if (!data?.length) return { success: false, error: 'Anda tidak memiliki izin menghapus catatan tahsin ini.', code: 'FORBIDDEN' };
   await writeAudit('delete_tahsin_record', 'tahsin_records', id, {});
-  revalidateDashboards();
+  revalidateTahsin();
   return { success: true, data: undefined, message: 'Setoran tahsin dihapus.' };
 }
 
@@ -94,11 +126,11 @@ export async function addTahsinStudentAction(input: z.input<typeof tahsinStudent
     student_id: parsed.data.student_id,
     replace: parsed.data.replace,
   });
-  revalidateDashboards();
+  revalidateTahsin();
   return {
     success: true,
     data: { status: 'ok' },
-    message: parsed.data.replace ? 'Murid dipindahkan menjadi binaan Anda.' : 'Murid ditambahkan ke binaan Anda.',
+    message: parsed.data.replace ? 'Siswa dipindahkan menjadi binaan Anda.' : 'Siswa ditambahkan ke daftar Tahsin Anda.',
   };
 }
 
@@ -113,9 +145,9 @@ export async function removeTahsinStudentAction(id: string): Promise<ActionResul
     .eq('id', id)
     .eq('is_active', true)
     .select('id');
-  if (error) return dbError(error, 'Gagal melepas murid binaan.');
-  if (!data?.length) return { success: false, error: 'Anda hanya dapat melepas murid binaan Anda sendiri.', code: 'FORBIDDEN' };
+  if (error) return dbError(error, 'Gagal melepas siswa binaan.');
+  if (!data?.length) return { success: false, error: 'Anda hanya dapat melepas siswa binaan Anda sendiri.', code: 'FORBIDDEN' };
   await writeAudit('remove_tahsin_student', 'tahsin_students', id, {});
-  revalidateDashboards();
-  return { success: true, data: undefined, message: 'Murid dilepas dari binaan Anda.' };
+  revalidateTahsin();
+  return { success: true, data: undefined, message: 'Siswa dilepas dari daftar binaan Anda.' };
 }

@@ -36,6 +36,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   "sarana-prasarana": "Data Sarana Prasarana",
   "inventaris-barang": "Inventaris Barang",
   "sop-sekolah": "SOP Sekolah",
+  "buku-tamu": "Buku Tamu",
   ekstrakurikuler: "Ekstrakurikuler",
   kehadiran: "Kehadiran Ekstrakurikuler",
   piket: "Jadwal Piket",
@@ -56,7 +57,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   nilai: "Nilai",
   presensi: "Presensi",
   "presensi-siswa": "Presensi Murid",
-  tahfidz: "Tahsin & Tahfidz",
+  tahsin: "Tahsin",
+  tahfidz: "Tahsin",
   keuangan: "Keuangan",
   jadwal: "Jadwal",
   pengumuman: "Pengumuman",
@@ -102,6 +104,7 @@ function buildCrumbs(pathname: string): { href: string; label: string }[] {
     if (prev === "rapat" && segment === "presensi") label = "Presensi"
     if (prev === "rapat" && segment === "follow-up") label = "Follow Up"
     if (prev === "wali-murid" && segment === "ekstrakurikuler") label = "Ekstrakurikuler Anak"
+    if (prev === "wali-murid" && (segment === "tahsin" || segment === "tahfidz")) label = "Tahsin Anak"
     return {
       href: "/" + segments.slice(0, i + 1).join("/"),
       label,

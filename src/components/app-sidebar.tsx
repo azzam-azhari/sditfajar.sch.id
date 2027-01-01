@@ -32,6 +32,7 @@ import {
   School,
   BookOpen,
   BookText,
+  BookUser,
   GraduationCap,
   HeartHandshake,
   Newspaper,
@@ -62,6 +63,8 @@ import {
   CreditCard,
   TrendingUp,
   Zap,
+  IdCard,
+  QrCode,
   GraduationCap as SchoolLogoIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -147,6 +150,7 @@ export function AppSidebar({
       link("Rombel & Kelas", "/dashboard/admin/rombel", School),
       link("Data Tenaga Pendidik", "/dashboard/admin/guru", Users),
       link("Jabatan", "/dashboard/admin/jabatan", BriefcaseBusiness),
+      link("Identitas Sekolah", "/dashboard/settings", Settings2),
     ]),
     group(
       "Sarana Prasarana",
@@ -162,6 +166,8 @@ export function AppSidebar({
     group("Kesiswaan", GraduationCap, [
       link("Verifikasi SPMB", "/dashboard/admin/spmb", UserCheck),
       link("Data Pokok Murid", "/dashboard/admin/siswa", GraduationCap),
+      link("ID Card Siswa", "/dashboard/admin/id-card-siswa", IdCard),
+      link("Absensi QR Murid", "/dashboard/absensi-qr", QrCode),
       link("Data Wali Murid", "/dashboard/admin/wali-murid", HeartHandshake),
       link("Siswa Berprestasi", "/dashboard/prestasi", Trophy),
       link("Pelanggaran Siswa", "/dashboard/pelanggaran", TriangleAlert),
@@ -180,6 +186,15 @@ export function AppSidebar({
       link("Penugasan Mengajar", "/dashboard/admin/penugasan", ShieldCheck),
       link("Jadwal Pelajaran", "/dashboard/jadwal", CalendarDays),
     ]),
+    group(
+      "Kehadiran Guru",
+      UserCheck,
+      [
+        link("Presensi & Lokasi Guru", "/dashboard/guru/presensi", UserCheck),
+        link("Rekap Presensi Guru", "/dashboard/guru/rekap-presensi", FileSpreadsheet),
+      ],
+      true
+    ),
     group(
       "Jadwal Piket",
       ClipboardCheck,
@@ -249,6 +264,7 @@ export function AppSidebar({
       ],
       true
     ),
+    link("Buku Tamu", "/dashboard/buku-tamu", BookUser),
     link("SOP Sekolah", "/dashboard/sop-sekolah", FileCheck2),
     link("Dokumentasi", "/dashboard/admin/dokumentasi", BookText),
   ]
@@ -267,7 +283,6 @@ export function AppSidebar({
     ]),
     group("Sistem", Settings2, [
       link("Manajemen Pengguna", "/dashboard/super-admin/users", Users),
-      link("Identitas Sekolah", "/dashboard/super-admin/settings", Settings2),
       link("Audit Log", "/dashboard/super-admin/audit-logs", History),
     ]),
   ]
@@ -277,12 +292,15 @@ export function AppSidebar({
     ...(permissions.includes("sop.kelola") || permissions.includes("laporan.lihat_semua")
       ? [link("SOP Sekolah", "/dashboard/sop-sekolah", FileCheck2)]
       : []),
+    ...(permissions.includes("buku_tamu.kelola") || permissions.includes("laporan.lihat_semua")
+      ? [link("Buku Tamu", "/dashboard/buku-tamu", BookUser)]
+      : []),
     group("Pembelajaran", BookOpen, [
       link("Jadwal", "/dashboard/jadwal", CalendarDays),
       link("Materi", "/dashboard/guru/materi", BookOpen),
       link("Tugas & Penilaian", "/dashboard/guru/tugas", ShieldCheck),
       link("Buku Nilai", "/dashboard/guru/nilai", GraduationCap),
-      link("Tahsin & Tahfidz", "/dashboard/guru/tahfidz", BookMarked),
+      link("Tahsin", "/dashboard/guru/tahsin", BookMarked),
     ]),
     group(
       "Game Edukatif",
@@ -311,8 +329,11 @@ export function AppSidebar({
     group("Kehadiran", UserCheck, [
       link("Presensi Guru", "/dashboard/guru/presensi", CalendarDays),
       link("Presensi Murid", "/dashboard/guru/presensi-siswa", UserCheck),
+      link("Absensi QR Murid", "/dashboard/absensi-qr", QrCode),
       link("Perizinan", "/dashboard/guru/perizinan", FileCheck2),
-      ...(permissions.includes("laporan.lihat_semua") ? [link("Rekap Presensi Guru", "/dashboard/guru/rekap-presensi", FileSpreadsheet)] : []),
+      ...(permissions.includes("laporan.lihat_semua") || permissions.includes("presensi.kelola")
+        ? [link("Rekap Presensi Guru", "/dashboard/guru/rekap-presensi", FileSpreadsheet)]
+        : []),
     ]),
     group(
       "Jadwal Piket",
@@ -408,7 +429,7 @@ export function AppSidebar({
       link("Materi", "/dashboard/murid/materi", BookOpen),
       link("Tugas Saya", "/dashboard/murid/tugas", ShieldCheck),
       link("Nilai Saya", "/dashboard/murid/nilai", GraduationCap),
-      link("Hafalan Qur'an", "/dashboard/murid/tahfidz", BookMarked),
+      link("Tahsin", "/dashboard/murid/tahsin", BookMarked),
       link("Gabung Kahoot!", "/kahoot", Zap),
     ]),
     group("Kesiswaan", GraduationCap, [
@@ -429,7 +450,7 @@ export function AppSidebar({
       link("Piket Kelas Anak", "/dashboard/piket/siswa", ClipboardCheck),
       link("Tugas Anak", "/dashboard/wali-murid/tugas", ShieldCheck),
       link("Nilai Anak", "/dashboard/wali-murid/nilai", BookOpen),
-      link("Hafalan Anak", "/dashboard/wali-murid/tahfidz", BookMarked),
+      link("Tahsin Anak", "/dashboard/wali-murid/tahsin", BookMarked),
       link("Presensi Anak", "/dashboard/wali-murid/absensi", CalendarDays),
     ]),
     group("Kesiswaan", GraduationCap, [

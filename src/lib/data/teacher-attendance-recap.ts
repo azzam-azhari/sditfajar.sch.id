@@ -53,14 +53,28 @@ export interface TeacherRecapRow {
   averageCheckIn: string | null;
 }
 
+export type PhotoProofState = 'available' | 'purged' | 'none';
+
 export interface DailyRow {
   teacherId: string;
   teacherName: string;
   date: string;
+  checkInId: string | null;
   checkIn: string | null;
+  checkInPhoto: PhotoProofState;
+  checkInDistance: number | null;
+  checkInLat: number | null;
+  checkInLng: number | null;
+  checkInLocationName: string | null;
   status: string | null;
   statusLabel: string;
+  checkOutId: string | null;
   checkOut: string | null;
+  checkOutPhoto: PhotoProofState;
+  checkOutDistance: number | null;
+  checkOutLat: number | null;
+  checkOutLng: number | null;
+  checkOutLocationName: string | null;
   /** Keterangan presensi, null bila tidak ada. */
   note: string | null;
 }
@@ -73,13 +87,27 @@ export interface TeacherAttendanceRecap {
 
 type TeacherRow = { id: string; profiles: { name: string } | null };
 type AttendanceRow = {
+  id: string;
   teacher_id: string;
   attendance_date: string;
   session: string;
   status: string;
   recorded_at: string;
   notes: string | null;
+  photo_path: string | null;
+  photo_purged_at: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  distance_meters: number | null;
+  location_name: string | null;
 };
+
+function photoStateOf(row: AttendanceRow | null): PhotoProofState {
+  if (!row) return 'none';
+  if (row.photo_path) return 'available';
+  if (row.photo_purged_at) return 'purged';
+  return 'none';
+}
 
 const PAGE_SIZE = 1000;
 
@@ -134,7 +162,9 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from('teacher_attendances')
-      .select('teacher_id, attendance_date, session, status, recorded_at, notes')
+      .select(
+        'id, teacher_id, attendance_date, session, status, recorded_at, notes, photo_path, photo_purged_at, latitude, longitude, distance_meters, location_name'
+      )
       .gte('attendance_date', start)
       .lte('attendance_date', end)
       .order('attendance_date')
@@ -166,10 +196,22 @@ export async function getTeacherAttendanceRecap(month: string): Promise<TeacherA
       teacherId: e.teacherId,
       teacherName: names.get(e.teacherId) ?? '-',
       date: e.date,
+      checkInId: e.checkIn?.id ?? null,
       checkIn: e.checkIn ? clock(e.checkIn.recorded_at) : null,
+      checkInPhoto: photoStateOf(e.checkIn),
+      checkInDistance: e.checkIn?.distance_meters ?? null,
+      checkInLat: e.checkIn?.latitude ?? null,
+      checkInLng: e.checkIn?.longitude ?? null,
+      checkInLocationName: e.checkIn?.location_name ?? null,
       status: e.checkIn?.status ?? null,
       statusLabel: e.checkIn ? (ATTENDANCE_LABELS[e.checkIn.status] ?? e.checkIn.status) : 'Tanpa check-in',
+      checkOutId: e.checkOut?.id ?? null,
       checkOut: e.checkOut ? clock(e.checkOut.recorded_at) : null,
+      checkOutPhoto: photoStateOf(e.checkOut),
+      checkOutDistance: e.checkOut?.distance_meters ?? null,
+      checkOutLat: e.checkOut?.latitude ?? null,
+      checkOutLng: e.checkOut?.longitude ?? null,
+      checkOutLocationName: e.checkOut?.location_name ?? null,
       note: e.checkIn?.notes ?? e.checkOut?.notes ?? null,
     }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.teacherName.localeCompare(b.teacherName, 'id'));

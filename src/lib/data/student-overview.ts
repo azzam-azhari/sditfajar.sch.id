@@ -63,9 +63,10 @@ export interface FinalGradeView {
 export interface AttendanceView {
   id: string;
   attendance_date: string;
-  status: string;
+  check_in_at: string | null;
+  check_in_status: 'on_time' | 'late' | null;
+  check_out_at: string | null;
   notes: string | null;
-  schedules: { start_time: string; subjects: { name: string } | null } | null;
 }
 
 export interface AnnouncementView {
@@ -170,25 +171,42 @@ export async function getAttendance(studentId: string, month: string): Promise<A
   const { start, end } = monthRange(month);
   const supabase = await createClient();
   const { data } = await supabase
-    .from('student_attendances')
-    .select('id, attendance_date, status, notes, schedules(start_time, subjects(name))')
+    .from('student_qr_attendances')
+    .select('id, attendance_date, check_in_at, check_in_status, check_out_at, notes')
     .eq('student_id', studentId)
     .gte('attendance_date', start)
     .lte('attendance_date', end)
     .order('attendance_date', { ascending: false });
-  return (data ?? []) as unknown as AttendanceView[];
+  return ((data ?? []) as Array<{
+    id: string;
+    attendance_date: string;
+    check_in_at: string | null;
+    check_in_status: string | null;
+    check_out_at: string | null;
+    notes: string | null;
+  }>).map((r) => ({
+    id: r.id,
+    attendance_date: r.attendance_date,
+    check_in_at: r.check_in_at,
+    check_in_status:
+      r.check_in_status === 'late' ? 'late' : r.check_in_status === 'on_time' ? 'on_time' : null,
+    check_out_at: r.check_out_at,
+    notes: r.notes,
+  }));
 }
 
-export function summarizeAttendance(rows: { status: string }[]) {
-  const count = (s: string) => rows.filter((r) => r.status === s).length;
-  const present = count('present') + count('late');
+export function summarizeAttendance(rows: AttendanceView[]) {
+  const onTime = rows.filter((r) => r.check_in_status === 'on_time').length;
+  const late = rows.filter((r) => r.check_in_status === 'late').length;
+  const checkedOut = rows.filter((r) => Boolean(r.check_out_at)).length;
+  const present = rows.filter((r) => Boolean(r.check_in_at)).length;
   return {
     present,
-    excused: count('excused'),
-    sick: count('sick'),
-    absent: count('absent'),
+    onTime,
+    late,
+    checkedOut,
     total: rows.length,
-    rate: rows.length ? Math.round((present / rows.length) * 100) : null,
+    rate: present > 0 ? Math.round((onTime / present) * 100) : null,
   };
 }
 

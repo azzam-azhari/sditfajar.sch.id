@@ -23,7 +23,7 @@ import {
 export async function updateSchoolSettingsAction(
   input: SchoolSettingsInput
 ): Promise<ActionResult<void>> {
-  await requireRole(['super_admin']);
+  await requireRole(['super_admin', 'admin']);
   const parsed = schoolSettingsSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -73,7 +73,9 @@ export async function updateSchoolSettingsAction(
   await writeAudit('update_school_settings', 'school_settings', null, parsed.data);
 
   updateTag(SCHOOL_NPSN_TAG);
+  revalidatePath('/dashboard/settings');
   revalidatePath('/dashboard/super-admin/settings');
+  revalidatePath('/dashboard/admin/id-card-siswa');
   revalidatePath('/kontak');
   return { success: true, data: undefined, message: 'Identitas sekolah berhasil diperbarui.' };
 }
@@ -96,7 +98,7 @@ async function setSchoolLogoUrl(logoUrl: string | null): Promise<ActionResult<vo
 }
 
 export async function updateSchoolLogoAction(file: File | null): Promise<ActionResult<{ logo_url: string }>> {
-  const { user } = await requireRole(['super_admin']);
+  const { user } = await requireRole(['super_admin', 'admin']);
   if (!(await allowRequest('schoolLogoUpload', user.id))) {
     return rateLimitedError('Terlalu banyak unggahan logo sekolah. Silakan coba lagi nanti.');
   }
@@ -119,7 +121,7 @@ export async function updateSchoolLogoAction(file: File | null): Promise<ActionR
 }
 
 export async function removeSchoolLogoAction(): Promise<ActionResult<void>> {
-  await requireRole(['super_admin']);
+  await requireRole(['super_admin', 'admin']);
   const saved = await setSchoolLogoUrl(null);
   if (!saved.success) return saved;
   await deleteStorageFile('images', SCHOOL_LOGO_PATH).catch(() => undefined);

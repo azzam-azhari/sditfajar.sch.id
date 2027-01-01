@@ -122,22 +122,6 @@ export const scheduleUpdateSchema = z
     path: ['end_time'],
   });
 
-export const STUDENT_ATTENDANCE_STATUSES = ['present', 'excused', 'sick', 'absent'] as const;
-
-export const studentAttendanceSchema = z.object({
-  schedule_id: uuid,
-  classroom_id: uuid,
-  records: z
-    .array(
-      z.object({
-        student_id: uuid,
-        status: z.enum(STUDENT_ATTENDANCE_STATUSES),
-        notes: optionalText(500),
-      })
-    )
-    .min(1, 'Pilih minimal satu murid.'),
-});
-
 /** Check-in/check-out guru; keterangan opsional. */
 export const teacherAttendanceSchema = z.object({
   session: z.enum(['check_in', 'check_out']),
@@ -159,6 +143,5 @@ export type GradeSubmissionInput = z.input<typeof gradeSubmissionSchema>;
 export type FinalGradeInput = z.input<typeof finalGradeSchema>;
 export type ScheduleInput = z.input<typeof scheduleSchema>;
 export type ScheduleUpdateInput = z.input<typeof scheduleUpdateSchema>;
-export type StudentAttendanceInput = z.input<typeof studentAttendanceSchema>;
 export type TeacherAttendanceInput = z.input<typeof teacherAttendanceSchema>;
 export type LmsFileRequest =z.input<typeof lmsFileRequestSchema>;
